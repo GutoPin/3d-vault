@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -48,6 +49,10 @@ Comandos:
   gc [--apply]                borra los trozos que ya no usa ninguna versión, con el
                               servidor detenido. Sin --apply solo muestra lo que haría
   healthcheck                 comprueba que el servidor responde
+  drive-connect               conecta la cuenta de Google Drive e imprime las
+                              líneas del .env
+  drive-check [--origin URL]  prueba la cuenta de Drive: espacio, subida sin token,
+                              SHA-256 y si un navegador de URL puede subir
 `
 
 func main() {
@@ -82,6 +87,16 @@ func run(args []string) error {
 		return gc(ctx, args)
 	case "healthcheck":
 		return healthcheck(ctx)
+	case "drive-connect":
+		return driveConnect(ctx)
+	case "drive-check":
+		fs := flag.NewFlagSet("drive-check", flag.ContinueOnError)
+		redirect, _ := url.Parse(os.Getenv("GOOGLE_DRIVE_OAUTH_REDIRECT_URI"))
+		origin := fs.String("origin", redirect.Scheme+"://"+redirect.Host, "origin de la web que subirá desde el navegador")
+		if err := fs.Parse(args); err != nil {
+			return err
+		}
+		return driveCheck(ctx, *origin)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		return nil
