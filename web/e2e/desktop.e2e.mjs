@@ -191,6 +191,9 @@ const run = async () => {
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#inicio');
   await shot(a.page, 'inicio');
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#ajustes');
+  await a.page.click('[data-act=blender]');
+  await toast(a.page, /Código copiado/);
+  assert.match(await a.page.inputValue('#blender-code'), /^3DV1:/);
   await shot(a.page, 'ajustes');
   await a.page.setViewportSize({ width: 600, height: 760 });
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
@@ -205,7 +208,8 @@ const run = async () => {
   await web.waitForURL(`${BASE}/`);
   await web.goto(`${BASE}/sync`);
   await web.waitForSelector('a[href="/descargar"]');
-  await shot(web, 'web-mi-carpeta');
+  await web.waitForSelector('a[href="/blender/3dvault.zip"]');
+  await shot(web, 'web-mi-repositorio');
   const download = await web.evaluate(async () => (await fetch('/descargar', { headers: { Range: 'bytes=0-1' } })).status);
   assert.equal(download, 206);
 

@@ -190,6 +190,8 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 
 **¿Puedo cerrar la ventana?** Sí. La app sigue en marcha junto al reloj. Para detenerla del todo: clic derecho en el cubo → **Cerrar 3D-Vault**.
 
+**Blender no deja guardar: dice que el archivo es de solo lectura.** No lo tienes bloqueado: los archivos que no editas quedan de solo lectura para que no los cambies sin querer. En **Archivos**, pulsa **Bloquear para editar** y en Blender usa **Archivo → Revertir**.
+
 **El cubo está rojo.** Abre la ventana: **Inicio** dice qué pasa. Si es la red, se reintenta sola.
 
 **Me pide entrar de nuevo.** Tu sesión ya no es válida (cambiaste la contraseña o el administrador desactivó la cuenta). Escribe tu usuario y contraseña. Tus archivos siguen en tu carpeta.
