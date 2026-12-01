@@ -46,8 +46,8 @@
     </div>
     <div class="field wide">
       <label for="password">Contraseña</label>
-      <input class="input" id="password" name="password" type="password" required minlength="10" autocomplete="new-password" aria-describedby="password-hint">
-      <span class="hint" id="password-hint">Al menos 10 caracteres.</span>
+      <input class="input" id="password" name="password" type="password" required autocomplete="new-password" aria-describedby="password-hint">
+      <span class="hint" id="password-hint">Sin mínimo de caracteres.</span>
     </div>
     <label class="check wide"><input type="checkbox" name="is_admin" value="1"{{if .Data.FormAdmin}} checked{{end}}>Es administrador</label>
     <div class="wide form-foot"><button class="btn primary" type="submit">Crear cuenta</button></div>
@@ -68,7 +68,7 @@
     </div>
     <div class="field">
       <label for="new_password">Contraseña nueva</label>
-      <input class="input" id="new_password" name="password" type="password" required minlength="10" autocomplete="new-password">
+      <input class="input" id="new_password" name="password" type="password" required autocomplete="new-password">
     </div>
     <div class="wide form-foot"><button class="btn" type="submit">Cambiar contraseña</button></div>
   </form>

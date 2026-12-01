@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	minPasswordRunes = 10
+	minPasswordRunes = 1
 	maxPasswordBytes = 1024
 	maxNameRunes     = 100
 )
@@ -43,7 +43,7 @@ type NewUserInput struct {
 
 func checkPassword(password string) error {
 	if utf8.RuneCountInString(password) < minPasswordRunes {
-		return invalidInput(fmt.Sprintf("La contraseña debe tener al menos %d caracteres.", minPasswordRunes))
+		return invalidInput("Escribe una contraseña.")
 	}
 	if len(password) > maxPasswordBytes {
 		return invalidInput("La contraseña es demasiado larga.")

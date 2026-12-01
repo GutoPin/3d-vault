@@ -293,7 +293,7 @@ func TestLoginRejectsAndLimitsAttempts(t *testing.T) {
 	e := newEnv(t)
 	bad := map[string]string{"username": "juan", "password": "incorrecta"}
 	var last *http.Response
-	for range 5 {
+	for range 20 {
 		last = e.do(apiCall{method: http.MethodPost, path: "/api/login", body: bad})
 		wantStatus(t, last, http.StatusUnauthorized)
 	}
@@ -1148,8 +1148,8 @@ func TestWebUserAdministration(t *testing.T) {
 	resp, body = admin.get("/admin/users")
 	wantPage(t, resp, body, http.StatusOK, "3 cuentas activas", "1 administrador", "Jefa")
 
-	resp, body = admin.post("/admin/users", url.Values{"username": {"nuevo"}, "display_name": {"Nuevo"}, "password": {"corta"}}, nil)
-	wantPage(t, resp, body, http.StatusUnprocessableEntity, "al menos 10 caracteres", `value="nuevo"`)
+	resp, body = admin.post("/admin/users", url.Values{"username": {"nuevo"}, "display_name": {"Nuevo"}, "password": {""}}, nil)
+	wantPage(t, resp, body, http.StatusUnprocessableEntity, "Escribe una contraseña.", `value="nuevo"`)
 	if strings.Contains(body, `value="corta"`) {
 		t.Fatal("la contraseña no debe volver al formulario")
 	}

@@ -170,9 +170,9 @@ func (s *Sessions) sign(userID, expires int64, passwordHash string) string {
 // de alguien; contar también por IP frena probar muchos usuarios. No se cuenta
 // solo por usuario, porque cualquiera podría bloquear a un compañero.
 const (
-	maxFailsUserIP = 5
-	maxFailsIP     = 30
-	limiterWindow  = 15 * time.Minute
+	maxFailsUserIP = 20
+	maxFailsIP     = 60
+	limiterWindow  = 20 * time.Minute
 	limiterMaxKeys = 10_000
 )
 

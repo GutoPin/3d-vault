@@ -17,7 +17,7 @@ func TestCreateUserValidates(t *testing.T) {
 	}{
 		{"usuario corto", NewUserInput{Username: "a", Password: "contraseña-larga"}, rules.CodeInvalidInput},
 		{"caracteres raros", NewUserInput{Username: "ju an", Password: "contraseña-larga"}, rules.CodeInvalidInput},
-		{"contraseña corta", NewUserInput{Username: "nuevo", Password: "corta"}, rules.CodeInvalidInput},
+		{"contraseña vacía", NewUserInput{Username: "nuevo", Password: ""}, rules.CodeInvalidInput},
 		{"repetido", NewUserInput{Username: "juan", Password: "contraseña-larga"}, rules.CodeNameExists},
 		{"repetido en mayúsculas", NewUserInput{Username: " JUAN ", Password: "contraseña-larga"}, rules.CodeNameExists},
 	}
@@ -137,7 +137,7 @@ func TestChangingPasswordRevokesTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantRule(t, e.svc.SetPassword(e.ctx, e.ana.UserID, e.ana.UserID, "corta"), rules.CodeInvalidInput)
+	wantRule(t, e.svc.SetPassword(e.ctx, e.ana.UserID, e.ana.UserID, ""), rules.CodeInvalidInput)
 	if err := e.svc.SetPassword(e.ctx, e.ana.UserID, e.ana.UserID, "otra-contraseña-larga"); err != nil {
 		t.Fatalf("SetPassword: %v", err)
 	}

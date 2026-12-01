@@ -29,8 +29,8 @@ func TestWebChangeOwnPassword(t *testing.T) {
 	wantPage(t, resp, body, http.StatusForbidden, "La contraseña actual no es correcta.")
 	resp, body = change(testPassword, "otra-contraseña-larga", "otra-distinta-larga")
 	wantPage(t, resp, body, http.StatusUnprocessableEntity, "no coinciden")
-	resp, body = change(testPassword, "corta", "corta")
-	wantPage(t, resp, body, http.StatusUnprocessableEntity, "al menos 10 caracteres")
+	resp, body = change(testPassword, "", "")
+	wantPage(t, resp, body, http.StatusUnprocessableEntity, "Escribe una contraseña.")
 	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/me", token: e.juanToken}), http.StatusOK)
 
 	resp, body = change(testPassword, "otra-contraseña-larga", "otra-contraseña-larga")
@@ -57,7 +57,7 @@ func TestWebChangeOwnPasswordLimitsAttempts(t *testing.T) {
 	b := e.newBrowser()
 	b.login("ana")
 	form := url.Values{"current": {"incorrecta"}, "password": {"otra-contraseña-larga"}, "confirm": {"otra-contraseña-larga"}}
-	for range 5 {
+	for range 20 {
 		resp, body := b.post("/account/password", form, nil)
 		wantPage(t, resp, body, http.StatusForbidden)
 	}
