@@ -773,14 +773,25 @@ document.addEventListener('drop', (e) => {
 
 async function pickFolder() {
   try {
-    const root = await showDirectoryPicker({ id: '3dvault', mode: 'readwrite' });
-    ui.root = root;
-    ui.engines.clear();
-    await kvSet('root', root);
-    startMain();
+    await setRoot(await showDirectoryPicker({ id: '3dvault', mode: 'readwrite' }));
   } catch (err) {
     if (err.name !== 'AbortError') fail(err);
   }
+}
+
+// setRoot usa una carpeta raíz. Si es otra distinta de la anterior, se olvida lo
+// que se sabía de la anterior: con esos registros, una carpeta vacía parecería
+// «borrado en tu PC» y Subir cambios borraría todo en el servidor.
+async function setRoot(root) {
+  const old = ui.root ?? (await kvGet('root'));
+  if (old && !(await old.isSameEntry(root))) {
+    await idb('files', 'readwrite', (s) => s.clear());
+    for (const k of Object.keys(localStorage)) if (k.startsWith('3dvault-carpetas-')) localStorage.removeItem(k);
+  }
+  ui.root = root;
+  ui.engines.clear();
+  await kvSet('root', root);
+  startMain();
 }
 
 // watchFolder revisa la carpeta en cuanto cambia algo en el disco (borrar,
@@ -849,4 +860,4 @@ setInterval(() => syncAll(), AUTO_EVERY);
 const ready = main();
 
 // Para pruebas automáticas: permite usar una carpeta sin el selector.
-window.__3dvault = { ui, copyIn, useFolder: async (root) => { await ready; ui.root = root; ui.engines.clear(); startMain(); } };
+window.__3dvault = { ui, copyIn, useFolder: async (root) => { await ready; await setRoot(root); } };

@@ -438,6 +438,19 @@ try {
   assert.ok(!(await c.evaluate(() => list())).some((p) => p.startsWith('MAQUINAS/')));
   step('Una PC nueva elige las carpetas antes de la primera descarga y no baja las que desmarca');
 
+  // Cambiar la carpeta raíz a una vacía: se baja todo de nuevo. Antes, los
+  // registros de la carpeta anterior dejaban todo como «borrado en tu PC».
+  const assetsBefore = await b.evaluate(async () => (await (await fetch('/api/projects/1/snapshot')).json()).assets.length);
+  await b.evaluate(async () => window.__3dvault.useFolder(await (await navigator.storage.getDirectory()).getDirectoryHandle('otra', { create: true })));
+  await until(async () => b.evaluate(() => {
+    const rows = window.__3dvault.ui.engines.get(1)?.rows ?? [];
+    const remote = rows.filter((r) => r.asset && !r.outside);
+    return remote.length > 0 && remote.every((r) => r.status === 'ok' || r.status === 'locked');
+  }), 'todo bajado en la carpeta nueva');
+  assert.ok(!(await b.evaluate(() => window.__3dvault.ui.engines.get(1).rows.some((r) => r.status === 'missing'))));
+  assert.equal(await b.evaluate(async () => (await (await fetch('/api/projects/1/snapshot')).json()).assets.length), assetsBefore);
+  step('Cambiar a una carpeta raíz vacía baja todo de nuevo, sin marcar nada como borrado');
+
   assert.deepEqual(errors.filter((e) => !/409|423|Failed to load resource/.test(e)), []);
   console.log('\nTodo bien.');
 } finally {

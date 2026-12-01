@@ -31,3 +31,6 @@ __pycache__/
 
 # Ajustes de despliegue propios de cada servidor
 /deploy/docker-compose.override.yml
+
+# Credenciales de Google descargadas de la consola
+client_secret_*.json
