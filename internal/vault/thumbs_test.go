@@ -15,7 +15,7 @@ import (
 )
 
 // compressedBlend es un .blend de Blender 5.0 comprimido con zstd, con varios MiB
-// de datos antes de la miniatura: así ocupa varios trozos.
+// de datos antes de la miniatura.
 func compressedBlend(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -49,10 +49,7 @@ func TestThumbnailOnDemand(t *testing.T) {
 	e := newEnv(t)
 	data := compressedBlend(t)
 	m := e.upload(data)
-	if len(m.Chunks) < 2 {
-		t.Fatalf("el archivo de prueba debería ocupar varios trozos, ocupa %d", len(m.Chunks))
-	}
-	created, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "vieja.blend", Manifest: m, Comment: "Versión vieja"})
+	created, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "vieja.blend", Content: m, Comment: "Versión vieja"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +59,7 @@ func TestThumbnailOnDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := New(Config{DB: e.db, Store: e.store, Hub: events.NewHub(), MaxFileSize: 1 << 30, Thumbs: cache})
+	svc := New(Config{DB: e.db, Drive: e.drive.Client(), Folder: testFolder, Hub: events.NewHub(), MaxFileSize: 1 << 30, Thumbs: cache})
 
 	out, err := svc.Thumbnail(e.ctx, created.Version.ID)
 	if err != nil {
@@ -77,7 +74,7 @@ func TestThumbnailOnDemand(t *testing.T) {
 	}
 
 	// Una versión nueva genera la suya en segundo plano.
-	fresh, err := svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "nueva.blend", Manifest: e.upload(compressedBlend(t)), Comment: "Versión nueva"})
+	fresh, err := svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "nueva.blend", Content: e.upload(compressedBlend(t)), Comment: "Versión nueva"})
 	if err != nil {
 		t.Fatal(err)
 	}

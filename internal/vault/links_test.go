@@ -11,12 +11,12 @@ import (
 
 func (e *env) addFile(p string, data []byte) CommitResult {
 	e.t.Helper()
-	r, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: p, Manifest: e.upload(data), Comment: "Primera versión"})
+	r, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: p, Content: e.upload(data), Comment: "Primera versión"})
 	if err != nil {
 		e.t.Fatalf("CreateAsset %s: %v", p, err)
 	}
 	// Lo mismo que hace refsLater, pero sin esperar al segundo plano.
-	if err := e.svc.ensureRefs(e.ctx, r.Version.FileSHA256, r.Version.manifestID); err != nil {
+	if err := e.svc.ensureRefs(e.ctx, r.Version.FileSHA256); err != nil {
 		e.t.Fatalf("ensureRefs %s: %v", p, err)
 	}
 	return r
@@ -128,7 +128,7 @@ func TestAssetLinks(t *testing.T) {
 func TestAssetLinksPendingAndInvalid(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	r, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "roto.blend", Manifest: e.upload(randomBytes(t, 1000)), Comment: "No es un blend"})
+	r, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "roto.blend", Content: e.upload(randomBytes(t, 1000)), Comment: "No es un blend"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestAssetLinksPendingAndInvalid(t *testing.T) {
 	if !links.Pending {
 		t.Errorf("Pending = false sin analizar")
 	}
-	if err := e.svc.ensureRefs(e.ctx, r.Version.FileSHA256, r.Version.manifestID); err != nil {
+	if err := e.svc.ensureRefs(e.ctx, r.Version.FileSHA256); err != nil {
 		t.Fatal(err)
 	}
 	links, err = e.svc.AssetLinks(e.ctx, r.Asset.ID)

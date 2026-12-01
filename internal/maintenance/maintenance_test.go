@@ -6,26 +6,29 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"3d-vault/internal/auth"
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/db"
+	"3d-vault/internal/drive/drivetest"
 	"3d-vault/internal/events"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 	"3d-vault/internal/vault"
 )
+
+// folder es la carpeta de 3D-Vault en el Drive falso.
+const folder = "carpeta-3dvault"
 
 type fixture struct {
 	dir      string
 	database *db.DB
-	chunks   *store.Store
+	drive    *drivetest.Server
 	svc      *vault.Service
 	actor    rules.Actor
 	project  vault.Project
@@ -33,30 +36,27 @@ type fixture struct {
 	result   vault.CommitResult
 }
 
-func openData(t *testing.T, dir string) (*db.DB, *store.Store, *vault.Service) {
+func openData(t *testing.T, dir string, fake *drivetest.Server) (*db.DB, *vault.Service) {
 	t.Helper()
 	database, err := db.Open(context.Background(), filepath.Join(dir, DatabaseFile))
 	if err != nil {
 		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	chunks, err := store.New(filepath.Join(dir, ChunksDir))
-	if err != nil {
-		t.Fatalf("store.New: %v", err)
-	}
-	t.Cleanup(func() { _ = chunks.Close() })
 	svc := vault.New(vault.Config{
-		DB: database, Store: chunks, Hub: events.NewHub(),
+		DB: database, Drive: fake.Client(), Folder: folder, Hub: events.NewHub(),
 		MaxFileSize: 1 << 30, Argon: auth.Params{Memory: 1024, Time: 1, Threads: 1},
 	})
-	return database, chunks, svc
+	return database, svc
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	database, chunks, svc := openData(t, dir)
+	fake := drivetest.New()
+	t.Cleanup(fake.Close)
+	database, svc := openData(t, dir, fake)
 
 	user, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: "juan", DisplayName: "Juan", Password: "contraseña-larga"})
 	if err != nil {
@@ -72,31 +72,33 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := rand.Read(data); err != nil {
 		t.Fatal(err)
 	}
-	m := upload(t, svc, data)
-	result, err := svc.CreateAsset(ctx, actor, vault.CreateAssetInput{ProjectID: project.ID, Path: "a.blend", Manifest: m, Comment: "Primera"})
+	f := &fixture{dir: dir, database: database, drive: fake, svc: svc, actor: actor, project: project, data: data}
+	f.result, err = svc.CreateAsset(ctx, actor, vault.CreateAssetInput{ProjectID: project.ID, Path: "a.blend", Content: f.upload(data), Comment: "Primera"})
 	if err != nil {
 		t.Fatalf("CreateAsset: %v", err)
 	}
-	return &fixture{dir: dir, database: database, chunks: chunks, svc: svc, actor: actor, project: project, data: data, result: result}
+	return f
 }
 
-func upload(t *testing.T, svc *vault.Service, data []byte) manifest.Manifest {
+// upload deja data en el Drive falso como lo haría un cliente.
+func (f *fixture) upload(data []byte) vault.Content {
+	sha := shaOf(data)
+	id := f.drive.Put(folder, "subida", data, map[string]string{"sha256": sha})
+	return vault.Content{SHA256: sha, Size: int64(len(data)), DriveFileID: id}
+}
+
+func shaOf(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func (f *fixture) check(t *testing.T, database *db.DB) CheckReport {
 	t.Helper()
-	m, err := manifest.Build(bytes.NewReader(data))
+	report, err := Check(context.Background(), database, f.drive.Client(), folder)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Check: %v", err)
 	}
-	c := chunker.New(bytes.NewReader(data))
-	for {
-		chunk, err := c.Next()
-		if err != nil {
-			break
-		}
-		if err := svc.PutChunk(context.Background(), chunk.Hash, chunk.Data); err != nil {
-			t.Fatalf("PutChunk: %v", err)
-		}
-	}
-	return m
+	return report
 }
 
 func epoch(t *testing.T, database *db.DB) string {
@@ -110,7 +112,7 @@ func epoch(t *testing.T, database *db.DB) string {
 	return value
 }
 
-// readVersion reconstruye una versión a partir de sus trozos.
+// readVersion lee de Drive el contenido de una versión.
 func readVersion(t *testing.T, svc *vault.Service, versionID int64) []byte {
 	t.Helper()
 	ctx := context.Background()
@@ -118,19 +120,20 @@ func readVersion(t *testing.T, svc *vault.Service, versionID int64) []byte {
 	if err != nil {
 		t.Fatalf("GetVersionFile: %v", err)
 	}
-	var out []byte
-	for _, c := range file.Manifest.Chunks {
-		data, err := svc.GetChunk(ctx, c.SHA256)
-		if err != nil {
-			t.Fatalf("GetChunk: %v", err)
-		}
-		out = append(out, data...)
+	res, err := svc.OpenContent(ctx, file.Version.FileSHA256, "")
+	if err != nil {
+		t.Fatalf("OpenContent: %v", err)
+	}
+	defer res.Body.Close()
+	out, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return out
 }
 
-// TestBackupAndRestoreDrill es el simulacro de recuperación del plan: restaurar en
-// un entorno limpio, validar con Check y seguir trabajando.
+// TestBackupAndRestoreDrill es el simulacro de recuperación: restaurar la base en
+// un entorno limpio, validar con Check contra Drive y seguir trabajando.
 func TestBackupAndRestoreDrill(t *testing.T) {
 	t.Parallel()
 
@@ -138,12 +141,8 @@ func TestBackupAndRestoreDrill(t *testing.T) {
 	f := newFixture(t)
 	backupDir := t.TempDir()
 
-	stats, err := Backup(ctx, f.database, f.chunks, backupDir)
-	if err != nil {
+	if err := Backup(ctx, f.database, backupDir); err != nil {
 		t.Fatalf("Backup: %v", err)
-	}
-	if stats.Copied == 0 {
-		t.Fatal("no copió ningún trozo")
 	}
 
 	// Un cambio posterior a la copia no debe aparecer al restaurar.
@@ -152,16 +151,12 @@ func TestBackupAndRestoreDrill(t *testing.T) {
 	}
 
 	restored := t.TempDir()
-	if _, err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
+	if err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
-	database, chunks, svc := openData(t, restored)
+	database, svc := openData(t, restored, f.drive)
 
-	report, err := Check(ctx, database, chunks)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if !report.OK() || report.Checked == 0 {
+	if report := f.check(t, database); !report.OK() || report.Checked == 0 {
 		t.Fatalf("Check tras restaurar = %+v", report)
 	}
 	if got := readVersion(t, svc, f.result.Version.ID); !bytes.Equal(got, f.data) {
@@ -179,29 +174,9 @@ func TestBackupAndRestoreDrill(t *testing.T) {
 	}
 
 	// El sistema restaurado sigue funcionando.
-	more := upload(t, svc, []byte("una versión nueva tras restaurar"))
-	if _, err := svc.CommitVersion(ctx, f.actor, vault.CommitInput{AssetID: asset.ID, BaseVersion: 1, Manifest: more, SizeBytes: more.Size(), Comment: "Tras restaurar"}); err != nil {
+	more := f.upload([]byte("una versión nueva tras restaurar"))
+	if _, err := svc.CommitVersion(ctx, f.actor, vault.CommitInput{AssetID: asset.ID, BaseVersion: 1, Content: more, Comment: "Tras restaurar"}); err != nil {
 		t.Fatalf("CommitVersion tras restaurar: %v", err)
-	}
-}
-
-func TestBackupIsIncrementalAndKeepsDestination(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	f := newFixture(t)
-	backupDir := t.TempDir()
-
-	first, err := Backup(ctx, f.database, f.chunks, backupDir)
-	if err != nil {
-		t.Fatalf("Backup: %v", err)
-	}
-	second, err := Backup(ctx, f.database, f.chunks, backupDir)
-	if err != nil {
-		t.Fatalf("segundo Backup: %v", err)
-	}
-	if second.Copied != 0 || second.Skipped != first.Copied {
-		t.Fatalf("la segunda copia debería omitir todo: %+v", second)
 	}
 }
 
@@ -211,7 +186,7 @@ func TestRestoreRefusesToOverwrite(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	backupDir := t.TempDir()
-	if _, err := Backup(ctx, f.database, f.chunks, backupDir); err != nil {
+	if err := Backup(ctx, f.database, backupDir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -222,7 +197,7 @@ func TestRestoreRefusesToOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Restore(ctx, backupDir, target, false, time.Now()); !errors.Is(err, ErrDataExists) {
+	if err := Restore(ctx, backupDir, target, false, time.Now()); !errors.Is(err, ErrDataExists) {
 		t.Fatalf("Restore = %v, quiero ErrDataExists", err)
 	}
 	if got, _ := os.ReadFile(dst); !bytes.Equal(got, marker) {
@@ -230,7 +205,7 @@ func TestRestoreRefusesToOverwrite(t *testing.T) {
 	}
 
 	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-	if _, err := Restore(ctx, backupDir, target, true, now); err != nil {
+	if err := Restore(ctx, backupDir, target, true, now); err != nil {
 		t.Fatalf("Restore con force: %v", err)
 	}
 	aside := dst + ".antes-de-restaurar-20261104-120000"
@@ -242,7 +217,7 @@ func TestRestoreRefusesToOverwrite(t *testing.T) {
 func TestRestoreWithoutBackupFails(t *testing.T) {
 	t.Parallel()
 
-	if _, err := Restore(context.Background(), t.TempDir(), t.TempDir(), false, time.Now()); err == nil {
+	if err := Restore(context.Background(), t.TempDir(), t.TempDir(), false, time.Now()); err == nil {
 		t.Fatal("quería un error")
 	}
 }
@@ -252,49 +227,38 @@ func TestCheckFindsDamage(t *testing.T) {
 
 	ctx := context.Background()
 	f := newFixture(t)
-
-	report, err := Check(ctx, f.database, f.chunks)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if !report.OK() || report.Orphans != 0 {
+	if report := f.check(t, f.database); !report.OK() || report.Orphans != 0 || report.Checked != 1 {
 		t.Fatalf("Check inicial = %+v", report)
 	}
 
-	file, err := f.svc.GetVersionFile(ctx, f.result.Version.ID)
+	second, err := f.svc.CommitVersion(ctx, f.actor, vault.CommitInput{AssetID: f.result.Asset.ID, BaseVersion: 1, Content: f.upload([]byte("segunda")), Comment: "Otra"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Manifest.Chunks) < 2 {
-		t.Skip("hacen falta dos trozos")
+	idOf := func(sha string) string {
+		var id string
+		if err := f.database.ReadTx(ctx, func(tx *sql.Tx) error {
+			return tx.QueryRow(`SELECT drive_file_id FROM blobs WHERE sha256 = ?`, sha).Scan(&id)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return id
 	}
-	chunkPath := func(h chunker.Hash) string {
-		name := h.String()
-		return filepath.Join(f.dir, ChunksDir, name[:2], name[2:4], name)
-	}
-	corrupt, missing := file.Manifest.Chunks[0].SHA256, file.Manifest.Chunks[1].SHA256
-	if err := os.WriteFile(chunkPath(corrupt), []byte{0, 1, 2, 3}, 0o640); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(chunkPath(missing)); err != nil {
-		t.Fatal(err)
-	}
-	orphan := []byte("trozo sin registrar")
-	if _, err := f.chunks.Put(chunker.Hash(sha256.Sum256(orphan)), orphan); err != nil {
-		t.Fatal(err)
-	}
+	corrupt, missing := f.result.Version.FileSHA256, second.Version.FileSHA256
+	f.drive.Mu.Lock()
+	f.drive.Files[idOf(corrupt)].SHA256Checksum = shaOf([]byte("otro"))
+	delete(f.drive.Files, idOf(missing))
+	f.drive.Mu.Unlock()
+	f.drive.Put(folder, "suelto", []byte("subida sin confirmar"), nil)
 
-	report, err = Check(ctx, f.database, f.chunks)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
+	report := f.check(t, f.database)
 	if report.OK() {
 		t.Fatal("debería detectar el daño")
 	}
-	if len(report.Corrupt) != 1 || report.Corrupt[0] != corrupt.String() {
+	if len(report.Corrupt) != 1 || report.Corrupt[0] != corrupt {
 		t.Errorf("Corrupt = %v", report.Corrupt)
 	}
-	if len(report.Missing) != 1 || report.Missing[0] != missing.String() {
+	if len(report.Missing) != 1 || report.Missing[0] != missing {
 		t.Errorf("Missing = %v", report.Missing)
 	}
 	if report.Orphans != 1 {
@@ -333,72 +297,67 @@ func TestRecordedBackupIsRestorable(t *testing.T) {
 	backupDir := t.TempDir()
 	statusPath := filepath.Join(f.dir, StatusFile)
 
-	stats, _, err := RecordedBackup(ctx, f.database, f.chunks, backupDir, statusPath)
-	if err != nil {
+	if _, err := RecordedBackup(ctx, f.database, backupDir, statusPath); err != nil {
 		t.Fatalf("RecordedBackup: %v", err)
 	}
 	status, err := ReadBackupStatus(statusPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.LastOK.IsZero() || status.Dir != backupDir || status.Copied != stats.Copied || status.Failing() {
+	if status.LastOK.IsZero() || status.Dir != backupDir || status.Failing() {
 		t.Fatalf("estado = %+v", status)
 	}
 
 	restored := t.TempDir()
-	if _, err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
+	if err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
-	database, chunks, svc := openData(t, restored)
-	report, err := Check(ctx, database, chunks)
-	if err != nil || !report.OK() || report.Checked == 0 {
-		t.Fatalf("Check = %+v, %v", report, err)
+	database, svc := openData(t, restored, f.drive)
+	if report := f.check(t, database); !report.OK() || report.Checked == 0 {
+		t.Fatalf("Check = %+v", report)
 	}
 	if got := readVersion(t, svc, f.result.Version.ID); !bytes.Equal(got, f.data) {
 		t.Fatal("el contenido restaurado no coincide")
 	}
 }
 
-// Una copia que falla a medias no estropea la anterior y queda registrada.
+// Una copia que falla no estropea la anterior y queda registrada.
 func TestFailedBackupKeepsPreviousCopy(t *testing.T) {
 	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root escribe en carpetas de solo lectura")
+	}
 
 	ctx := context.Background()
 	f := newFixture(t)
 	backupDir := t.TempDir()
 	statusPath := filepath.Join(f.dir, StatusFile)
-	if _, _, err := RecordedBackup(ctx, f.database, f.chunks, backupDir, statusPath); err != nil {
+	if _, err := RecordedBackup(ctx, f.database, backupDir, statusPath); err != nil {
 		t.Fatal(err)
 	}
 
-	// Un archivo nuevo con un trozo dañado en el origen: la copia falla al copiarlo,
-	// después de haber copiado la base.
-	m := upload(t, f.svc, bytes.Repeat([]byte("versión nueva "), 100_000))
-	if _, err := f.svc.CreateAsset(ctx, f.actor, vault.CreateAssetInput{ProjectID: f.project.ID, Path: "b.blend", Manifest: m, Comment: "Nueva"}); err != nil {
+	if _, err := f.svc.CreateAsset(ctx, f.actor, vault.CreateAssetInput{ProjectID: f.project.ID, Path: "b.blend", Content: f.upload([]byte("nueva")), Comment: "Nueva"}); err != nil {
 		t.Fatal(err)
 	}
-	name := m.Chunks[0].SHA256.String()
-	if err := os.WriteFile(filepath.Join(f.dir, ChunksDir, name[:2], name[2:4], name), nil, 0o640); err != nil {
+	if err := os.Chmod(backupDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := RecordedBackup(ctx, f.database, f.chunks, backupDir, statusPath); err == nil {
+	t.Cleanup(func() { _ = os.Chmod(backupDir, 0o750) })
+	if _, err := RecordedBackup(ctx, f.database, backupDir, statusPath); err == nil {
 		t.Fatal("la copia debería fallar")
 	}
 	status, err := ReadBackupStatus(statusPath)
 	if err != nil || !status.Failing() || status.LastError == "" || status.LastOK.IsZero() {
 		t.Fatalf("estado = %+v, %v", status, err)
 	}
-	if leftovers, _ := filepath.Glob(filepath.Join(backupDir, DatabaseFile+".*")); len(leftovers) != 0 {
-		t.Errorf("quedaron temporales: %v", leftovers)
-	}
 
 	restored := t.TempDir()
-	if _, err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
+	if err := Restore(ctx, backupDir, restored, false, time.Now()); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
-	database, chunks, svc := openData(t, restored)
-	if report, err := Check(ctx, database, chunks); err != nil || !report.OK() {
-		t.Fatalf("la copia anterior debe seguir sana: %+v, %v", report, err)
+	database, svc := openData(t, restored, f.drive)
+	if report := f.check(t, database); !report.OK() {
+		t.Fatalf("la copia anterior debe seguir sana: %+v", report)
 	}
 	snap, err := svc.GetSnapshot(ctx, f.project.ID)
 	if err != nil || len(snap.Assets) != 1 {

@@ -622,7 +622,7 @@ type assetData struct {
 	Project     vault.Project
 	Asset       vault.Asset
 	FileName    string
-	Versions    []vault.VersionDetail
+	Versions    []vault.Version
 	HistoryNote string
 	CanRelease  bool
 	CanForce    bool
@@ -657,7 +657,7 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		s.webFail(w, r, err)
 		return
 	}
-	versions, err := s.svc.ListVersionDetails(r.Context(), id)
+	versions, err := s.svc.ListVersions(r.Context(), id)
 	if err != nil {
 		s.webFail(w, r, err)
 		return
@@ -678,7 +678,7 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		Asset:       asset,
 		FileName:    path.Base(asset.Path),
 		Versions:    versions,
-		HistoryNote: historyNote(versions, asset.HeadVersion),
+		HistoryNote: historyNote(asset.HeadVersion),
 		CanRelease:  asset.Lock != nil && asset.Lock.UserID == user.ID,
 		CanForce:    asset.Lock != nil && asset.Lock.UserID != user.ID && user.IsAdmin,
 		Preview:     s.assetPreview(r.Context(), asset),
@@ -687,14 +687,9 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 	s.render(w, r, status, "asset", pageData{Title: data.FileName, ActiveProject: asset.ProjectID, Error: errorMessage, Data: data})
 }
 
-// historyNote resume lo que costó en transferencia la última versión.
-func historyNote(versions []vault.VersionDetail, head int64) string {
-	count := plural(int(head), "versión", "versiones")
-	if len(versions) == 0 || head < 2 {
-		return count + "."
-	}
-	latest := versions[0]
-	return fmt.Sprintf("%s. Para la v%d solo viajaron %s de %s.", count, latest.Number, formatBytes(latest.ChangedBytes), formatBytes(latest.SizeBytes))
+// historyNote resume el historial.
+func historyNote(head int64) string {
+	return plural(int(head), "versión", "versiones") + "."
 }
 
 // assetAction ejecuta una acción de la ficha y vuelve a mostrarla. Si una regla la

@@ -114,13 +114,13 @@ const maxHistoryImage = 20 << 20
 
 // historyThumbs elige la miniatura de cada versión del historial, por id: la que
 // guardó Blender en un .blend, o la propia imagen. Sin miniatura, no hay entrada.
-func (s *Server) historyThumbs(ctx context.Context, asset vault.Asset, versions []vault.VersionDetail) map[int64]string {
+func (s *Server) historyThumbs(ctx context.Context, asset vault.Asset, versions []vault.Version) map[int64]string {
 	thumbs := make(map[int64]string)
 	for _, v := range versions {
 		src := "/versions/" + strconv.FormatInt(v.ID, 10)
 		switch {
 		case asset.Ext == ".blend":
-			ok, err := s.svc.HasThumbnail(ctx, v.Version)
+			ok, err := s.svc.HasThumbnail(ctx, v)
 			if ctx.Err() != nil {
 				return thumbs
 			}

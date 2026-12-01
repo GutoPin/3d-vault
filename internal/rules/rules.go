@@ -16,10 +16,10 @@ type Code string
 const (
 	CodeInvalidComment    Code = "invalid_comment"
 	CodeInvalidPath       Code = "invalid_path"
-	CodeInvalidManifest   Code = "invalid_manifest"
+	CodeInvalidContent    Code = "invalid_content"
 	CodeInvalidInput      Code = "invalid_input"
-	CodeMissingChunks     Code = "missing_chunks"
-	CodeManifestMismatch  Code = "manifest_mismatch"
+	CodeMissingContent    Code = "missing_content"
+	CodeContentMismatch   Code = "content_mismatch"
 	CodeLocked            Code = "locked"
 	CodeLockedOtherClient Code = "locked_other_client"
 	CodeStaleVersion      Code = "stale_version"
@@ -35,11 +35,10 @@ const (
 
 // Error es un rechazo por una regla de negocio, con un mensaje para mostrar.
 type Error struct {
-	Code        Code     `json:"code"`
-	Message     string   `json:"message"`
-	HeadVersion int64    `json:"head_version,omitempty"`
-	Lock        *Lock    `json:"lock,omitempty"`
-	Missing     []string `json:"missing,omitempty"`
+	Code        Code   `json:"code"`
+	Message     string `json:"message"`
+	HeadVersion int64  `json:"head_version,omitempty"`
+	Lock        *Lock  `json:"lock,omitempty"`
 }
 
 func (e *Error) Error() string {

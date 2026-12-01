@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,18 +16,16 @@ import (
 	"strings"
 	"time"
 
-	"3d-vault/internal/chunker"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
 	"3d-vault/internal/vault"
 )
 
 const (
-	jsonTimeout  = 2 * time.Minute
-	chunkTimeout = 5 * time.Minute
-	// commitTimeout es largo porque el servidor verifica el archivo completo antes
-	// de confirmar una versión nueva.
-	commitTimeout = time.Hour
+	jsonTimeout = 2 * time.Minute
+	// commitTimeout cubre la consulta del servidor a Drive antes de confirmar.
+	commitTimeout = 5 * time.Minute
+	// downloadStall es cuánto se espera sin recibir nada en una bajada.
+	downloadStall = 2 * time.Minute
 
 	maxErrorBody = 1 << 20
 	maxJSONBody  = 64 << 20
@@ -155,7 +152,7 @@ func readError(resp *http.Response) error {
 	var ruleErr rules.Error
 	if json.Unmarshal(raw, &ruleErr) == nil && ruleErr.Message != "" {
 		switch ruleErr.Code {
-		case "unauthorized", "bad_credentials", "too_many_attempts", "internal", "chunk_too_large", "events_pruned":
+		case "unauthorized", "bad_credentials", "too_many_attempts", "internal", "events_pruned":
 			return &ServerError{Status: resp.StatusCode, Message: ruleErr.Message}
 		}
 		if ruleErr.Code != "" {
@@ -251,75 +248,25 @@ func (c *Client) Events(ctx context.Context, projectID, since int64) (vault.Even
 	return page, err
 }
 
-const missingBatch = 10_000
-
-// MissingChunks devuelve los trozos que el servidor no tiene.
-func (c *Client) MissingChunks(ctx context.Context, hashes []chunker.Hash) ([]chunker.Hash, error) {
-	missing := []chunker.Hash{}
-	for start := 0; start < len(hashes); start += missingBatch {
-		batch := hashes[start:min(start+missingBatch, len(hashes))]
-		var resp struct {
-			Missing []chunker.Hash `json:"missing"`
-		}
-		err := c.withRetry(ctx, func() error {
-			return c.doJSON(ctx, jsonTimeout, http.MethodPost, "/api/chunks/missing", map[string]any{"hashes": batch}, &resp)
-		})
-		if err != nil {
-			return nil, err
-		}
-		missing = append(missing, resp.Missing...)
-	}
-	return missing, nil
-}
-
-// PutChunk sube un trozo, con reintentos: subir dos veces el mismo no tiene efecto.
-func (c *Client) PutChunk(ctx context.Context, h chunker.Hash, data []byte) error {
-	return c.withRetry(ctx, func() error {
-		resp, cancel, err := c.request(ctx, chunkTimeout, http.MethodPut, "/api/chunks/"+h.String(), bytes.NewReader(data), "application/octet-stream")
-		if err != nil {
-			return err
-		}
-		defer cancel()
-		defer resp.Body.Close()
-		if resp.StatusCode >= http.StatusBadRequest {
-			return readError(resp)
-		}
-		return nil
-	})
-}
-
-// GetChunk descarga un trozo y verifica su hash.
-func (c *Client) GetChunk(ctx context.Context, h chunker.Hash) ([]byte, error) {
-	var data []byte
+// StartUpload pide al servidor dónde subir un contenido. Si ya está guardado,
+// Exists es true y no hay que subir nada.
+func (c *Client) StartUpload(ctx context.Context, content vault.Content, path string) (vault.Upload, error) {
+	var up vault.Upload
 	err := c.withRetry(ctx, func() error {
-		resp, cancel, err := c.request(ctx, chunkTimeout, http.MethodGet, "/api/chunks/"+h.String(), nil, "")
-		if err != nil {
-			return err
-		}
-		defer cancel()
-		defer resp.Body.Close()
-		if resp.StatusCode >= http.StatusBadRequest {
-			return readError(resp)
-		}
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, chunker.MaxSize+1))
-		if err != nil {
-			return fmt.Errorf("leer trozo: %w", err)
-		}
-		if chunker.Hash(sha256.Sum256(raw)) != h {
-			return fmt.Errorf("el trozo %s llegó dañado", h)
-		}
-		data = raw
-		return nil
+		return c.doJSON(ctx, jsonTimeout, http.MethodPost, "/api/uploads", map[string]any{
+			"sha256": content.SHA256, "size_bytes": content.Size, "path": path,
+		}, &up)
 	})
-	return data, err
+	return up, err
 }
 
 // CreateAsset crea un archivo nuevo.
-func (c *Client) CreateAsset(ctx context.Context, projectID int64, path string, m manifest.Manifest, comment string) (vault.CommitResult, error) {
+func (c *Client) CreateAsset(ctx context.Context, projectID int64, path string, content vault.Content, comment string) (vault.CommitResult, error) {
 	var result vault.CommitResult
 	err := c.withRetry(ctx, func() error {
 		return c.doJSON(ctx, commitTimeout, http.MethodPost, "/api/assets", map[string]any{
-			"project_id": projectID, "path": path, "manifest": m, "comment": comment,
+			"project_id": projectID, "path": path, "comment": comment,
+			"sha256": content.SHA256, "size_bytes": content.Size, "drive_file_id": content.DriveFileID,
 		}, &result)
 	})
 	return result, err
@@ -329,7 +276,7 @@ func (c *Client) CreateAsset(ctx context.Context, projectID int64, path string, 
 type CommitInput struct {
 	AssetID     int64
 	BaseVersion int64
-	Manifest    manifest.Manifest
+	Content     vault.Content
 	Comment     string
 	ReleaseLock bool
 }
@@ -340,8 +287,8 @@ func (c *Client) CommitVersion(ctx context.Context, in CommitInput) (vault.Commi
 	var result vault.CommitResult
 	err := c.withRetry(ctx, func() error {
 		return c.doJSON(ctx, commitTimeout, http.MethodPost, fmt.Sprintf("/api/assets/%d/versions", in.AssetID), map[string]any{
-			"base_version": in.BaseVersion, "manifest": in.Manifest, "size_bytes": in.Manifest.Size(),
-			"comment": in.Comment, "release_lock": in.ReleaseLock,
+			"base_version": in.BaseVersion, "comment": in.Comment, "release_lock": in.ReleaseLock,
+			"sha256": in.Content.SHA256, "size_bytes": in.Content.Size, "drive_file_id": in.Content.DriveFileID,
 		}, &result)
 	})
 	return result, err
@@ -368,15 +315,6 @@ func (c *Client) Versions(ctx context.Context, assetID int64) ([]vault.Version, 
 		return nil, err
 	}
 	return resp.Versions, nil
-}
-
-// Manifest devuelve el manifiesto de una versión.
-func (c *Client) Manifest(ctx context.Context, versionID int64) (manifest.Manifest, error) {
-	var m manifest.Manifest
-	err := c.withRetry(ctx, func() error {
-		return c.doJSON(ctx, jsonTimeout, http.MethodGet, fmt.Sprintf("/api/versions/%d/manifest", versionID), nil, &m)
-	})
-	return m, err
 }
 
 // Move cambia la ruta de un archivo en el servidor y conserva su historial.

@@ -1,5 +1,5 @@
 // Package vault implementa las operaciones de 3D-Vault sobre la base de datos y
-// el almacén de trozos, aplicando las reglas de negocio de internal/rules. No
+// el contenido en Google Drive, aplicando las reglas de negocio de internal/rules. No
 // sabe nada de HTTP.
 package vault
 
@@ -14,18 +14,19 @@ import (
 	"time"
 
 	"3d-vault/internal/auth"
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/db"
+	"3d-vault/internal/drive"
 	"3d-vault/internal/events"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 	"3d-vault/internal/thumbs"
 )
 
 // Config configura un Service.
 type Config struct {
-	DB          *db.DB
-	Store       *store.Store
+	DB *db.DB
+	// Drive guarda el contenido de los archivos, en la carpeta Folder.
+	Drive       *drive.Client
+	Folder      string
 	Hub         *events.Hub
 	MaxFileSize int64
 	Argon       auth.Params
@@ -38,7 +39,8 @@ type Config struct {
 // Service es seguro para uso concurrente.
 type Service struct {
 	db          *db.DB
-	store       *store.Store
+	drive       *drive.Client
+	folder      string
 	hub         *events.Hub
 	maxFileSize int64
 	argon       auth.Params
@@ -53,8 +55,8 @@ type Service struct {
 	bg         context.Context
 	stopBg     context.CancelFunc
 	background sync.WaitGroup
-	// afterVerify se llama tras verificar un manifiesto, antes de la transacción
-	// final. Solo lo usan los tests, para simular cambios durante la verificación.
+	// afterVerify se llama tras comprobar el contenido en Drive, antes de la
+	// transacción final. Solo lo usan los tests, para simular cambios durante la verificación.
 	afterVerify func()
 }
 
@@ -67,7 +69,8 @@ func New(cfg Config) *Service {
 	bg, stopBg := context.WithCancel(context.Background())
 	return &Service{
 		db:          cfg.DB,
-		store:       cfg.Store,
+		drive:       cfg.Drive,
+		folder:      cfg.Folder,
 		hub:         cfg.Hub,
 		maxFileSize: cfg.MaxFileSize,
 		argon:       cfg.Argon,
@@ -113,8 +116,7 @@ type Asset struct {
 	UpdatedAt     time.Time   `json:"updated_at"`
 	Lock          *rules.Lock `json:"lock,omitempty"`
 
-	pathKey    string
-	manifestID int64
+	pathKey string
 }
 
 // Version es una copia inmutable de un archivo.
@@ -129,8 +131,6 @@ type Version struct {
 	UploadedBy   string    `json:"uploaded_by"`
 	CreatedAt    time.Time `json:"created_at"`
 	RestoredFrom *int64    `json:"restored_from,omitempty"`
-
-	manifestID int64
 }
 
 // Event es un cambio en un proyecto, usado para sincronizar.
@@ -370,7 +370,7 @@ func loadProject(ctx context.Context, tx *sql.Tx, id int64) (Project, error) {
 
 const assetColumns = `
 	a.id, a.project_id, a.path, a.path_key, a.ext, a.head_version,
-	v.id, v.file_sha256, v.size_bytes, v.manifest_id, v.created_at, vu.display_name,
+	v.id, v.file_sha256, v.size_bytes, v.created_at, vu.display_name,
 	l.user_id, lu.username, lu.display_name, l.client_id, l.client_name, l.locked_at`
 
 // assetFrom une cada archivo con su última versión y su bloqueo. Omite los
@@ -396,7 +396,7 @@ func scanAsset(row scanner) (Asset, error) {
 	)
 	err := row.Scan(
 		&a.ID, &a.ProjectID, &a.Path, &a.pathKey, &a.Ext, &a.HeadVersion,
-		&a.HeadVersionID, &a.FileSHA256, &a.SizeBytes, &a.manifestID, &updatedAt, &a.UploadedBy,
+		&a.HeadVersionID, &a.FileSHA256, &a.SizeBytes, &updatedAt, &a.UploadedBy,
 		&lockUser, &username, &lockName, &clientID, &client, &lockedAt,
 	)
 	if err != nil {
@@ -596,90 +596,6 @@ func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
 }
 
-const scanBatch = 500
-
-// MissingChunks devuelve los hashes que el servidor no tiene.
-func (s *Service) MissingChunks(ctx context.Context, hashes []chunker.Hash) ([]chunker.Hash, error) {
-	missing := []chunker.Hash{}
-	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		var err error
-		missing, err = missingChunks(ctx, tx, hashes)
-		return err
-	})
-	return missing, err
-}
-
-func missingChunks(ctx context.Context, tx *sql.Tx, hashes []chunker.Hash) ([]chunker.Hash, error) {
-	missing := []chunker.Hash{}
-	for start := 0; start < len(hashes); start += scanBatch {
-		batch := hashes[start:min(start+scanBatch, len(hashes))]
-		args := make([]any, len(batch))
-		for i, h := range batch {
-			args[i] = h.String()
-		}
-		rows, err := tx.QueryContext(ctx, `SELECT sha256 FROM chunks WHERE sha256 IN (`+placeholders(len(batch))+`)`, args...)
-		if err != nil {
-			return nil, fmt.Errorf("consultar trozos: %w", err)
-		}
-		found := make(map[string]struct{}, len(batch))
-		for rows.Next() {
-			var hash string
-			if err := rows.Scan(&hash); err != nil {
-				_ = rows.Close()
-				return nil, fmt.Errorf("leer trozo: %w", err)
-			}
-			found[hash] = struct{}{}
-		}
-		err = rows.Err()
-		_ = rows.Close()
-		if err != nil {
-			return nil, fmt.Errorf("leer trozos: %w", err)
-		}
-		for _, h := range batch {
-			if _, ok := found[h.String()]; !ok {
-				missing = append(missing, h)
-			}
-		}
-	}
-	return missing, nil
-}
-
-// PutChunk guarda un trozo y solo después lo registra: una fila en la tabla
-// garantiza que sus datos ya están a salvo en disco.
-func (s *Service) PutChunk(ctx context.Context, h chunker.Hash, data []byte) error {
-	stored, err := s.store.Put(h, data)
-	if err != nil {
-		if errors.Is(err, store.ErrHashMismatch) {
-			return &rules.Error{Code: rules.CodeManifestMismatch, Message: "El contenido del trozo no coincide con su hash."}
-		}
-		return err
-	}
-	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
-			INSERT OR IGNORE INTO chunks(sha256, size, stored_size, created_at) VALUES (?, ?, ?, ?)`,
-			h.String(), len(data), stored, millis(s.now()))
-		if err != nil {
-			return fmt.Errorf("registrar trozo: %w", err)
-		}
-		return nil
-	})
-}
-
-// GetChunk devuelve el contenido de un trozo registrado.
-func (s *Service) GetChunk(ctx context.Context, h chunker.Hash) ([]byte, error) {
-	var exists int
-	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, `SELECT 1 FROM chunks WHERE sha256 = ?`, h.String()).Scan(&exists)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, notFound("El trozo")
-	}
-	if err != nil {
-		return nil, fmt.Errorf("consultar trozo: %w", err)
-	}
-	return s.store.Get(h)
-}
-
 // ProjectSummary es un proyecto con sus totales, para la lista de proyectos.
 type ProjectSummary struct {
 	Project
@@ -729,7 +645,7 @@ func (s *Service) ProjectSummaries(ctx context.Context) ([]ProjectSummary, error
 	return summaries, err
 }
 
-// ProjectStorage es el uso de disco de un proyecto.
+// ProjectStorage es el espacio que usa un proyecto en Drive.
 type ProjectStorage struct {
 	ID   int64
 	Name string
@@ -738,12 +654,12 @@ type ProjectStorage struct {
 	Assets       int
 	Versions     int
 	CurrentBytes int64
-	// StoredBytes es lo que ocupan en disco los trozos distintos que usa. Un trozo
+	// StoredBytes es lo que ocupan en Drive los contenidos distintos que usa. Uno
 	// compartido con otro proyecto cuenta en los dos.
 	StoredBytes int64
 }
 
-// StorageUsage es el uso de disco del almacén.
+// StorageUsage es el espacio usado en Drive.
 type StorageUsage struct {
 	StoredBytes int64
 	FreeBytes   int64
@@ -754,17 +670,17 @@ type StorageUsage struct {
 	Projects    []ProjectStorage
 }
 
-// StorageUsage calcula el uso de disco total y por proyecto.
+// StorageUsage calcula el espacio usado en Drive, total y por proyecto.
 func (s *Service) StorageUsage(ctx context.Context) (StorageUsage, error) {
 	var usage StorageUsage
-	free, total, err := s.DiskSpace()
+	free, total, err := s.DiskSpace(ctx)
 	usage.FreeBytes, usage.DiskBytes, usage.FreeKnown = free, total, err == nil
 
 	err = s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(stored_size), 0) FROM chunks`).Scan(&usage.StoredBytes); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM blobs`).Scan(&usage.StoredBytes); err != nil {
 			return fmt.Errorf("sumar trozos: %w", err)
 		}
-		// ponytail: recorre todos los manifiestos en cada visita. Es una página de
+		// ponytail: recorre todas las versiones en cada visita. Es una página de
 		// administración; si se vuelve lenta, guardar los totales al subir.
 		rows, err := tx.QueryContext(ctx, `
 			SELECT p.id, p.name,
@@ -773,10 +689,9 @@ func (s *Service) StorageUsage(ctx context.Context) (StorageUsage, error) {
 				(SELECT COALESCE(SUM(v.size_bytes), 0) FROM assets a
 					JOIN versions v ON v.asset_id = a.id AND v.number = a.head_version
 					WHERE a.project_id = p.id AND a.deleted_at IS NULL),
-				(SELECT COALESCE(SUM(c.stored_size), 0) FROM chunks c WHERE c.sha256 IN (
-					SELECT mc.chunk_sha256 FROM assets a
+				(SELECT COALESCE(SUM(b.size), 0) FROM blobs b WHERE b.sha256 IN (
+					SELECT v.file_sha256 FROM assets a
 					JOIN versions v ON v.asset_id = a.id
-					JOIN manifest_chunks mc ON mc.manifest_id = v.manifest_id
 					WHERE a.project_id = p.id))
 			FROM projects p
 			ORDER BY p.name_key`)

@@ -1037,23 +1037,15 @@ func (e *Engine) download(ctx context.Context, cfg Config, c *client.Client, dir
 		return fmt.Errorf("no hay espacio en el disco: faltan %s", formatSize(int64(uint64(asset.SizeBytes)+minFreeMargin-free)))
 	}
 
-	// El archivo local, si sigue ahí, sirve para no descargar lo que ya se tiene.
-	var base *client.Scan
+	// Se mira el archivo local antes de bajar, para notar si alguien guarda mientras.
 	var before os.FileInfo
 	if info, statErr := os.Stat(target); statErr == nil {
-		scan, err := client.ScanFile(target)
-		if err != nil {
-			return err
-		}
-		base, before = &scan, info
+		before = info
 	}
 
-	m, err := c.Manifest(ctx, asset.HeadVersionID)
-	if err != nil {
-		return err
-	}
 	tmpDir := filepath.Join(dir, tmpDirName)
-	tmpPath, _, err := c.Assemble(ctx, m, tmpDir, target, base, func(n int64) { e.doneBytes.Add(n) })
+	head := vault.Version{ID: asset.HeadVersionID, FileSHA256: asset.FileSHA256, SizeBytes: asset.SizeBytes}
+	tmpPath, err := c.Download(ctx, head, tmpDir, func(n int64) { e.doneBytes.Add(n) })
 	if err != nil {
 		return err
 	}

@@ -106,7 +106,7 @@ func TestDiskAlertForAdmins(t *testing.T) {
 	admin.login("jefa")
 	for _, path := range []string{"/", "/admin/storage"} {
 		resp, body = admin.get(path)
-		wantPage(t, resp, body, http.StatusOK, `class="disk-alert"`, "Queda poco espacio en el disco del servidor", `<a href="/admin/storage">Ver Espacio</a>`)
+		wantPage(t, resp, body, http.StatusOK, `class="disk-alert"`, "Queda poco espacio en Google Drive", `<a href="/admin/storage">Ver Espacio</a>`)
 	}
 
 	// Se consulta como mucho una vez por minuto.
@@ -172,14 +172,14 @@ func TestStorageShowsBackups(t *testing.T) {
 		}
 	}
 	ok := time.Now().Add(-time.Hour)
-	writeStatus(maintenance.BackupStatus{Dir: "/backup", LastOK: ok, Duration: 125 * time.Second, Copied: 12})
+	writeStatus(maintenance.BackupStatus{Dir: "/backup", LastOK: ok, Duration: 125 * time.Second})
 	resp, body = admin.get("/admin/storage")
-	wantPage(t, resp, body, http.StatusOK, "Última copia correcta: "+formatWhen(ok, time.Now()), "Tardó 2 min 5 s y copió 12 trozos nuevos")
+	wantPage(t, resp, body, http.StatusOK, "Última copia correcta: "+formatWhen(ok, time.Now()), "Tardó 2 min 5 s")
 	if strings.Contains(body, "La última copia falló") {
 		t.Error("no hay error que mostrar")
 	}
 
-	writeStatus(maintenance.BackupStatus{Dir: "/backup", LastOK: ok, Copied: 12, LastError: "no queda espacio", LastErrorAt: time.Now()})
+	writeStatus(maintenance.BackupStatus{Dir: "/backup", LastOK: ok, LastError: "no queda espacio", LastErrorAt: time.Now()})
 	resp, body = admin.get("/admin/storage")
 	wantPage(t, resp, body, http.StatusOK, "La última copia falló", "no queda espacio", "Última copia correcta")
 
@@ -207,9 +207,9 @@ func TestFormatDuration(t *testing.T) {
 // commit sube una versión nueva por HTTP.
 func (e *env) commit(assetID, base int64, data []byte) vault.CommitResult {
 	e.t.Helper()
-	m := e.uploadChunks(e.juanToken, data)
+	m := e.upload(e.juanToken, data)
 	resp := e.do(apiCall{method: http.MethodPost, path: fmt.Sprintf("/api/assets/%d/versions", assetID), token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"base_version": base, "manifest": m, "size_bytes": m.Size(), "comment": "Otra versión",
+		"base_version": base, "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Otra versión",
 	}})
 	wantStatus(e.t, resp, http.StatusCreated)
 	return decode[vault.CommitResult](e.t, resp)

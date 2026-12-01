@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"3d-vault/internal/db"
-	"3d-vault/internal/store"
 )
 
 // StatusFile guarda en DATA_DIR el resultado de las copias, para la página
@@ -19,12 +18,11 @@ const StatusFile = "ultima-copia.json"
 
 // BackupStatus es el resultado de las últimas copias.
 type BackupStatus struct {
-	// Dir, LastOK, Duration y Copied describen la última copia correcta. LastOK es
+	// Dir, LastOK y Duration describen la última copia correcta. LastOK es
 	// cuándo empezó: la base copiada es la de ese momento.
 	Dir      string        `json:"dir,omitempty"`
 	LastOK   time.Time     `json:"last_ok"`
 	Duration time.Duration `json:"duration"`
-	Copied   int           `json:"copied"`
 
 	LastError   string    `json:"last_error,omitempty"`
 	LastErrorAt time.Time `json:"last_error_at"`
@@ -53,9 +51,9 @@ func ReadBackupStatus(path string) (BackupStatus, error) {
 
 // RecordedBackup hace Backup y guarda el resultado en statusPath. La usan el
 // comando backup y las copias automáticas del servidor.
-func RecordedBackup(ctx context.Context, database *db.DB, chunks *store.Store, dir, statusPath string) (BackupStats, time.Duration, error) {
+func RecordedBackup(ctx context.Context, database *db.DB, dir, statusPath string) (time.Duration, error) {
 	start := time.Now()
-	stats, err := Backup(ctx, database, chunks, dir)
+	err := Backup(ctx, database, dir)
 	took := time.Since(start)
 
 	// Un estado ilegible se reemplaza: solo sirve para mostrarlo.
@@ -63,14 +61,14 @@ func RecordedBackup(ctx context.Context, database *db.DB, chunks *store.Store, d
 	if err != nil {
 		status.LastError, status.LastErrorAt = errorText(err), start
 	} else {
-		status.Dir, status.LastOK, status.Duration, status.Copied = dir, start, took, stats.Copied
+		status.Dir, status.LastOK, status.Duration = dir, start, took
 	}
 	raw, jsonErr := json.Marshal(status)
 	// ponytail: sin escritura atómica; un corte a medias solo pierde el estado mostrado.
 	if writeErr := errors.Join(jsonErr, os.WriteFile(statusPath, raw, 0o640)); writeErr != nil && err == nil {
 		err = fmt.Errorf("la copia terminó, pero no se pudo guardar su estado: %w", writeErr)
 	}
-	return stats, took, err
+	return took, err
 }
 
 func errorText(err error) string {

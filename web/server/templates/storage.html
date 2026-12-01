@@ -3,13 +3,13 @@
 <div class="title-row">
   <div>
     <h1>Espacio</h1>
-    <p class="sub">Lo que ocupan los proyectos en el disco del servidor.</p>
+    <p class="sub">Lo que ocupan los proyectos en Google Drive.</p>
   </div>
 </div>
 
-<section class="facts" aria-label="Uso del disco">
-  <div class="fact"><div class="label">Guardado en disco</div><div class="value lead">{{formatBytes $u.StoredBytes}}</div></div>
-  <div class="fact"><div class="label">Libre en el disco</div><div class="value">{{if $u.FreeKnown}}{{formatBytes $u.FreeBytes}}{{else}}No disponible{{end}}</div>{{if $u.FreeKnown}}<div class="note">{{formatPercent .Data.FreePercent}} de {{formatBytes $u.DiskBytes}}</div>{{end}}</div>
+<section class="facts" aria-label="Uso de Drive">
+  <div class="fact"><div class="label">Guardado en Drive</div><div class="value lead">{{formatBytes $u.StoredBytes}}</div></div>
+  <div class="fact"><div class="label">Libre en Drive</div><div class="value">{{if $u.FreeKnown}}{{formatBytes $u.FreeBytes}}{{else}}No disponible{{end}}</div>{{if $u.FreeKnown}}<div class="note">{{formatPercent .Data.FreePercent}} de {{formatBytes $u.DiskBytes}}</div>{{end}}</div>
   <div class="fact"><div class="label">Archivos</div><div class="value">{{$u.Assets}}</div></div>
   <div class="fact"><div class="label">Versiones</div><div class="value">{{$u.Versions}}</div><div class="note">Incluye archivos borrados sin purgar</div></div>
 </section>
@@ -18,7 +18,7 @@
   {{if $u.Projects}}
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Proyecto</th><th class="n">Archivos</th><th class="n">Versiones</th><th class="n">Tamaño actual</th><th class="n">En disco</th></tr></thead>
+      <thead><tr><th>Proyecto</th><th class="n">Archivos</th><th class="n">Versiones</th><th class="n">Tamaño actual</th><th class="n">En Drive</th></tr></thead>
       <tbody>
       {{range $u.Projects}}
         <tr>
@@ -26,7 +26,7 @@
           <td class="n" data-label="Archivos:">{{.Assets}}</td>
           <td class="n" data-label="Versiones:">{{.Versions}}</td>
           <td class="n" data-label="Tamaño actual:">{{formatBytes .CurrentBytes}}</td>
-          <td class="n" data-label="En disco:">{{formatBytes .StoredBytes}}</td>
+          <td class="n" data-label="En Drive:">{{formatBytes .StoredBytes}}</td>
         </tr>
       {{end}}
       </tbody>
@@ -42,8 +42,8 @@
     <h2>Cómo leer la tabla</h2>
   </div>
   <div>
-    <p><b>Tamaño actual</b> suma la última versión de cada archivo, sin comprimir. <b>En disco</b> es lo que ocupan, comprimidos, los trozos de todas las versiones del proyecto, contando cada trozo una vez.</p>
-    <p>Un trozo que comparten varios proyectos cuenta en cada uno, así que la columna puede sumar más que el total guardado en disco.</p>
+    <p><b>Tamaño actual</b> suma la última versión de cada archivo. <b>En Drive</b> es lo que ocupan todas las versiones del proyecto, contando una vez cada contenido distinto.</p>
+    <p>Un contenido que comparten varios proyectos cuenta en cada uno, así que la columna puede sumar más que el total guardado en Drive.</p>
   </div>
 </section>
 
@@ -59,7 +59,7 @@
     {{if .Unreadable}}<p class="notice">No se pudo leer el resultado de las copias. Mira el registro del servidor.</p>
     {{else}}{{with .Status}}
       {{if .LastOK.IsZero}}<p>Todavía no se ha hecho ninguna copia.</p>
-      {{else}}<p>Última copia correcta: {{when .LastOK}}{{if ne .Dir $.Data.Backup.Dir}} en <code>{{.Dir}}</code>{{end}}. Tardó {{$.Data.Backup.Took}} y copió {{.Copied}} trozos nuevos.</p>{{end}}
+      {{else}}<p>Última copia correcta: {{when .LastOK}}{{if ne .Dir $.Data.Backup.Dir}} en <code>{{.Dir}}</code>{{end}}. Tardó {{$.Data.Backup.Took}}.</p>{{end}}
       {{if .Failing}}<p class="notice">La última copia falló ({{when .LastErrorAt}}): {{.LastError}}</p>{{end}}
     {{end}}{{end}}
   </div>
@@ -72,12 +72,11 @@
     <p>Se hace en el VPS, con el servidor detenido. Haz antes una copia de seguridad.</p>
   </div>
   <div>
-    <p>Sin <code>--apply</code>, cada comando solo muestra lo que haría. <code>purge</code> conserva siempre la versión actual de cada archivo, las 10 últimas y las de los últimos 180 días, y quita del todo los archivos borrados hace más de 180 días. <code>gc</code> borra después los trozos que ya no usa ninguna versión.</p>
+    <p>Sin <code>--apply</code>, cada comando solo muestra lo que haría. <code>purge</code> conserva siempre la versión actual de cada archivo, las 10 últimas y las de los últimos 180 días, y quita del todo los archivos borrados hace más de 180 días. Lo que ya no usa ninguna versión va a la papelera de Drive, donde dura 30 días.</p>
     <div class="table-wrap"><pre><code>cd ~/3d-vault/deploy
 sudo docker compose stop server
 sudo docker compose run --rm server purge --keep-last 10 --older-than 180d
 sudo docker compose run --rm server purge --keep-last 10 --older-than 180d --apply
-sudo docker compose run --rm server gc --apply
 sudo docker compose up -d server</code></pre></div>
   </div>
 </section>

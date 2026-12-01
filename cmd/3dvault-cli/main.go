@@ -302,16 +302,9 @@ func push(ctx context.Context, args []string, out io.Writer) error {
 		ReleaseLock: *release,
 	})
 	if err != nil {
-		// Las cifras finales todavía no significan nada: no se confirmó ninguna versión.
-		if result.UploadedChunks > 0 {
-			fmt.Fprintf(out, "Subida incompleta: %d de %d trozos enviados. Repite el comando para continuar.\n",
-				result.UploadedChunks, result.TotalChunks)
-		}
 		return describeError(err)
 	}
-	fmt.Fprintf(out, "Trozos: %d en total, %d enviados.\n", result.TotalChunks, result.UploadedChunks)
-	fmt.Fprintf(out, "Datos: %s en total, %s enviados, %.1f %% reutilizado.\n",
-		formatBytes(result.TotalBytes), formatBytes(result.UploadedBytes), result.ReusedPercent())
+	fmt.Fprintf(out, "Datos: %s en total, %s enviados.\n", formatBytes(result.TotalBytes), formatBytes(result.UploadedBytes))
 	if result.Commit.NoChanges {
 		fmt.Fprintf(out, "No hay cambios: sigue en v%d.\n", result.Commit.Asset.HeadVersion)
 		return nil
@@ -356,9 +349,7 @@ func pull(ctx context.Context, args []string, out io.Writer) error {
 		fmt.Fprintf(out, "Ya está al día en v%d.\n", result.Version.Number)
 		return nil
 	}
-	fmt.Fprintf(out, "Trozos: %d en total, %d descargados.\n", result.TotalChunks, result.DownloadedChunks)
-	fmt.Fprintf(out, "Datos: %s en total, %s descargados, %.1f %% reutilizado.\n",
-		formatBytes(result.TotalBytes), formatBytes(result.DownloadedBytes), result.ReusedPercent())
+	fmt.Fprintf(out, "Datos: %s descargados.\n", formatBytes(result.TotalBytes))
 	fmt.Fprintf(out, "Archivo actualizado a v%d.\n", result.Version.Number)
 	return nil
 }

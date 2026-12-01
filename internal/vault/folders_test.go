@@ -32,7 +32,7 @@ func TestFolders(t *testing.T) {
 		t.Error("se creó una carpeta dentro de un archivo")
 	}
 	wantRule(t, func() error {
-		_, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "ASSETS/vehículos", Manifest: e.upload(randomBytes(t, 100)), Comment: "Choca"})
+		_, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "ASSETS/vehículos", Content: e.upload(randomBytes(t, 100)), Comment: "Choca"})
 		return err
 	}(), rules.CodePathExists)
 

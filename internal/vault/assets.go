@@ -2,23 +2,19 @@ package vault
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 
-	"3d-vault/internal/chunker"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 )
 
 // CreateAssetInput describe un archivo nuevo.
 type CreateAssetInput struct {
 	ProjectID int64
 	Path      string
-	Manifest  manifest.Manifest
+	Content   Content
 	Comment   string
 }
 
@@ -26,10 +22,7 @@ type CreateAssetInput struct {
 type CommitInput struct {
 	AssetID     int64
 	BaseVersion int64
-	Manifest    manifest.Manifest
-	// SizeBytes es el tamaño que el cliente cree haber subido. Se contrasta con el
-	// manifiesto para detectar errores en el cliente.
-	SizeBytes   int64
+	Content     Content
 	Comment     string
 	ReleaseLock bool
 }
@@ -42,124 +35,9 @@ type CommitResult struct {
 	NoChanges bool `json:"no_changes"`
 }
 
-// ensureManifest registra un manifiesto y devuelve su id. Si es nuevo, primero
-// reconstruye el archivo y verifica su hash. Va fuera de la transacción de la
-// versión: un archivo de 20 GB tardaría minutos y bloquearía a todo el servidor.
-// Un manifiesto verificado sin versión que lo use es inofensivo.
-func (s *Service) ensureManifest(ctx context.Context, m manifest.Manifest) (int64, error) {
-	var (
-		id      int64
-		missing []chunker.Hash
-	)
-	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT id FROM manifests WHERE file_sha256 = ?`, m.FileSHA256.String()).Scan(&id)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("consultar manifiesto: %w", err)
-		}
-		hashes := make([]chunker.Hash, len(m.Chunks))
-		for i, c := range m.Chunks {
-			hashes[i] = c.SHA256
-		}
-		missing, err = missingChunks(ctx, tx, hashes)
-		return err
-	})
-	if err != nil {
-		return 0, err
-	}
-	if id != 0 {
-		return id, nil
-	}
-	if len(missing) > 0 {
-		names := make([]string, len(missing))
-		for i, h := range missing {
-			names[i] = h.String()
-		}
-		return 0, &rules.Error{
-			Code:    rules.CodeMissingChunks,
-			Message: fmt.Sprintf("Faltan %d trozos por subir.", len(missing)),
-			Missing: names,
-		}
-	}
-
-	if err := s.verifyManifest(ctx, m); err != nil {
-		return 0, err
-	}
-
-	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `
-			INSERT OR IGNORE INTO manifests(file_sha256, chunk_count, size_bytes) VALUES (?, ?, ?)`,
-			m.FileSHA256.String(), len(m.Chunks), m.Size())
-		if err != nil {
-			return fmt.Errorf("crear manifiesto: %w", err)
-		}
-		inserted, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("crear manifiesto: %w", err)
-		}
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM manifests WHERE file_sha256 = ?`, m.FileSHA256.String()).Scan(&id); err != nil {
-			return fmt.Errorf("leer manifiesto: %w", err)
-		}
-		if inserted == 0 {
-			// Otra subida idéntica lo registró mientras se verificaba este.
-			return nil
-		}
-
-		stmt, err := tx.PrepareContext(ctx, `INSERT INTO manifest_chunks(manifest_id, idx, chunk_sha256, size) VALUES (?, ?, ?, ?)`)
-		if err != nil {
-			return fmt.Errorf("preparar manifiesto: %w", err)
-		}
-		defer stmt.Close()
-		for i, c := range m.Chunks {
-			if _, err := stmt.ExecContext(ctx, id, i, c.SHA256.String(), c.Size); err != nil {
-				return fmt.Errorf("guardar trozo %d del manifiesto: %w", i, err)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return id, nil
-}
-
-// verifyManifest reconstruye el archivo en orden y compara su hash. Sin esto, un
-// cliente con un error dejaría un manifiesto incorrecto que file_sha256 UNIQUE
-// reutilizaría para siempre.
-func (s *Service) verifyManifest(ctx context.Context, m manifest.Manifest) error {
-	fileHash := sha256.New()
-	for i, c := range m.Chunks {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		data, err := s.store.Get(c.SHA256)
-		if err != nil {
-			return fmt.Errorf("leer trozo %d: %w", i, err)
-		}
-		if int64(len(data)) != c.Size {
-			return &rules.Error{Code: rules.CodeManifestMismatch, Message: fmt.Sprintf("El trozo %d no mide lo que indica el manifiesto.", i)}
-		}
-		fileHash.Write(data)
-	}
-	if chunker.Hash(fileHash.Sum(nil)) != m.FileSHA256 {
-		return &rules.Error{Code: rules.CodeManifestMismatch, Message: "Los trozos no reconstruyen el archivo indicado."}
-	}
-	return nil
-}
-
-func (s *Service) validateManifest(m manifest.Manifest) error {
-	if err := m.Validate(s.maxFileSize); err != nil {
-		return &rules.Error{Code: rules.CodeInvalidManifest, Message: "Manifiesto no válido: " + err.Error()}
-	}
-	return nil
-}
-
 // newVersion describe la versión que va a crear insertVersion.
 type newVersion struct {
 	asset        Asset
-	manifestID   int64
 	fileSHA256   string
 	sizeBytes    int64
 	comment      string
@@ -179,9 +57,9 @@ func (s *Service) insertVersion(ctx context.Context, tx *sql.Tx, actor rules.Act
 		restored = *v.restoredFrom
 	}
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO versions(asset_id, number, file_sha256, size_bytes, manifest_id, comment, uploaded_by, created_at, restored_from)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		v.asset.ID, number, v.fileSHA256, v.sizeBytes, v.manifestID, v.comment, actor.UserID, millis(now), restored)
+		INSERT INTO versions(asset_id, number, file_sha256, size_bytes, comment, uploaded_by, created_at, restored_from)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		v.asset.ID, number, v.fileSHA256, v.sizeBytes, v.comment, actor.UserID, millis(now), restored)
 	if err != nil {
 		return Version{}, fmt.Errorf("crear versión: %w", err)
 	}
@@ -209,7 +87,6 @@ func (s *Service) insertVersion(ctx context.Context, tx *sql.Tx, actor rules.Act
 		UploadedBy:   actorName,
 		CreatedAt:    fromMillis(millis(now)),
 		RestoredFrom: v.restoredFrom,
-		manifestID:   v.manifestID,
 	}
 
 	if err := s.addActivity(ctx, tx, activityEntry{
@@ -249,11 +126,12 @@ func (s *Service) CreateAsset(ctx context.Context, actor rules.Actor, in CreateA
 	if err != nil {
 		return CommitResult{}, err
 	}
-	if err := s.validateManifest(in.Manifest); err != nil {
+	if err := s.validateContent(in.Content); err != nil {
 		return CommitResult{}, err
 	}
+	sha := in.Content.SHA256
 
-	// Comprobación previa: evita verificar todo el archivo para rechazarlo después.
+	// Comprobación previa: evita consultar Drive para rechazarlo después.
 	var result CommitResult
 	done := false
 	err = s.db.ReadTx(ctx, func(tx *sql.Tx) error {
@@ -261,7 +139,7 @@ func (s *Service) CreateAsset(ctx context.Context, actor rules.Actor, in CreateA
 			return err
 		}
 		var err error
-		done, result, err = existingAtPath(ctx, tx, in.ProjectID, path, in.Manifest.FileSHA256.String())
+		done, result, err = existingAtPath(ctx, tx, in.ProjectID, path, sha)
 		return err
 	})
 	if err != nil {
@@ -271,8 +149,7 @@ func (s *Service) CreateAsset(ctx context.Context, actor rules.Actor, in CreateA
 		return result, nil
 	}
 
-	manifestID, err := s.ensureManifest(ctx, in.Manifest)
-	if err != nil {
+	if err := s.ensureBlob(ctx, in.Content); err != nil {
 		return CommitResult{}, err
 	}
 
@@ -281,7 +158,7 @@ func (s *Service) CreateAsset(ctx context.Context, actor rules.Actor, in CreateA
 			return err
 		}
 		var err error
-		done, result, err = existingAtPath(ctx, tx, in.ProjectID, path, in.Manifest.FileSHA256.String())
+		done, result, err = existingAtPath(ctx, tx, in.ProjectID, path, sha)
 		if err != nil || done {
 			return err
 		}
@@ -303,9 +180,8 @@ func (s *Service) CreateAsset(ctx context.Context, actor rules.Actor, in CreateA
 
 		version, err := s.insertVersion(ctx, tx, actor, newVersion{
 			asset:      Asset{ID: assetID, ProjectID: in.ProjectID, Path: path.Clean},
-			manifestID: manifestID,
-			fileSHA256: in.Manifest.FileSHA256.String(),
-			sizeBytes:  in.Manifest.Size(),
+			fileSHA256: sha,
+			sizeBytes:  in.Content.Size,
 			comment:    comment,
 			action:     actionCreateAsset,
 			eventKind:  EventAssetCreated,
@@ -372,15 +248,12 @@ func (s *Service) CommitVersion(ctx context.Context, actor rules.Actor, in Commi
 	if err != nil {
 		return CommitResult{}, err
 	}
-	if err := s.validateManifest(in.Manifest); err != nil {
+	if err := s.validateContent(in.Content); err != nil {
 		return CommitResult{}, err
 	}
-	if in.SizeBytes != in.Manifest.Size() {
-		return CommitResult{}, &rules.Error{Code: rules.CodeInvalidManifest, Message: "El tamaño indicado no coincide con el manifiesto."}
-	}
-	sha := in.Manifest.FileSHA256.String()
+	sha := in.Content.SHA256
 
-	// Comprobación previa: evita verificar todo el archivo para rechazarlo después.
+	// Comprobación previa: evita consultar Drive para rechazarlo después.
 	var (
 		result CommitResult
 		done   bool
@@ -397,8 +270,7 @@ func (s *Service) CommitVersion(ctx context.Context, actor rules.Actor, in Commi
 		return result, nil
 	}
 
-	manifestID, err := s.ensureManifest(ctx, in.Manifest)
-	if err != nil {
+	if err := s.ensureBlob(ctx, in.Content); err != nil {
 		return CommitResult{}, err
 	}
 	if s.afterVerify != nil {
@@ -406,7 +278,7 @@ func (s *Service) CommitVersion(ctx context.Context, actor rules.Actor, in Commi
 	}
 
 	// Ahora sí, con el bloqueo de escritura: lo comprobado arriba pudo cambiar
-	// mientras se verificaba el archivo.
+	// mientras se consultaba Drive.
 	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		var err error
 		done, result, err = s.checkCommit(ctx, tx, actor, in.AssetID, in.BaseVersion, sha)
@@ -417,9 +289,8 @@ func (s *Service) CommitVersion(ctx context.Context, actor rules.Actor, in Commi
 
 		version, err := s.insertVersion(ctx, tx, actor, newVersion{
 			asset:      asset,
-			manifestID: manifestID,
 			fileSHA256: sha,
-			sizeBytes:  in.Manifest.Size(),
+			sizeBytes:  in.Content.Size,
 			comment:    comment,
 			action:     actionUpload,
 			eventKind:  EventVersion,
@@ -497,7 +368,6 @@ func (s *Service) Restore(ctx context.Context, actor rules.Actor, assetID, numbe
 		restoredFrom := target.ID
 		version, err := s.insertVersion(ctx, tx, actor, newVersion{
 			asset:        asset,
-			manifestID:   target.manifestID,
 			fileSHA256:   target.FileSHA256,
 			sizeBytes:    target.SizeBytes,
 			comment:      rules.RestoreComment(number),
@@ -762,7 +632,7 @@ func (s *Service) releaseLock(ctx context.Context, tx *sql.Tx, actor rules.Actor
 }
 
 const versionColumns = `
-	v.id, v.asset_id, v.number, v.file_sha256, v.size_bytes, v.manifest_id, v.comment,
+	v.id, v.asset_id, v.number, v.file_sha256, v.size_bytes, v.comment,
 	v.uploaded_by, u.display_name, v.created_at, v.restored_from`
 
 const versionFrom = ` FROM versions v JOIN users u ON u.id = v.uploaded_by`
@@ -773,7 +643,7 @@ func scanVersion(row scanner) (Version, error) {
 		createdAt int64
 		restored  sql.NullInt64
 	)
-	err := row.Scan(&v.ID, &v.AssetID, &v.Number, &v.FileSHA256, &v.SizeBytes, &v.manifestID, &v.Comment,
+	err := row.Scan(&v.ID, &v.AssetID, &v.Number, &v.FileSHA256, &v.SizeBytes, &v.Comment,
 		&v.UploadedByID, &v.UploadedBy, &createdAt, &restored)
 	if err != nil {
 		return Version{}, err
@@ -822,14 +692,13 @@ func (s *Service) ListVersions(ctx context.Context, assetID int64) ([]Version, e
 
 // VersionFile es lo necesario para entregar una versión.
 type VersionFile struct {
-	Version  Version
-	Path     string
-	Manifest manifest.Manifest
+	Version Version
+	Path    string
 }
 
-// GetVersionFile devuelve una versión con su ruta y su manifiesto. Cualquier
-// usuario puede ver y descargar cualquier versión, incluso de archivos borrados
-// (regla 1 y borrado suave).
+// GetVersionFile devuelve una versión con su ruta. Cualquier usuario puede ver y
+// descargar cualquier versión, incluso de archivos borrados (regla 1 y borrado
+// suave).
 func (s *Service) GetVersionFile(ctx context.Context, versionID int64) (VersionFile, error) {
 	var file VersionFile
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
@@ -844,54 +713,9 @@ func (s *Service) GetVersionFile(ctx context.Context, versionID int64) (VersionF
 		if err := tx.QueryRowContext(ctx, `SELECT path FROM assets WHERE id = ?`, file.Version.AssetID).Scan(&file.Path); err != nil {
 			return fmt.Errorf("leer archivo: %w", err)
 		}
-		file.Manifest, err = loadManifest(ctx, tx, file.Version.manifestID)
-		return err
+		return nil
 	})
 	return file, err
-}
-
-func loadManifest(ctx context.Context, tx *sql.Tx, id int64) (manifest.Manifest, error) {
-	var (
-		m    manifest.Manifest
-		file string
-	)
-	if err := tx.QueryRowContext(ctx, `SELECT file_sha256 FROM manifests WHERE id = ?`, id).Scan(&file); err != nil {
-		return manifest.Manifest{}, fmt.Errorf("leer manifiesto: %w", err)
-	}
-	var err error
-	if m.FileSHA256, err = chunker.ParseHash(file); err != nil {
-		return manifest.Manifest{}, fmt.Errorf("hash del manifiesto: %w", err)
-	}
-
-	rows, err := tx.QueryContext(ctx, `SELECT chunk_sha256, size FROM manifest_chunks WHERE manifest_id = ? ORDER BY idx`, id)
-	if err != nil {
-		return manifest.Manifest{}, fmt.Errorf("leer trozos del manifiesto: %w", err)
-	}
-	defer rows.Close()
-	m.Chunks = []manifest.Chunk{}
-	for rows.Next() {
-		var (
-			hash string
-			c    manifest.Chunk
-		)
-		if err := rows.Scan(&hash, &c.Size); err != nil {
-			return manifest.Manifest{}, fmt.Errorf("leer trozo del manifiesto: %w", err)
-		}
-		if c.SHA256, err = chunker.ParseHash(hash); err != nil {
-			return manifest.Manifest{}, fmt.Errorf("hash de trozo: %w", err)
-		}
-		m.Chunks = append(m.Chunks, c)
-	}
-	return m, rows.Err()
-}
-
-// ReadChunkData devuelve el contenido de un trozo de un manifiesto ya registrado.
-func (s *Service) ReadChunkData(h chunker.Hash) ([]byte, error) {
-	data, err := s.store.Get(h)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, fmt.Errorf("falta un trozo registrado %s: %w", h, err)
-	}
-	return data, err
 }
 
 // cleanDisplayName recorta un nombre visible y usa fallback si queda vacío.
@@ -900,101 +724,4 @@ func cleanDisplayName(name, fallback string) string {
 		return trimmed
 	}
 	return fallback
-}
-
-// VersionDetail es una versión con lo que cambió respecto a la anterior.
-type VersionDetail struct {
-	Version
-	ChangedBytes int64
-	// ChangedPercent es ChangedBytes como porcentaje del tamaño de la versión.
-	ChangedPercent float64
-}
-
-// maxVersionDetails limita el coste de comparar trozos en la ficha de un archivo.
-const maxVersionDetails = 100
-
-// ListVersionDetails devuelve las últimas versiones, de la más nueva a la más
-// vieja, indicando qué parte hubo que transferir a quien ya tenía la anterior.
-func (s *Service) ListVersionDetails(ctx context.Context, assetID int64) ([]VersionDetail, error) {
-	details := []VersionDetail{}
-	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		if _, err := loadAsset(ctx, tx, assetID); err != nil {
-			return err
-		}
-		// Una más de las que se muestran, para poder comparar la más vieja.
-		rows, err := tx.QueryContext(ctx, `SELECT `+versionColumns+versionFrom+` WHERE v.asset_id = ? ORDER BY v.number DESC LIMIT ?`, assetID, maxVersionDetails+1)
-		if err != nil {
-			return fmt.Errorf("listar versiones: %w", err)
-		}
-		var versions []Version
-		for rows.Next() {
-			v, err := scanVersion(rows)
-			if err != nil {
-				_ = rows.Close()
-				return fmt.Errorf("leer versión: %w", err)
-			}
-			versions = append(versions, v)
-		}
-		err = rows.Err()
-		_ = rows.Close()
-		if err != nil {
-			return fmt.Errorf("leer versiones: %w", err)
-		}
-
-		// Varias versiones pueden compartir manifiesto: se lee cada uno una vez.
-		sets := make(map[int64]map[string]int64)
-		for _, v := range versions {
-			if _, ok := sets[v.manifestID]; ok {
-				continue
-			}
-			set, err := manifestChunkSet(ctx, tx, v.manifestID)
-			if err != nil {
-				return err
-			}
-			sets[v.manifestID] = set
-		}
-
-		for i, v := range versions {
-			if i == maxVersionDetails {
-				break
-			}
-			var previous map[string]int64
-			if i+1 < len(versions) {
-				previous = sets[versions[i+1].manifestID]
-			}
-			var changed int64
-			for hash, size := range sets[v.manifestID] {
-				if _, ok := previous[hash]; !ok {
-					changed += size
-				}
-			}
-			detail := VersionDetail{Version: v, ChangedBytes: changed}
-			if v.SizeBytes > 0 {
-				detail.ChangedPercent = float64(changed) / float64(v.SizeBytes) * 100
-			}
-			details = append(details, detail)
-		}
-		return nil
-	})
-	return details, err
-}
-
-func manifestChunkSet(ctx context.Context, tx *sql.Tx, manifestID int64) (map[string]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT chunk_sha256, size FROM manifest_chunks WHERE manifest_id = ?`, manifestID)
-	if err != nil {
-		return nil, fmt.Errorf("leer trozos: %w", err)
-	}
-	defer rows.Close()
-	set := make(map[string]int64)
-	for rows.Next() {
-		var (
-			hash string
-			size int64
-		)
-		if err := rows.Scan(&hash, &size); err != nil {
-			return nil, fmt.Errorf("leer trozo: %w", err)
-		}
-		set[hash] = size
-	}
-	return set, rows.Err()
 }

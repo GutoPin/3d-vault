@@ -126,7 +126,7 @@
 <div class="panel table-panel">
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Versión</th><th>Comentario</th><th>Autor</th><th class="n">Fecha</th><th class="n">Tamaño</th><th>Cambió respecto a la anterior</th><th></th></tr></thead>
+      <thead><tr><th>Versión</th><th>Comentario</th><th>Autor</th><th class="n">Fecha</th><th class="n">Tamaño</th><th></th></tr></thead>
       <tbody>
       {{range $v := .Data.Versions}}
         <tr>
@@ -138,12 +138,6 @@
           <td>{{.UploadedBy}}</td>
           <td class="n">{{when .CreatedAt}}</td>
           <td class="n">{{formatBytes .SizeBytes}}</td>
-          <td class="delta-cell">
-            {{if eq .Number 1}}<span class="free">Primera versión</span>{{else}}
-            {{formatBytes .ChangedBytes}} ({{formatPercent .ChangedPercent}})
-            <svg class="strip" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="kept" width="100" height="6"/><rect class="changed" width="{{printf "%.2f" .ChangedPercent}}" height="6"/></svg>
-            {{end}}
-          </td>
           <td class="row-actions">
             <a class="text-action" href="/versions/{{.ID}}/download">Descargar</a>
             {{if ne .Number $asset.HeadVersion}}<form method="post" action="/assets/{{$asset.ID}}/restore/{{.Number}}"><input type="hidden" name="base_version" value="{{$asset.HeadVersion}}"><button class="text-action" type="submit">Restaurar</button></form>{{end}}

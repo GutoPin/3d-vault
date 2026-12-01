@@ -50,7 +50,7 @@
     </div>
   </nav>
   <main class="canvas">
-    {{with .DiskAlert}}<p class="disk-alert" role="status">Queda poco espacio en el disco del servidor: {{formatBytes .Free}} libres ({{formatPercent .Percent}}). <a href="/admin/storage">Ver Espacio</a></p>{{end}}
+    {{with .DiskAlert}}<p class="disk-alert" role="status">Queda poco espacio en Google Drive: {{formatBytes .Free}} libres ({{formatPercent .Percent}}). <a href="/admin/storage">Ver Espacio</a></p>{{end}}
     {{if .Error}}<p class="notice" role="alert">{{.Error}}</p>{{end}}
     {{template "content" .}}
   </main>

@@ -3,12 +3,21 @@ package vault
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
-// DiskSpace devuelve el espacio libre y el tamaño del disco del almacén.
-func (s *Service) DiskSpace() (free, total int64, err error) {
-	return s.store.DiskSpace()
+// DiskSpace devuelve el espacio libre y el total de la cuenta de Drive. Una
+// cuenta sin límite da error: no hay nada que avisar.
+func (s *Service) DiskSpace(ctx context.Context) (free, total int64, err error) {
+	q, err := s.drive.Quota(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	if q.Limit == 0 {
+		return 0, 0, errors.New("la cuenta de Drive no tiene límite")
+	}
+	return q.Limit - q.Usage, q.Limit, nil
 }
 
 // ListLockedAssets devuelve los archivos bloqueados de todos los proyectos, del

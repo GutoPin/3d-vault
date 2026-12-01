@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -110,7 +111,9 @@ func (s *Server) diskAlert() *diskAlert {
 		return s.disk.alert
 	}
 	s.disk.checked, s.disk.alert = now, nil
-	free, total, err := s.svc.DiskSpace()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	free, total, err := s.svc.DiskSpace(ctx)
 	if err == nil && total > 0 && s.lowDisk(free, total) {
 		s.disk.alert = &diskAlert{Free: free, Percent: float64(free) / float64(total) * 100}
 	}

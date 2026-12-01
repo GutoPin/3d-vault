@@ -154,13 +154,33 @@ func (d *DB) migrate(ctx context.Context) error {
 		return fmt.Errorf("la base de datos es de una versión más nueva (%d) que este programa (%d)", current, len(migrations))
 	}
 
+	// Algunas migraciones reconstruyen tablas a las que apuntan otras. SQLite pide
+	// desactivar las claves foráneas fuera de la transacción y comprobarlas antes
+	// de confirmar. Hay una sola conexión de escritura, así que vale para todas.
+	if current < len(migrations) {
+		if _, err := d.write.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+			return fmt.Errorf("desactivar claves foráneas: %w", err)
+		}
+		defer d.write.ExecContext(ctx, "PRAGMA foreign_keys = ON") //nolint:errcheck // la conexión vuelve a activarlas al abrirse
+	}
 	for i := current; i < len(migrations); i++ {
 		err := d.WriteTx(ctx, func(tx *sql.Tx) error {
 			if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
 				return err
 			}
+			rows, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
+			if err != nil {
+				return err
+			}
+			broken := rows.Next()
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				return err
+			}
+			if broken {
+				return errors.New("la migración deja claves foráneas rotas")
+			}
 			// security: i es un índice interno, no una entrada del usuario.
-			_, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(i+1))
+			_, err = tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(i+1))
 			return err
 		})
 		if err != nil {

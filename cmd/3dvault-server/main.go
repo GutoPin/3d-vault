@@ -38,16 +38,19 @@ Comandos:
   serve                       inicia el servidor (por defecto). Con BACKUP_DIR, hace
                               además una copia cada día a la hora BACKUP_HOUR (3)
   create-admin                crea una cuenta de administrador
-  backup --to RUTA            copia la base y los trozos, con el servidor en marcha
+  backup --to RUTA            copia la base, con el servidor en marcha. El
+                              contenido de los archivos está en Google Drive
   restore --from RUTA         restaura una copia, con el servidor detenido
-  check                       verifica el hash de todos los trozos
+  check                       comprueba que el contenido de todas las versiones
+                              está en Drive, con su tamaño y su SHA-256
   purge [--keep-last N] [--older-than EDAD] [--apply]
                               borra versiones viejas y archivos borrados hace tiempo,
                               con el servidor detenido. Conserva la versión actual,
                               las N últimas (10) y las más nuevas que EDAD (180d).
+                              Lo que queda sin uso va a la papelera de Drive.
                               Sin --apply solo muestra lo que haría
-  gc [--apply]                borra los trozos que ya no usa ninguna versión, con el
-                              servidor detenido. Sin --apply solo muestra lo que haría
+  migrate-drive               sube a Drive los archivos guardados en trozos, con el
+                              servidor detenido. Si se corta, se vuelve a lanzar
   healthcheck                 comprueba que el servidor responde
   drive-connect               conecta la cuenta de Google Drive e imprime las
                               líneas del .env
@@ -83,8 +86,8 @@ func run(args []string) error {
 		return check(ctx)
 	case "purge":
 		return purge(ctx, args)
-	case "gc":
-		return gc(ctx, args)
+	case "migrate-drive":
+		return migrateDrive(ctx)
 	case "healthcheck":
 		return healthcheck(ctx)
 	case "drive-connect":
@@ -208,21 +211,12 @@ func parsePrefixes(raw string) ([]netip.Prefix, error) {
 	return prefixes, nil
 }
 
-// openData abre la base y el almacén de dir.
-func openData(ctx context.Context, dir string) (*db.DB, *store.Store, error) {
+// openData abre la base de dir.
+func openData(ctx context.Context, dir string) (*db.DB, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return nil, nil, fmt.Errorf("crear la carpeta de datos: %w", err)
+		return nil, fmt.Errorf("crear la carpeta de datos: %w", err)
 	}
-	database, err := db.Open(ctx, filepath.Join(dir, maintenance.DatabaseFile))
-	if err != nil {
-		return nil, nil, err
-	}
-	chunks, err := store.New(filepath.Join(dir, maintenance.ChunksDir))
-	if err != nil {
-		_ = database.Close()
-		return nil, nil, err
-	}
-	return database, chunks, nil
+	return db.Open(ctx, filepath.Join(dir, maintenance.DatabaseFile))
 }
 
 const shutdownTimeout = 30 * time.Second
@@ -245,15 +239,15 @@ func serve(ctx context.Context) error {
 	}
 	defer lock.Close()
 
-	database, chunks, err := openData(ctx, cfg.dataDir)
+	drv, folder, err := driveFromEnv()
+	if err != nil {
+		return err
+	}
+	database, err := openData(ctx, cfg.dataDir)
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	defer chunks.Close()
-	if err := chunks.CleanTemp(); err != nil {
-		return err
-	}
 
 	thumbCache, err := thumbs.NewCache(filepath.Join(cfg.dataDir, thumbsDir))
 	if err != nil {
@@ -261,13 +255,14 @@ func serve(ctx context.Context) error {
 	}
 	svc := vault.New(vault.Config{
 		DB:          database,
-		Store:       chunks,
+		Drive:       drv,
+		Folder:      folder,
 		Hub:         events.NewHub(),
 		MaxFileSize: cfg.maxFileSize,
 		Argon:       auth.DefaultParams,
 		Thumbs:      thumbCache,
 	})
-	// Antes de cerrar el almacén: las miniaturas en curso leen trozos.
+	// Antes de cerrar la base: las miniaturas en curso la usan.
 	defer svc.WaitBackground()
 	// Los .blend subidos antes de que se leyeran sus enlaces.
 	svc.ScanMissingRefs(ctx)
@@ -301,9 +296,9 @@ func serve(ctx context.Context) error {
 
 	if cfg.backupDir != "" {
 		var backups sync.WaitGroup
-		// Antes de cerrar la base y el almacén, que la copia en curso usa.
+		// Antes de cerrar la base, que la copia en curso usa.
 		defer backups.Wait()
-		backups.Go(func() { autoBackup(ctx, logger, database, chunks, cfg) })
+		backups.Go(func() { autoBackup(ctx, logger, database, cfg) })
 	}
 
 	// Cancelar este contexto corta las conexiones SSE, que nunca terminan solas.
@@ -349,7 +344,7 @@ func serve(ctx context.Context) error {
 // autoBackup hace una copia cada día a la hora configurada, hasta que se detenga
 // el servidor. Es la misma que el comando backup.
 // ponytail: si el servidor estaba apagado a esa hora, espera al día siguiente.
-func autoBackup(ctx context.Context, logger *slog.Logger, database *db.DB, chunks *store.Store, cfg config) {
+func autoBackup(ctx context.Context, logger *slog.Logger, database *db.DB, cfg config) {
 	statusFile := filepath.Join(cfg.dataDir, maintenance.StatusFile)
 	for {
 		next := maintenance.NextBackup(time.Now(), cfg.backupHour)
@@ -359,13 +354,12 @@ func autoBackup(ctx context.Context, logger *slog.Logger, database *db.DB, chunk
 			return
 		case <-time.After(time.Until(next)):
 		}
-		stats, took, err := maintenance.RecordedBackup(ctx, database, chunks, cfg.backupDir, statusFile)
+		took, err := maintenance.RecordedBackup(ctx, database, cfg.backupDir, statusFile)
 		if err != nil {
 			logger.ErrorContext(ctx, "la copia de seguridad falló", slog.Duration("duración", took), slog.Any("error", err))
 			continue
 		}
-		logger.InfoContext(ctx, "copia de seguridad terminada", slog.Duration("duración", took),
-			slog.Int("trozos copiados", stats.Copied), slog.Int("trozos que ya estaban", stats.Skipped))
+		logger.InfoContext(ctx, "copia de seguridad terminada", slog.Duration("duración", took))
 	}
 }
 
@@ -384,14 +378,13 @@ func createAdmin(ctx context.Context, args []string) error {
 		return err
 	}
 
-	database, chunks, err := openData(ctx, dataDir())
+	database, err := openData(ctx, dataDir())
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	defer chunks.Close()
 
-	svc := vault.New(vault.Config{DB: database, Store: chunks, Hub: events.NewHub(), Argon: auth.DefaultParams})
+	svc := vault.New(vault.Config{DB: database, Hub: events.NewHub(), Argon: auth.DefaultParams})
 	user, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: *username, DisplayName: *display, Password: password, IsAdmin: true})
 	if err != nil {
 		return err
@@ -409,18 +402,17 @@ func backup(ctx context.Context, args []string) error {
 	if *to == "" {
 		return errors.New("falta --to")
 	}
-	database, chunks, err := openData(ctx, dataDir())
+	database, err := openData(ctx, dataDir())
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	defer chunks.Close()
 
-	stats, took, err := maintenance.RecordedBackup(ctx, database, chunks, *to, filepath.Join(dataDir(), maintenance.StatusFile))
+	took, err := maintenance.RecordedBackup(ctx, database, *to, filepath.Join(dataDir(), maintenance.StatusFile))
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Copia terminada en %s en %s: %d trozos copiados, %d ya estaban.\n", *to, took.Round(time.Second), stats.Copied, stats.Skipped)
+	fmt.Printf("Copia de la base terminada en %s en %s.\n", *to, took.Round(time.Second))
 	return nil
 }
 
@@ -441,54 +433,56 @@ func restore(ctx context.Context, args []string) error {
 	}
 	defer lock.Close()
 
-	stats, err := maintenance.Restore(ctx, *from, dir, *force, time.Now())
-	if err != nil {
+	if err := maintenance.Restore(ctx, *from, dir, *force, time.Now()); err != nil {
 		return err
 	}
-	fmt.Printf("Copia restaurada: %d trozos copiados, %d ya estaban. Comprueba el resultado con check.\n", stats.Copied, stats.Skipped)
+	fmt.Println("Copia restaurada. Comprueba con check que Drive tiene todo su contenido.")
 	return nil
 }
 
 func check(ctx context.Context) error {
-	database, chunks, err := openData(ctx, dataDir())
+	drv, folder, err := driveFromEnv()
+	if err != nil {
+		return err
+	}
+	database, err := openData(ctx, dataDir())
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	defer chunks.Close()
 
-	report, err := maintenance.Check(ctx, database, chunks)
+	report, err := maintenance.Check(ctx, database, drv, folder)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Trozos verificados: %d\nCorruptos: %d\nFaltantes: %d\nSin registrar (inofensivos): %d\n",
+	fmt.Printf("Contenidos comprobados: %d\nDistintos en Drive: %d\nFaltan en Drive: %d\nArchivos de Drive sin usar (inofensivos): %d\n",
 		report.Checked, len(report.Corrupt), len(report.Missing), report.Orphans)
 	for _, hash := range report.Corrupt {
-		fmt.Println("corrupto:", hash)
+		fmt.Println("distinto:", hash)
 	}
 	for _, hash := range report.Missing {
-		fmt.Println("faltante:", hash)
+		fmt.Println("falta:", hash)
 	}
 	if !report.OK() {
-		return errors.New("hay trozos dañados: restaura una copia de seguridad")
+		return errors.New("falta contenido en Drive: si aún hay trozos, ejecuta migrate-drive")
 	}
 	return nil
 }
 
-// openLocked abre los datos con el servidor detenido, como piden purge y gc.
-func openLocked(ctx context.Context) (*db.DB, *store.Store, func(), error) {
+// openLocked abre la base con el servidor detenido, como piden purge y
+// migrate-drive.
+func openLocked(ctx context.Context) (*db.DB, func(), error) {
 	dir := dataDir()
 	lock, err := maintenance.LockDataDir(dir)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	database, chunks, err := openData(ctx, dir)
+	database, err := openData(ctx, dir)
 	if err != nil {
 		_ = lock.Close()
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	return database, chunks, func() {
-		_ = chunks.Close()
+	return database, func() {
 		_ = database.Close()
 		_ = lock.Close()
 	}, nil
@@ -510,50 +504,58 @@ func purge(ctx context.Context, args []string) error {
 		return err
 	}
 
-	// Purge solo toca la base: los trozos los borra gc.
-	database, _, closeAll, err := openLocked(ctx)
+	drv, _, err := driveFromEnv()
+	if err != nil {
+		return err
+	}
+	database, closeAll, err := openLocked(ctx)
 	if err != nil {
 		return err
 	}
 	defer closeAll()
 
-	report, err := maintenance.Purge(ctx, database, *keepLast, time.Now().Add(-age), *apply)
-	if err != nil {
-		return err
-	}
+	report, err := maintenance.Purge(ctx, database, drv, *keepLast, time.Now().Add(-age), *apply)
 	verb := "Se quitarían"
 	if *apply {
 		verb = "Quitadas"
 	}
-	fmt.Printf("%s: %d versiones, %d archivos borrados y %d manifiestos.\n", verb, report.Versions, report.Files, report.Manifests)
-	fmt.Printf("Trozos sin usar después: %d, unos %s. Los borra gc --apply.\n", report.Chunks, gib(report.Bytes))
+	fmt.Printf("%s: %d versiones y %d archivos borrados.\n", verb, report.Versions, report.Files)
+	fmt.Printf("A la papelera de Drive: %d archivos, unos %s.\n", report.Blobs, gib(report.Bytes))
+	if err != nil {
+		return err
+	}
 	if !*apply {
 		fmt.Println("Es una simulación: no se ha cambiado nada. Repite con --apply para purgar.")
 	}
 	return nil
 }
 
-func gc(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("gc", flag.ContinueOnError)
-	apply := flags.Bool("apply", false, "borra de verdad; sin esto solo simula")
-	if err := flags.Parse(args); err != nil {
+// migrateDrive sube a Drive el contenido guardado en trozos en DATA_DIR/chunks.
+func migrateDrive(ctx context.Context) error {
+	drv, folder, err := driveFromEnv()
+	if err != nil {
 		return err
 	}
-	database, chunks, closeAll, err := openLocked(ctx)
+	database, closeAll, err := openLocked(ctx)
 	if err != nil {
 		return err
 	}
 	defer closeAll()
-
-	report, err := maintenance.GC(ctx, database, chunks, *apply)
+	chunks, err := store.New(filepath.Join(dataDir(), maintenance.ChunksDir))
 	if err != nil {
 		return err
 	}
-	if *apply {
-		fmt.Printf("Trozos borrados: %d, %s liberados.\n", report.Chunks, gib(report.Bytes))
-		return nil
+	defer chunks.Close()
+
+	start := time.Now()
+	report, err := maintenance.MigrateToDrive(ctx, database, chunks, drv, folder, func(done, total int, name string) {
+		fmt.Printf("[%d/%d] %s\n", done, total, name)
+	})
+	fmt.Printf("Subidos %d, ya estaban %d (%s) en %s.\n", report.Uploaded, report.Found, gib(report.Bytes), time.Since(start).Round(time.Second))
+	if err != nil {
+		return fmt.Errorf("%w\nVuelve a lanzar migrate-drive: sigue donde quedó", err)
 	}
-	fmt.Printf("Trozos sin usar: %d, %s. Es una simulación: repite con --apply para borrarlos.\n", report.Chunks, gib(report.Bytes))
+	fmt.Println("Listo. Comprueba con check; cuando dé todo bien, la carpeta chunks ya no hace falta.")
 	return nil
 }
 

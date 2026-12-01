@@ -3,14 +3,12 @@ package maintenance
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"fmt"
 	"slices"
 	"testing"
 	"time"
 
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/vault"
 )
 
@@ -33,8 +31,7 @@ func (f *fixture) exec(t *testing.T, query string, args ...any) {
 func (f *fixture) addVersions(t *testing.T, n int) {
 	t.Helper()
 	for i := 2; i <= n; i++ {
-		m := upload(t, f.svc, fmt.Appendf(nil, "versión %d", i))
-		in := vault.CommitInput{AssetID: f.result.Asset.ID, BaseVersion: int64(i - 1), Manifest: m, SizeBytes: m.Size(), Comment: "Cambio"}
+		in := vault.CommitInput{AssetID: f.result.Asset.ID, BaseVersion: int64(i - 1), Content: f.upload(fmt.Appendf(nil, "versión %d", i)), Comment: "Cambio"}
 		if _, err := f.svc.CommitVersion(context.Background(), f.actor, in); err != nil {
 			t.Fatalf("CommitVersion %d: %v", i, err)
 		}
@@ -71,6 +68,28 @@ func (f *fixture) numbers(t *testing.T) []int64 {
 	return numbers
 }
 
+// trashed cuenta los archivos de la papelera del Drive falso.
+func (f *fixture) trashed() int {
+	f.drive.Mu.Lock()
+	defer f.drive.Mu.Unlock()
+	n := 0
+	for _, file := range f.drive.Files {
+		if file.Trashed {
+			n++
+		}
+	}
+	return n
+}
+
+func (f *fixture) purge(t *testing.T, keepLast int, apply bool) PurgeReport {
+	t.Helper()
+	report, err := Purge(context.Background(), f.database, f.drive.Client(), keepLast, cutoff, apply)
+	if err != nil {
+		t.Fatalf("Purge: %v", err)
+	}
+	return report
+}
+
 func TestPurgeKeepsHeadLastAndRecent(t *testing.T) {
 	t.Parallel()
 
@@ -92,15 +111,19 @@ func TestPurgeKeepsHeadLastAndRecent(t *testing.T) {
 			f.addVersions(t, 5)
 			f.age(t, tt.oldUpTo)
 
-			report, err := Purge(context.Background(), f.database, tt.keepLast, cutoff, true)
-			if err != nil {
-				t.Fatalf("Purge: %v", err)
-			}
+			report := f.purge(t, tt.keepLast, true)
 			if got := f.numbers(t); !slices.Equal(got, tt.want) {
 				t.Fatalf("quedan %v, quiero %v", got, tt.want)
 			}
-			if report.Versions != 5-len(tt.want) || report.Files != 0 {
+			purged := 5 - len(tt.want)
+			if report.Versions != purged || report.Files != 0 || report.Blobs != purged {
 				t.Fatalf("informe = %+v", report)
+			}
+			if got := f.trashed(); got != purged {
+				t.Fatalf("en la papelera de Drive hay %d, quiero %d", got, purged)
+			}
+			if r := f.check(t, f.database); !r.OK() || r.Orphans != 0 {
+				t.Fatalf("Check tras purgar = %+v", r)
 			}
 		})
 	}
@@ -109,34 +132,29 @@ func TestPurgeKeepsHeadLastAndRecent(t *testing.T) {
 func TestPurgeDryRunChangesNothing(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	f := newFixture(t)
 	f.addVersions(t, 3)
 	f.age(t, 3)
 
-	simulated, err := Purge(ctx, f.database, 0, cutoff, false)
-	if err != nil {
-		t.Fatalf("Purge simulado: %v", err)
-	}
+	simulated := f.purge(t, 0, false)
 	if got := f.numbers(t); len(got) != 3 {
 		t.Fatalf("la simulación borró versiones: quedan %v", got)
 	}
-	if simulated.Versions != 2 || simulated.Chunks == 0 || simulated.Bytes == 0 {
+	if simulated.Versions != 2 || simulated.Blobs != 2 || simulated.Bytes == 0 {
 		t.Fatalf("simulación = %+v", simulated)
 	}
-
-	applied, err := Purge(ctx, f.database, 0, cutoff, true)
-	if err != nil {
-		t.Fatalf("Purge: %v", err)
+	if f.trashed() != 0 {
+		t.Fatal("la simulación mandó archivos a la papelera")
 	}
-	if applied != simulated {
+
+	if applied := f.purge(t, 0, true); applied != simulated {
 		t.Fatalf("la purga %+v no coincide con la simulación %+v", applied, simulated)
 	}
 }
 
-// TestPurgeKeepsSharedManifest borra la versión que otra restauró: su manifiesto
-// sigue en uso y sus trozos sobreviven a gc.
-func TestPurgeKeepsSharedManifest(t *testing.T) {
+// TestPurgeKeepsSharedContent borra la versión que otra restauró: su contenido
+// sigue en uso y no va a la papelera.
+func TestPurgeKeepsSharedContent(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -148,18 +166,12 @@ func TestPurgeKeepsSharedManifest(t *testing.T) {
 	}
 	f.age(t, 2)
 
-	report, err := Purge(ctx, f.database, 1, cutoff, true)
-	if err != nil {
-		t.Fatalf("Purge: %v", err)
-	}
+	report := f.purge(t, 1, true)
 	if got := f.numbers(t); !slices.Equal(got, []int64{3}) {
 		t.Fatalf("quedan %v, quiero [3]", got)
 	}
-	if report.Manifests != 1 {
-		t.Fatalf("debe borrar solo el manifiesto de v2: %+v", report)
-	}
-	if _, err := GC(ctx, f.database, f.chunks, true); err != nil {
-		t.Fatalf("GC: %v", err)
+	if report.Blobs != 1 {
+		t.Fatalf("debe quitar solo el contenido de v2: %+v", report)
 	}
 	if got := readVersion(t, f.svc, restored.Version.ID); !bytes.Equal(got, f.data) {
 		t.Fatal("la versión restaurada perdió su contenido")
@@ -182,69 +194,16 @@ func TestPurgeRemovesOldDeletedFiles(t *testing.T) {
 		t.Fatalf("Delete: %v", err)
 	}
 	// Recién borrado: se conserva.
-	if report, err := Purge(ctx, f.database, 0, cutoff, true); err != nil || report.Versions != 0 {
-		t.Fatalf("Purge = %+v, %v", report, err)
+	if report := f.purge(t, 0, true); report.Versions != 0 {
+		t.Fatalf("Purge = %+v", report)
 	}
 
 	f.exec(t, `UPDATE assets SET deleted_at = ? WHERE id = ?`, longAgo.UnixMilli(), f.result.Asset.ID)
-	report, err := Purge(ctx, f.database, 10, cutoff, true)
-	if err != nil {
-		t.Fatalf("Purge: %v", err)
-	}
-	if report.Files != 1 || report.Versions != 1 || len(f.numbers(t)) != 0 {
+	report := f.purge(t, 10, true)
+	if report.Files != 1 || report.Versions != 1 || report.Blobs != 1 || len(f.numbers(t)) != 0 {
 		t.Fatalf("informe = %+v, quedan %v", report, f.numbers(t))
 	}
-}
-
-func TestGCRemovesOnlyUnusedChunks(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	f := newFixture(t)
-	before, err := Check(ctx, f.database, f.chunks)
-	if err != nil {
-		t.Fatal(err)
+	if f.trashed() != 1 {
+		t.Fatal("el contenido debe ir a la papelera de Drive")
 	}
-
-	// Uno registrado sin manifiesto y otro solo en disco, como tras un corte.
-	registered, unregistered := []byte("trozo sin manifiesto"), []byte("trozo sin registrar")
-	if err := f.svc.PutChunk(ctx, hashOf(registered), registered); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.chunks.Put(hashOf(unregistered), unregistered); err != nil {
-		t.Fatal(err)
-	}
-
-	simulated, err := GC(ctx, f.database, f.chunks, false)
-	if err != nil {
-		t.Fatalf("GC simulado: %v", err)
-	}
-	if simulated.Chunks != 2 || simulated.Bytes == 0 {
-		t.Fatalf("simulación = %+v", simulated)
-	}
-	if ok, _ := f.chunks.Has(hashOf(registered)); !ok {
-		t.Fatal("la simulación borró un trozo")
-	}
-
-	applied, err := GC(ctx, f.database, f.chunks, true)
-	if err != nil {
-		t.Fatalf("GC: %v", err)
-	}
-	if applied != simulated {
-		t.Fatalf("gc %+v no coincide con la simulación %+v", applied, simulated)
-	}
-	after, err := Check(ctx, f.database, f.chunks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !after.OK() || after.Orphans != 0 || after.Checked != before.Checked {
-		t.Fatalf("Check tras gc = %+v, antes %+v", after, before)
-	}
-	if got := readVersion(t, f.svc, f.result.Version.ID); !bytes.Equal(got, f.data) {
-		t.Fatal("gc dañó una versión")
-	}
-}
-
-func hashOf(data []byte) chunker.Hash {
-	return chunker.Hash(sha256.Sum256(data))
 }

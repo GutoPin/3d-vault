@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,12 +25,11 @@ import (
 	"time"
 
 	"3d-vault/internal/auth"
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/db"
+	"3d-vault/internal/drive"
+	"3d-vault/internal/drive/drivetest"
 	"3d-vault/internal/events"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 	"3d-vault/internal/thumbs"
 	"3d-vault/internal/vault"
 )
@@ -41,6 +41,7 @@ type env struct {
 	ctx    context.Context
 	svc    *vault.Service
 	server *httptest.Server
+	drive  *drivetest.Server
 	juan   vault.User
 	ana    vault.User
 	admin  vault.User
@@ -61,11 +62,8 @@ func newEnv(t *testing.T, options ...envOption) *env {
 		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	chunks, err := store.New(filepath.Join(dir, "chunks"))
-	if err != nil {
-		t.Fatalf("store.New: %v", err)
-	}
-	t.Cleanup(func() { _ = chunks.Close() })
+	fake := drivetest.New()
+	t.Cleanup(fake.Close)
 
 	thumbCache, err := thumbs.NewCache(filepath.Join(dir, "thumbs"))
 	if err != nil {
@@ -73,7 +71,7 @@ func newEnv(t *testing.T, options ...envOption) *env {
 	}
 
 	svc := vault.New(vault.Config{
-		DB: database, Store: chunks, Hub: events.NewHub(),
+		DB: database, Drive: fake.Client(), Folder: "carpeta-3dvault", Hub: events.NewHub(),
 		MaxFileSize: 1 << 30, Argon: auth.Params{Memory: 1024, Time: 1, Threads: 1},
 		Thumbs: thumbCache,
 	})
@@ -97,7 +95,7 @@ func newEnv(t *testing.T, options ...envOption) *env {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	e := &env{t: t, ctx: ctx, svc: svc, server: server}
+	e := &env{t: t, ctx: ctx, svc: svc, server: server, drive: fake}
 	e.juan = e.newUser("juan", "Juan", false)
 	e.ana = e.newUser("ana", "Ana", false)
 	e.admin = e.newUser("jefa", "Jefa", true)
@@ -132,6 +130,7 @@ type apiCall struct {
 	clientID string
 	body     any
 	raw      []byte
+	header   http.Header
 }
 
 func (e *env) do(call apiCall) *http.Response {
@@ -156,6 +155,9 @@ func (e *env) do(call apiCall) *http.Response {
 	}
 	if call.clientID != "" {
 		req.Header.Set("X-Client-Id", call.clientID)
+	}
+	for k, v := range call.header {
+		req.Header[k] = v
 	}
 	resp, err := e.server.Client().Do(req)
 	if err != nil {
@@ -191,23 +193,26 @@ func randomBytes(t *testing.T, size int) []byte {
 	return data
 }
 
-// uploadChunks sube por HTTP los trozos de data.
-func (e *env) uploadChunks(token string, data []byte) manifest.Manifest {
+// upload sube data como un cliente: pide la sesión al servidor y sube los
+// bytes directamente al Drive falso.
+func (e *env) upload(token string, data []byte) vault.Content {
 	e.t.Helper()
-	m, err := manifest.Build(bytes.NewReader(data))
+	sum := sha256.Sum256(data)
+	c := vault.Content{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data))}
+	resp := e.do(apiCall{method: http.MethodPost, path: "/api/uploads", token: token, body: map[string]any{
+		"sha256": c.SHA256, "size_bytes": c.Size, "path": "prueba.bin",
+	}})
+	wantStatus(e.t, resp, http.StatusOK)
+	up := decode[vault.Upload](e.t, resp)
+	if up.Exists {
+		return c
+	}
+	f, err := drive.Upload(e.ctx, nil, up.SessionURL, bytes.NewReader(data), c.Size, nil)
 	if err != nil {
-		e.t.Fatal(err)
+		e.t.Fatalf("subir a Drive: %v", err)
 	}
-	c := chunker.New(bytes.NewReader(data))
-	for {
-		chunk, err := c.Next()
-		if err != nil {
-			break
-		}
-		resp := e.do(apiCall{method: http.MethodPut, path: "/api/chunks/" + chunk.Hash.String(), token: token, raw: append([]byte{}, chunk.Data...)})
-		wantStatus(e.t, resp, http.StatusNoContent)
-	}
-	return m
+	c.DriveFileID = f.ID
+	return c
 }
 
 func (e *env) newProject() vault.Project {
@@ -220,9 +225,9 @@ func (e *env) newProject() vault.Project {
 // newAsset crea un archivo por HTTP.
 func (e *env) newAsset(projectID int64, path string) vault.CommitResult {
 	e.t.Helper()
-	m := e.uploadChunks(e.juanToken, randomBytes(e.t, 16<<10))
+	m := e.upload(e.juanToken, randomBytes(e.t, 16<<10))
 	resp := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": projectID, "path": path, "manifest": m, "comment": "Primera versión",
+		"project_id": projectID, "path": path, "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Primera versión",
 	}})
 	wantStatus(e.t, resp, http.StatusCreated)
 	return decode[vault.CommitResult](e.t, resp)
@@ -236,7 +241,7 @@ func TestAPIRequiresAuthentication(t *testing.T) {
 		{method: http.MethodGet, path: "/api/projects"},
 		{method: http.MethodGet, path: "/api/projects", token: "3dv_inventado"},
 		{method: http.MethodPost, path: "/api/assets"},
-		{method: http.MethodGet, path: "/api/chunks/" + strings.Repeat("a", 64)},
+		{method: http.MethodPost, path: "/api/uploads"},
 		{method: http.MethodGet, path: "/api/stream"},
 		{method: http.MethodGet, path: "/api/versions/1/download"},
 	} {
@@ -340,37 +345,24 @@ func TestUploadFlowOverHTTP(t *testing.T) {
 	project := e.newProject()
 
 	data := randomBytes(t, 4<<20)
-	m, err := manifest.Build(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hashes := make([]chunker.Hash, len(m.Chunks))
-	for i, c := range m.Chunks {
-		hashes[i] = c.SHA256
-	}
+	sum := sha256.Sum256(data)
+	sha := hex.EncodeToString(sum[:])
 
-	// Antes de subir, faltan todos y confirmar lo rechaza indicando cuáles.
-	missing := e.do(apiCall{method: http.MethodPost, path: "/api/chunks/missing", token: e.juanToken, body: map[string]any{"hashes": hashes}})
-	wantStatus(t, missing, http.StatusOK)
-	if got := decode[map[string][]string](t, missing); len(got["missing"]) != len(hashes) {
-		t.Fatalf("faltan %d, quiero %d", len(got["missing"]), len(hashes))
-	}
+	// Sin subir a Drive, confirmar lo rechaza.
 	early := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": project.ID, "path": "a.blend", "manifest": m, "comment": "Primera",
+		"project_id": project.ID, "path": "a.blend", "sha256": sha, "size_bytes": len(data), "comment": "Primera",
 	}})
 	wantStatus(t, early, http.StatusUnprocessableEntity)
-	if got := decode[rules.Error](t, early); got.Code != rules.CodeMissingChunks || len(got.Missing) != len(hashes) {
+	if got := decode[rules.Error](t, early); got.Code != rules.CodeMissingContent {
 		t.Fatalf("rechazo = %+v", got)
 	}
 
-	e.uploadChunks(e.juanToken, data)
-	missing = e.do(apiCall{method: http.MethodPost, path: "/api/chunks/missing", token: e.juanToken, body: map[string]any{"hashes": hashes}})
-	if got := decode[map[string][]string](t, missing); len(got["missing"]) != 0 {
-		t.Fatalf("siguen faltando %d", len(got["missing"]))
+	m := e.upload(e.juanToken, data)
+	if m.DriveFileID == "" {
+		t.Fatal("la primera subida debe pasar por Drive")
 	}
-
 	created := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": project.ID, "path": "modelos/camión.blend", "manifest": m, "comment": "Primera",
+		"project_id": project.ID, "path": "modelos/camión.blend", "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Primera",
 	}})
 	wantStatus(t, created, http.StatusCreated)
 	result := decode[vault.CommitResult](t, created)
@@ -378,24 +370,22 @@ func TestUploadFlowOverHTTP(t *testing.T) {
 		t.Fatalf("resultado = %+v", result)
 	}
 
+	// El mismo contenido ya no se vuelve a subir.
+	if again := e.upload(e.anaToken, data); again.DriveFileID != "" {
+		t.Fatal("el contenido ya guardado no debe subirse otra vez")
+	}
+
 	// Rehacer la misma creación es seguro.
 	again := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": project.ID, "path": "modelos/camión.blend", "manifest": m, "comment": "Primera",
+		"project_id": project.ID, "path": "modelos/camión.blend", "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Primera",
 	}})
 	wantStatus(t, again, http.StatusOK)
 	if got := decode[vault.CommitResult](t, again); !got.NoChanges {
 		t.Fatal("debería indicar que no hay cambios")
 	}
 
-	// El manifiesto y la descarga reconstruyen el archivo.
-	versionPath := fmt.Sprintf("/api/versions/%d", result.Version.ID)
-	manifestResp := e.do(apiCall{method: http.MethodGet, path: versionPath + "/manifest", token: e.anaToken})
-	wantStatus(t, manifestResp, http.StatusOK)
-	if got := decode[manifest.Manifest](t, manifestResp); got.FileSHA256 != m.FileSHA256 || len(got.Chunks) != len(m.Chunks) {
-		t.Fatalf("manifiesto = %+v", got)
-	}
-
-	download := e.do(apiCall{method: http.MethodGet, path: versionPath + "/download", token: e.anaToken})
+	versionPath := fmt.Sprintf("/api/versions/%d/download", result.Version.ID)
+	download := e.do(apiCall{method: http.MethodGet, path: versionPath, token: e.anaToken})
 	wantStatus(t, download, http.StatusOK)
 	body, err := io.ReadAll(download.Body)
 	if err != nil {
@@ -411,19 +401,24 @@ func TestUploadFlowOverHTTP(t *testing.T) {
 		t.Errorf("Content-Disposition = %s", got)
 	}
 
-	// Un trozo por su hash.
-	chunkResp := e.do(apiCall{method: http.MethodGet, path: "/api/chunks/" + hashes[0].String(), token: e.anaToken})
-	wantStatus(t, chunkResp, http.StatusOK)
-	chunkData, err := io.ReadAll(chunkResp.Body)
+	// Una descarga cortada sigue donde quedó.
+	partial := e.do(apiCall{method: http.MethodGet, path: versionPath, token: e.anaToken, header: http.Header{"Range": {"bytes=1000-"}}})
+	wantStatus(t, partial, http.StatusPartialContent)
+	rest, err := io.ReadAll(partial.Body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if chunker.Hash(sha256.Sum256(chunkData)) != hashes[0] {
-		t.Fatal("el trozo no coincide con su hash")
+	if !bytes.Equal(rest, data[1000:]) {
+		t.Fatal("el resto de la descarga no coincide")
 	}
+	if got, want := partial.Header.Get("Content-Range"), fmt.Sprintf("bytes 1000-%d/%d", len(data)-1, len(data)); got != want {
+		t.Errorf("Content-Range = %q, quiero %q", got, want)
+	}
+	past := e.do(apiCall{method: http.MethodGet, path: versionPath, token: e.anaToken, header: http.Header{"Range": {fmt.Sprintf("bytes=%d-", len(data))}}})
+	wantStatus(t, past, http.StatusRequestedRangeNotSatisfiable)
 }
 
-func TestChunkEndpointsValidate(t *testing.T) {
+func TestUploadEndpointValidates(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
@@ -433,11 +428,9 @@ func TestChunkEndpointsValidate(t *testing.T) {
 		call apiCall
 		want int
 	}{
-		{"hash mal formado", apiCall{method: http.MethodPut, path: "/api/chunks/xyz", token: e.juanToken, raw: []byte("x")}, http.StatusUnprocessableEntity},
-		{"contenido distinto del hash", apiCall{method: http.MethodPut, path: "/api/chunks/" + valid, token: e.juanToken, raw: []byte("x")}, http.StatusUnprocessableEntity},
-		{"trozo demasiado grande", apiCall{method: http.MethodPut, path: "/api/chunks/" + valid, token: e.juanToken, raw: make([]byte, chunker.MaxSize+1)}, http.StatusRequestEntityTooLarge},
-		{"trozo que no existe", apiCall{method: http.MethodGet, path: "/api/chunks/" + valid, token: e.juanToken}, http.StatusNotFound},
-		{"lista de hashes rota", apiCall{method: http.MethodPost, path: "/api/chunks/missing", token: e.juanToken, body: map[string]any{"hashes": []string{"xyz"}}}, http.StatusUnprocessableEntity},
+		{"hash mal formado", apiCall{method: http.MethodPost, path: "/api/uploads", token: e.juanToken, body: map[string]any{"sha256": "xyz", "size_bytes": 1, "path": "a.blend"}}, http.StatusUnprocessableEntity},
+		{"tamaño negativo", apiCall{method: http.MethodPost, path: "/api/uploads", token: e.juanToken, body: map[string]any{"sha256": valid, "size_bytes": -1, "path": "a.blend"}}, http.StatusUnprocessableEntity},
+		{"id de Drive inventado", apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{"project_id": e.newProject().ID, "path": "a.blend", "sha256": valid, "size_bytes": 1, "drive_file_id": "inventado", "comment": "x"}}, http.StatusUnprocessableEntity},
 		{"campo desconocido", apiCall{method: http.MethodPost, path: "/api/projects", token: e.juanToken, body: map[string]string{"nombre": "x"}}, http.StatusUnprocessableEntity},
 	}
 	for _, tt := range tests {
@@ -471,8 +464,8 @@ func TestLockConflictResponseHasDetails(t *testing.T) {
 		t.Fatalf("bloqueo = %+v", got)
 	}
 
-	m := e.uploadChunks(e.anaToken, randomBytes(t, 4096))
-	commit := map[string]any{"base_version": 1, "manifest": m, "size_bytes": m.Size(), "comment": "Ajuste"}
+	m := e.upload(e.anaToken, randomBytes(t, 4096))
+	commit := map[string]any{"base_version": 1, "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Ajuste"}
 	versions := fmt.Sprintf("/api/assets/%d/versions", a.Asset.ID)
 
 	resp := e.do(apiCall{method: http.MethodPost, path: versions, token: e.anaToken, clientID: "pc-2", body: commit})
@@ -500,9 +493,9 @@ func TestLockConflictResponseHasDetails(t *testing.T) {
 
 	// Ya libre, se sube y vale; una segunda desde la misma base se rechaza.
 	wantStatus(t, e.do(apiCall{method: http.MethodPost, path: versions, token: e.anaToken, clientID: "pc-2", body: commit}), http.StatusCreated)
-	m2 := e.uploadChunks(e.juanToken, randomBytes(t, 4096))
+	m2 := e.upload(e.juanToken, randomBytes(t, 4096))
 	stale := e.do(apiCall{method: http.MethodPost, path: versions, token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"base_version": 1, "manifest": m2, "size_bytes": m2.Size(), "comment": "Tarde",
+		"base_version": 1, "sha256": m2.SHA256, "size_bytes": m2.Size, "drive_file_id": m2.DriveFileID, "comment": "Tarde",
 	}})
 	wantStatus(t, stale, http.StatusConflict)
 	if got := decode[rules.Error](t, stale); got.Code != rules.CodeStaleVersion || got.HeadVersion != 2 {
@@ -518,9 +511,9 @@ func TestRestoreMoveDeleteOverHTTP(t *testing.T) {
 	a := e.newAsset(project.ID, "a.blend")
 	id := a.Asset.ID
 
-	m := e.uploadChunks(e.juanToken, randomBytes(t, 4096))
+	m := e.upload(e.juanToken, randomBytes(t, 4096))
 	wantStatus(t, e.do(apiCall{method: http.MethodPost, path: fmt.Sprintf("/api/assets/%d/versions", id), token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"base_version": 1, "manifest": m, "size_bytes": m.Size(), "comment": "Segunda",
+		"base_version": 1, "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Segunda",
 	}}), http.StatusCreated)
 
 	restored := e.do(apiCall{method: http.MethodPost, path: fmt.Sprintf("/api/assets/%d/restore/1", id), token: e.anaToken, clientID: "pc-2", body: map[string]int{"base_version": 2}})
@@ -1045,9 +1038,9 @@ func TestWebAssetActions(t *testing.T) {
 	project := e.newProject()
 
 	// Un comentario con HTML debe mostrarse como texto.
-	m := e.uploadChunks(e.juanToken, randomBytes(t, 16<<10))
+	m := e.upload(e.juanToken, randomBytes(t, 16<<10))
 	created := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": project.ID, "path": "modelos/camión.blend", "manifest": m, "comment": `<script>alert("x")</script>`,
+		"project_id": project.ID, "path": "modelos/camión.blend", "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": `<script>alert("x")</script>`,
 	}})
 	wantStatus(t, created, http.StatusCreated)
 	asset := decode[vault.CommitResult](t, created).Asset
@@ -1100,12 +1093,12 @@ func TestWebAssetActions(t *testing.T) {
 	}
 
 	// Una segunda versión muestra lo que cambió y permite restaurar la primera.
-	m2 := e.uploadChunks(e.juanToken, randomBytes(t, 16<<10))
+	m2 := e.upload(e.juanToken, randomBytes(t, 16<<10))
 	wantStatus(t, e.do(apiCall{method: http.MethodPost, path: fmt.Sprintf("/api/assets/%d/versions", asset.ID), token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"base_version": 1, "manifest": m2, "size_bytes": m2.Size(), "comment": "Segunda",
+		"base_version": 1, "sha256": m2.SHA256, "size_bytes": m2.Size, "drive_file_id": m2.DriveFileID, "comment": "Segunda",
 	}}), http.StatusCreated)
 	resp, body = b.get(path)
-	wantPage(t, resp, body, http.StatusOK, "Descargar v2", "Restaurar</button>", "100,0 %", "2 versiones", "solo viajaron")
+	wantPage(t, resp, body, http.StatusOK, "Descargar v2", "Restaurar</button>", "2 versiones")
 
 	// Restaurar desde una versión vieja se rechaza con el motivo en la propia ficha.
 	resp, body = b.post(path+"/restore/1", url.Values{"base_version": {"1"}}, nil)
@@ -1202,9 +1195,9 @@ func TestWebStorageIsAdminOnly(t *testing.T) {
 	admin := e.newBrowser()
 	admin.login("jefa")
 	resp, body = admin.get("/admin/storage")
-	wantPage(t, resp, body, http.StatusOK, "Guardado en disco", "Mina Norte", "16,0 KB", "purge --keep-last", "gc --apply")
+	wantPage(t, resp, body, http.StatusOK, "Guardado en Drive", "Mina Norte", "16,0 KB", "purge --keep-last")
 	if strings.Contains(body, "No disponible") {
-		t.Fatal("en Unix debe mostrar el espacio libre")
+		t.Fatal("debe mostrar el espacio libre de Drive")
 	}
 }
 

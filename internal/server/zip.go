@@ -2,6 +2,9 @@ package server
 
 import (
 	"archive/zip"
+	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -78,15 +81,11 @@ func (s *Server) writeZip(w http.ResponseWriter, r *http.Request, filename strin
 		if err != nil {
 			return
 		}
-		for _, c := range file.Manifest.Chunks {
-			data, err := s.svc.ReadChunkData(c.SHA256)
-			if err != nil {
-				s.abortZip(r, e.versionID, err)
-			}
+		err = s.copyContent(r.Context(), file.Version.FileSHA256, entry, func(int) {
 			_ = rc.SetWriteDeadline(time.Now().Add(writeStall))
-			if _, err := entry.Write(data); err != nil {
-				return
-			}
+		})
+		if err != nil {
+			s.abortZip(r, e.versionID, err)
 		}
 	}
 	_ = zw.Close()
@@ -99,4 +98,30 @@ func (s *Server) abortZip(r *http.Request, versionID int64, err error) {
 		s.log.ErrorContext(r.Context(), "error al armar un .zip", slog.Int64("versión", versionID), slog.Any("error", err))
 	}
 	panic(http.ErrAbortHandler)
+}
+
+// copyContent copia un contenido de Drive a dst. each recibe cada bloque copiado.
+// Un fallo al escribir en dst también se devuelve.
+func (s *Server) copyContent(ctx context.Context, sha string, dst io.Writer, each func(n int)) error {
+	res, err := s.svc.OpenContent(ctx, sha, "")
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	buf := make([]byte, 1<<20)
+	for {
+		n, err := res.Body.Read(buf)
+		if n > 0 {
+			if _, werr := dst.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			each(n)
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }

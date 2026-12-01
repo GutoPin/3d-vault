@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,20 +18,22 @@ import (
 	"time"
 
 	"3d-vault/internal/auth"
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/db"
+	"3d-vault/internal/drive"
+	"3d-vault/internal/drive/drivetest"
 	"3d-vault/internal/events"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 )
+
+// testFolder es la carpeta de 3D-Vault en el Drive falso.
+const testFolder = "carpeta-3dvault"
 
 type env struct {
 	t       *testing.T
 	ctx     context.Context
 	svc     *Service
 	db      *db.DB
-	store   *store.Store
+	drive   *drivetest.Server
 	juan    rules.Actor
 	juanPC2 rules.Actor
 	ana     rules.Actor
@@ -47,21 +52,19 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { _ = database.Close() })
 
-	chunks, err := store.New(filepath.Join(dir, "chunks"))
-	if err != nil {
-		t.Fatalf("store.New: %v", err)
-	}
-	t.Cleanup(func() { _ = chunks.Close() })
+	fake := drivetest.New()
+	t.Cleanup(fake.Close)
 
 	svc := New(Config{
 		DB:          database,
-		Store:       chunks,
+		Drive:       fake.Client(),
+		Folder:      testFolder,
 		Hub:         events.NewHub(),
 		MaxFileSize: 1 << 30,
 		Argon:       auth.Params{Memory: 1024, Time: 1, Threads: 1},
 	})
 
-	e := &env{t: t, ctx: ctx, svc: svc, db: database, store: chunks}
+	e := &env{t: t, ctx: ctx, svc: svc, db: database, drive: fake}
 	e.juan = e.newActor("juan", "Juan", false, "pc-1", "PC de Juan")
 	e.juanPC2 = rules.Actor{UserID: e.juan.UserID, ClientID: "pc-2", ClientName: "Portátil de Juan"}
 	e.ana = e.newActor("ana", "Ana", false, "pc-3", "PC de Ana")
@@ -92,31 +95,36 @@ func randomBytes(t *testing.T, size int) []byte {
 	return data
 }
 
-// upload sube los trozos de data y devuelve su manifiesto.
-func (e *env) upload(data []byte) manifest.Manifest {
+// upload sube data al Drive falso, como lo haría un cliente, y devuelve el
+// contenido para confirmar una versión.
+func (e *env) upload(data []byte) Content {
 	e.t.Helper()
-	m, err := manifest.Build(bytes.NewReader(data))
+	sum := sha256.Sum256(data)
+	sha := hex.EncodeToString(sum[:])
+	id := e.drive.Put(testFolder, "subida", data, map[string]string{"sha256": sha})
+	return Content{SHA256: sha, Size: int64(len(data)), DriveFileID: id}
+}
+
+// read devuelve el contenido guardado con ese SHA-256.
+func (e *env) read(sha string) []byte {
+	e.t.Helper()
+	res, err := e.svc.OpenContent(e.ctx, sha, "")
 	if err != nil {
-		e.t.Fatalf("manifest.Build: %v", err)
+		e.t.Fatalf("OpenContent: %v", err)
 	}
-	c := chunker.New(bytes.NewReader(data))
-	for {
-		chunk, err := c.Next()
-		if err != nil {
-			break
-		}
-		if err := e.svc.PutChunk(e.ctx, chunk.Hash, chunk.Data); err != nil {
-			e.t.Fatalf("PutChunk: %v", err)
-		}
+	defer res.Body.Close()
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		e.t.Fatalf("leer contenido: %v", err)
 	}
-	return m
+	return data
 }
 
 // newAsset crea un archivo con contenido aleatorio.
 func (e *env) newAsset(path string) CommitResult {
 	e.t.Helper()
 	m := e.upload(randomBytes(e.t, 8<<10))
-	result, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: path, Manifest: m, Comment: "Primera versión"})
+	result, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: path, Content: m, Comment: "Primera versión"})
 	if err != nil {
 		e.t.Fatalf("CreateAsset: %v", err)
 	}
@@ -127,7 +135,7 @@ func (e *env) newAsset(path string) CommitResult {
 func (e *env) commit(actor rules.Actor, assetID, base int64) (CommitResult, error) {
 	e.t.Helper()
 	m := e.upload(randomBytes(e.t, 8<<10))
-	return e.svc.CommitVersion(e.ctx, actor, CommitInput{AssetID: assetID, BaseVersion: base, Manifest: m, SizeBytes: m.Size(), Comment: "Ajuste de ruedas"})
+	return e.svc.CommitVersion(e.ctx, actor, CommitInput{AssetID: assetID, BaseVersion: base, Content: m, Comment: "Ajuste de ruedas"})
 }
 
 func wantRule(t *testing.T, err error, want rules.Code) *rules.Error {
@@ -186,10 +194,8 @@ func TestRule1AnyUserCanReadAnyVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetVersionFile: %v", err)
 	}
-	for _, c := range file.Manifest.Chunks {
-		if _, err := e.svc.GetChunk(e.ctx, c.SHA256); err != nil {
-			t.Fatalf("GetChunk: %v", err)
-		}
+	if got := e.read(file.Version.FileSHA256); int64(len(got)) != file.Version.SizeBytes {
+		t.Fatalf("contenido de %d bytes, quería %d", len(got), file.Version.SizeBytes)
 	}
 }
 
@@ -264,10 +270,10 @@ func TestRule3CommentIsRequired(t *testing.T) {
 	a := e.newAsset("a.blend")
 	m := e.upload(randomBytes(t, 1024))
 
-	_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: a.Asset.ID, BaseVersion: 1, Manifest: m, SizeBytes: m.Size(), Comment: "  ok "})
+	_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: a.Asset.ID, BaseVersion: 1, Content: m, Comment: "  ok "})
 	wantRule(t, err, rules.CodeInvalidComment)
 
-	_, err = e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "b.blend", Manifest: m, Comment: ""})
+	_, err = e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "b.blend", Content: m, Comment: ""})
 	wantRule(t, err, rules.CodeInvalidComment)
 }
 
@@ -325,7 +331,7 @@ func TestRule5Restore(t *testing.T) {
 	countChunks := func() int {
 		var n int
 		if err := e.db.ReadTx(e.ctx, func(tx *sql.Tx) error {
-			return tx.QueryRow(`SELECT COUNT(*) FROM chunks`).Scan(&n)
+			return tx.QueryRow(`SELECT COUNT(*) FROM blobs`).Scan(&n)
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -341,14 +347,11 @@ func TestRule5Restore(t *testing.T) {
 	if v.Number != 3 || v.Comment != "Restaurado desde v1" || v.FileSHA256 != first.FileSHA256 {
 		t.Fatalf("versión restaurada = %+v", v)
 	}
-	if v.manifestID != first.manifestID {
-		t.Fatal("debe reutilizar el manifiesto")
-	}
 	if v.RestoredFrom == nil || *v.RestoredFrom != first.ID {
 		t.Fatalf("RestoredFrom = %v", v.RestoredFrom)
 	}
 	if countChunks() != before {
-		t.Fatal("restaurar no debe añadir trozos")
+		t.Fatal("restaurar no debe añadir contenido")
 	}
 
 	t.Run("bloqueado por otro", func(t *testing.T) {
@@ -385,13 +388,13 @@ func TestRule6NoChanges(t *testing.T) {
 	e := newEnv(t)
 	data := randomBytes(t, 8<<10)
 	m := e.upload(data)
-	created, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "a.blend", Manifest: m, Comment: "Primera"})
+	created, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "a.blend", Content: m, Comment: "Primera"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := created.Asset.ID
 
-	result, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: m, SizeBytes: m.Size(), Comment: "Sin cambios"})
+	result, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Content: m, Comment: "Sin cambios"})
 	if err != nil {
 		t.Fatalf("CommitVersion: %v", err)
 	}
@@ -405,7 +408,7 @@ func TestRule6NoChanges(t *testing.T) {
 	// Una subida confirmada cuya respuesta se perdió: el reintento parte de una
 	// versión vieja, pero su contenido ya es la última versión.
 	m2 := e.upload(randomBytes(t, 8<<10))
-	in := CommitInput{AssetID: id, BaseVersion: 1, Manifest: m2, SizeBytes: m2.Size(), Comment: "Segunda"}
+	in := CommitInput{AssetID: id, BaseVersion: 1, Content: m2, Comment: "Segunda"}
 	if _, err := e.svc.CommitVersion(e.ctx, e.juan, in); err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +421,7 @@ func TestRule6NoChanges(t *testing.T) {
 	}
 
 	// Crear de nuevo el mismo archivo tampoco es un error.
-	again, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "A.BLEND", Manifest: m2, Comment: "Reintento"})
+	again, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "A.BLEND", Content: m2, Comment: "Reintento"})
 	if err != nil {
 		t.Fatalf("crear de nuevo: %v", err)
 	}
@@ -516,8 +519,8 @@ func TestRule8SoftDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetVersionFile tras borrar: %v", err)
 	}
-	if _, err := e.svc.GetChunk(e.ctx, file.Manifest.Chunks[0].SHA256); err != nil {
-		t.Fatalf("GetChunk tras borrar: %v", err)
+	if got := e.read(file.Version.FileSHA256); len(got) == 0 {
+		t.Fatal("el contenido debe seguir disponible tras borrar")
 	}
 
 	// La ruta queda libre para un archivo nuevo, con historial propio.
@@ -574,7 +577,7 @@ func TestRule11PathsAreUniqueIgnoringCase(t *testing.T) {
 
 	m := e.upload(randomBytes(t, 1024))
 	for _, path := range []string{"modelos/camión.blend", "MODELOS/CAMIÓN.BLEND", "Modelos/Camión.blend"} {
-		_, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: path, Manifest: m, Comment: "Choque"})
+		_, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: path, Content: m, Comment: "Choque"})
 		wantRule(t, err, rules.CodePathExists)
 	}
 }
@@ -628,7 +631,7 @@ func TestCommitCanReleaseLockAtomically(t *testing.T) {
 	e.mustLock(e.juan, id)
 
 	m := e.upload(randomBytes(t, 1024))
-	result, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: m, SizeBytes: m.Size(), Comment: "Terminado", ReleaseLock: true})
+	result, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Content: m, Comment: "Terminado", ReleaseLock: true})
 	if err != nil {
 		t.Fatalf("CommitVersion: %v", err)
 	}
@@ -656,7 +659,7 @@ func TestConcurrentCommitsFromSameBase(t *testing.T) {
 	id := a.Asset.ID
 
 	const workers = 16
-	manifests := make([]manifest.Manifest, workers)
+	manifests := make([]Content, workers)
 	for i := range manifests {
 		manifests[i] = e.upload(randomBytes(t, 8<<10))
 	}
@@ -670,7 +673,7 @@ func TestConcurrentCommitsFromSameBase(t *testing.T) {
 	for i := range workers {
 		wg.Go(func() {
 			m := manifests[i]
-			_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: m, SizeBytes: m.Size(), Comment: "En paralelo"})
+			_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Content: m, Comment: "En paralelo"})
 			var ruleErr *rules.Error
 			switch {
 			case err == nil:
@@ -753,116 +756,142 @@ func TestChangesDuringVerificationAreRespected(t *testing.T) {
 					tt.change(e, a.Asset.ID)
 				}
 			}
-			_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: a.Asset.ID, BaseVersion: 1, Manifest: m, SizeBytes: m.Size(), Comment: "Tarde"})
+			_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: a.Asset.ID, BaseVersion: 1, Content: m, Comment: "Tarde"})
 			wantRule(t, err, tt.want)
 		})
 	}
 }
 
-func TestManifestIsVerifiedBeforeUse(t *testing.T) {
+// El servidor no se fía del archivo de Drive que indica el cliente: lo comprueba.
+func TestDriveFileIsVerifiedBeforeUse(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
 	a := e.newAsset("a.blend")
 	id := a.Asset.ID
 
-	// Dos trozos reales, de archivos distintos, para poder desordenarlos.
-	first, second := randomBytes(t, 512<<10), randomBytes(t, 512<<10)
-	whole := append(append([]byte{}, first...), second...)
-	good := e.upload(whole)
-	if len(good.Chunks) < 2 {
-		t.Skip("el corte no produjo dos trozos")
+	data := randomBytes(t, 64<<10)
+	good := e.upload(data)
+	commit := func(c Content) error {
+		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Content: c, Comment: "Prueba"})
+		return err
+	}
+	other := func(folder string, props map[string]string, body []byte) Content {
+		c := good
+		c.DriveFileID = e.drive.Put(folder, "otro", body, props)
+		return c
 	}
 
-	t.Run("orden incorrecto", func(t *testing.T) {
-		bad := manifest.Manifest{FileSHA256: good.FileSHA256, Chunks: append([]manifest.Chunk{}, good.Chunks...)}
-		bad.Chunks[0], bad.Chunks[1] = bad.Chunks[1], bad.Chunks[0]
-		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: bad, SizeBytes: bad.Size(), Comment: "Mal orden"})
-		wantRule(t, err, rules.CodeManifestMismatch)
+	t.Run("sin subir", func(t *testing.T) {
+		c := good
+		c.DriveFileID = ""
+		wantRule(t, commit(c), rules.CodeMissingContent)
 	})
-	t.Run("tamaño falso de un trozo", func(t *testing.T) {
-		bad := manifest.Manifest{FileSHA256: good.FileSHA256, Chunks: append([]manifest.Chunk{}, good.Chunks...)}
-		bad.Chunks[0].Size++
-		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: bad, SizeBytes: bad.Size(), Comment: "Mal tamaño"})
-		wantRule(t, err, rules.CodeManifestMismatch)
+	t.Run("id que no existe", func(t *testing.T) {
+		c := good
+		c.DriveFileID = "no-existe"
+		wantRule(t, commit(c), rules.CodeMissingContent)
 	})
-	t.Run("trozo que falta", func(t *testing.T) {
-		bad := manifest.Manifest{FileSHA256: chunker.Hash{7}, Chunks: []manifest.Chunk{{SHA256: chunker.Hash{8}, Size: 10}}}
-		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: bad, SizeBytes: 10, Comment: "Sin subir"})
-		ruleErr := wantRule(t, err, rules.CodeMissingChunks)
-		if len(ruleErr.Missing) != 1 || ruleErr.Missing[0] != (chunker.Hash{8}).String() {
-			t.Fatalf("Missing = %v", ruleErr.Missing)
-		}
+	t.Run("otra carpeta", func(t *testing.T) {
+		wantRule(t, commit(other("otra-carpeta", map[string]string{"sha256": good.SHA256}, data)), rules.CodeContentMismatch)
 	})
-	t.Run("tamaño total distinto", func(t *testing.T) {
-		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: good, SizeBytes: 1, Comment: "Mal total"})
-		wantRule(t, err, rules.CodeInvalidManifest)
+	t.Run("sin la marca de 3D-Vault", func(t *testing.T) {
+		wantRule(t, commit(other(testFolder, nil, data)), rules.CodeContentMismatch)
+	})
+	t.Run("otro contenido", func(t *testing.T) {
+		wantRule(t, commit(other(testFolder, map[string]string{"sha256": good.SHA256}, randomBytes(t, 64<<10))), rules.CodeContentMismatch)
+	})
+	t.Run("incompleto", func(t *testing.T) {
+		wantRule(t, commit(other(testFolder, map[string]string{"sha256": good.SHA256}, data[:1000])), rules.CodeContentMismatch)
+	})
+	t.Run("en la papelera", func(t *testing.T) {
+		c := other(testFolder, map[string]string{"sha256": good.SHA256}, data)
+		e.drive.Mu.Lock()
+		e.drive.Files[c.DriveFileID].Trashed = true
+		e.drive.Mu.Unlock()
+		wantRule(t, commit(c), rules.CodeContentMismatch)
+	})
+	t.Run("hash no válido", func(t *testing.T) {
+		c := good
+		c.SHA256 = "abc"
+		wantRule(t, commit(c), rules.CodeInvalidContent)
 	})
 	t.Run("demasiado grande", func(t *testing.T) {
-		big := manifest.Manifest{}
-		for range 300 {
-			big.Chunks = append(big.Chunks, manifest.Chunk{SHA256: chunker.Hash{9}, Size: chunker.MaxSize})
-		}
-		_, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: big, SizeBytes: big.Size(), Comment: "Enorme"})
-		wantRule(t, err, rules.CodeInvalidManifest)
+		c := good
+		c.Size = 2 << 30
+		wantRule(t, commit(c), rules.CodeInvalidContent)
 	})
-
-	// Un manifiesto malo no debe envenenar al bueno, que tiene el mismo hash.
-	result, err := e.svc.CommitVersion(e.ctx, e.juan, CommitInput{AssetID: id, BaseVersion: 1, Manifest: good, SizeBytes: good.Size(), Comment: "Correcto"})
-	if err != nil {
-		t.Fatalf("el manifiesto correcto debería funcionar: %v", err)
-	}
-	file, err := e.svc.GetVersionFile(e.ctx, result.Version.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rebuilt []byte
-	for _, c := range file.Manifest.Chunks {
-		data, err := e.svc.GetChunk(e.ctx, c.SHA256)
-		if err != nil {
+	t.Run("id de otro contenido ya registrado", func(t *testing.T) {
+		c := good
+		var used string
+		if err := e.db.ReadTx(e.ctx, func(tx *sql.Tx) error {
+			return tx.QueryRow(`SELECT drive_file_id FROM blobs WHERE sha256 = ?`, a.Version.FileSHA256).Scan(&used)
+		}); err != nil {
 			t.Fatal(err)
 		}
-		rebuilt = append(rebuilt, data...)
+		c.DriveFileID = used
+		wantRule(t, commit(c), rules.CodeContentMismatch)
+	})
+
+	// Los intentos malos no deben envenenar al bueno.
+	if err := commit(good); err != nil {
+		t.Fatalf("el archivo correcto debería funcionar: %v", err)
 	}
-	if !bytes.Equal(rebuilt, whole) {
-		t.Fatal("el archivo reconstruido no coincide")
+	if !bytes.Equal(e.read(good.SHA256), data) {
+		t.Fatal("el contenido guardado no coincide")
+	}
+	// Ya guardado, otra subida del mismo contenido no necesita archivo de Drive.
+	up, err := e.svc.StartUpload(e.ctx, Content{SHA256: good.SHA256, Size: good.Size}, "a.blend", "")
+	if err != nil || !up.Exists {
+		t.Fatalf("StartUpload = %+v, %v", up, err)
 	}
 }
 
-func TestPutChunkRejectsWrongContent(t *testing.T) {
+func TestStartUploadCreatesSession(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	h := chunker.Hash{1}
-	wantRule(t, e.svc.PutChunk(e.ctx, h, []byte("otro")), rules.CodeManifestMismatch)
-	missing, err := e.svc.MissingChunks(e.ctx, []chunker.Hash{h})
-	if err != nil || len(missing) != 1 {
-		t.Fatalf("no debe registrar el trozo: %v, %v", missing, err)
+	data := randomBytes(t, 10<<10)
+	sum := sha256.Sum256(data)
+	c := Content{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data))}
+	up, err := e.svc.StartUpload(e.ctx, c, "modelos/camión.blend", "https://web.example")
+	if err != nil || up.Exists || up.SessionURL == "" {
+		t.Fatalf("StartUpload = %+v, %v", up, err)
 	}
-}
-
-func TestMissingChunksHandlesLargeLists(t *testing.T) {
-	t.Parallel()
-
-	e := newEnv(t)
-	m := e.upload(randomBytes(t, 8<<10))
-	present := m.Chunks[0].SHA256
-
-	hashes := []chunker.Hash{present}
-	for i := range scanBatch + 10 {
-		hashes = append(hashes, chunker.Hash{byte(i), byte(i >> 8), 1})
+	if got := e.drive.Origins; len(got) != 1 || got[0] != "https://web.example" {
+		t.Fatalf("Origins = %v", got)
 	}
-	missing, err := e.svc.MissingChunks(e.ctx, hashes)
+	f, err := drive.Upload(e.ctx, nil, up.SessionURL, bytes.NewReader(data), c.Size, nil)
 	if err != nil {
-		t.Fatalf("MissingChunks: %v", err)
+		t.Fatalf("Upload: %v", err)
 	}
-	if len(missing) != len(hashes)-1 {
-		t.Fatalf("faltan %d, quiero %d", len(missing), len(hashes)-1)
+	if f.Name != "camión.blend · "+c.SHA256[:8] {
+		t.Errorf("nombre en Drive = %q", f.Name)
 	}
-	for _, h := range missing {
-		if h == present {
-			t.Fatal("el trozo existente no debe aparecer")
-		}
+	c.DriveFileID = f.ID
+	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "modelos/camión.blend", Content: c, Comment: "Subida"}); err != nil {
+		t.Fatalf("CreateAsset: %v", err)
+	}
+}
+
+// Un contenido ya registrado no vuelve a consultar Drive: se usa el primero.
+func TestSameContentTwiceReusesFirst(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	data := randomBytes(t, 4<<10)
+	first, second := e.upload(data), e.upload(data)
+	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "a.obj", Content: first, Comment: "Uno"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ensureBlob(e.ctx, second); err != nil {
+		t.Fatalf("ensureBlob: %v", err)
+	}
+	e.drive.Mu.Lock()
+	trashed := e.drive.Files[second.DriveFileID].Trashed
+	e.drive.Mu.Unlock()
+	if trashed {
+		t.Fatal("con el contenido ya registrado no consulta Drive ni tira nada")
 	}
 }
 
@@ -870,20 +899,16 @@ func TestEmptyFile(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	m, err := manifest.Build(bytes.NewReader(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "vacio.txt", Manifest: m, Comment: "Archivo vacío"})
+	m := e.upload(nil)
+	result, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "vacio.txt", Content: m, Comment: "Archivo vacío"})
 	if err != nil {
 		t.Fatalf("CreateAsset: %v", err)
 	}
 	if result.Asset.SizeBytes != 0 {
 		t.Fatalf("SizeBytes = %d", result.Asset.SizeBytes)
 	}
-	file, err := e.svc.GetVersionFile(e.ctx, result.Version.ID)
-	if err != nil || len(file.Manifest.Chunks) != 0 {
-		t.Fatalf("GetVersionFile = %+v, %v", file, err)
+	if got := e.read(result.Version.FileSHA256); len(got) != 0 {
+		t.Fatalf("contenido = %d bytes", len(got))
 	}
 }
 
@@ -904,7 +929,7 @@ func TestArchivedProjectRejectsWrites(t *testing.T) {
 	_, err = e.svc.Lock(e.ctx, e.juan, a.Asset.ID, false)
 	wantRule(t, err, rules.CodeProjectArchived)
 	m := e.upload(randomBytes(t, 1024))
-	_, err = e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "b.blend", Manifest: m, Comment: "Nuevo"})
+	_, err = e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: e.project.ID, Path: "b.blend", Content: m, Comment: "Nuevo"})
 	wantRule(t, err, rules.CodeProjectArchived)
 	if _, err := e.svc.GetAsset(e.ctx, a.Asset.ID); err != nil {
 		t.Fatalf("leer debe seguir funcionando: %v", err)
@@ -954,7 +979,7 @@ func TestEventsDescribeChanges(t *testing.T) {
 	a := e.newAsset("a.blend")
 	id := a.Asset.ID
 	m := e.upload(randomBytes(t, 1024))
-	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: other.ID, Path: "b.blend", Manifest: m, Comment: "En otro"}); err != nil {
+	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: other.ID, Path: "b.blend", Content: m, Comment: "En otro"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1007,7 +1032,7 @@ func TestEventsDescribeChanges(t *testing.T) {
 	}
 
 	// El cursor avanza hasta el final aunque el último evento sea de otro proyecto.
-	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: other.ID, Path: "d.blend", Manifest: e.upload(randomBytes(t, 1024)), Comment: "En otro"}); err != nil {
+	if _, err := e.svc.CreateAsset(e.ctx, e.juan, CreateAssetInput{ProjectID: other.ID, Path: "d.blend", Content: e.upload(randomBytes(t, 1024)), Comment: "En otro"}); err != nil {
 		t.Fatal(err)
 	}
 	filtered, err := e.svc.EventsSince(e.ctx, []int64{e.project.ID}, page.Seq)

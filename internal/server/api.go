@@ -17,21 +17,18 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"3d-vault/internal/chunker"
-	"3d-vault/internal/manifest"
+	"3d-vault/internal/drive"
 	"3d-vault/internal/rules"
 	"3d-vault/internal/vault"
 )
 
 const (
-	maxJSONBody     = 1 << 20  // 1 MiB
-	maxManifestBody = 32 << 20 // Un archivo de 20 GB en trozos mínimos, con margen.
-	maxClientID     = 128
-	maxClientName   = 100
+	maxJSONBody   = 1 << 20 // 1 MiB
+	maxClientID   = 128
+	maxClientName = 100
 
-	jsonTimeout  = 2 * time.Minute
-	chunkTimeout = 5 * time.Minute
-	writeStall   = 2 * time.Minute
+	jsonTimeout = 2 * time.Minute
+	writeStall  = 2 * time.Minute
 )
 
 func (s *Server) apiRoutes(r chi.Router) {
@@ -56,9 +53,7 @@ func (s *Server) apiRoutes(r chi.Router) {
 			r.Get("/projects/{id}/events", s.apiEvents)
 			r.Get("/stream", s.apiStream)
 
-			r.Post("/chunks/missing", s.apiMissingChunks)
-			r.Put("/chunks/{sha256}", s.apiPutChunk)
-			r.Get("/chunks/{sha256}", s.apiGetChunk)
+			r.Post("/uploads", s.apiStartUpload)
 
 			r.Post("/assets", s.apiCreateAsset)
 			r.Get("/assets/{id}/versions", s.apiListVersions)
@@ -74,7 +69,6 @@ func (s *Server) apiRoutes(r chi.Router) {
 			r.Post("/assets/{id}/move", s.apiMove)
 			r.Delete("/assets/{id}", s.apiDelete)
 
-			r.Get("/versions/{id}/manifest", s.apiManifest)
 			r.Get("/versions/{id}/download", s.apiDownload)
 		})
 	})
@@ -110,8 +104,12 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	level := slog.LevelError
 	message := "Error interno."
-	if isCorruption(err) {
-		message = "Hay un problema con los datos guardados. Avisa al administrador."
+	var gerr *drive.Error
+	switch {
+	case isCorruption(err):
+		message = "Falta el archivo en Google Drive. Avisa al administrador."
+	case errors.As(err, &gerr):
+		message = "Google Drive no respondió bien. Prueba otra vez en un momento."
 	}
 	s.log.Log(r.Context(), level, "error en la petición", slog.String("ruta", r.URL.Path), slog.Any("error", err))
 	writeJSON(w, http.StatusInternalServerError, map[string]string{"code": "internal", "message": message})
@@ -134,14 +132,6 @@ func pathID(r *http.Request, name string) (int64, error) {
 		return 0, &rules.Error{Code: rules.CodeNotFound, Message: "El recurso no existe."}
 	}
 	return id, nil
-}
-
-func pathHash(r *http.Request) (chunker.Hash, error) {
-	h, err := chunker.ParseHash(chi.URLParam(r, "sha256"))
-	if err != nil {
-		return chunker.Hash{}, &rules.Error{Code: rules.CodeInvalidInput, Message: "Hash no válido."}
-	}
-	return h, nil
 }
 
 // clientActor construye el actor de una escritura. Un bloqueo pertenece a una PC,
@@ -492,72 +482,34 @@ func (s *Server) apiStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) apiMissingChunks(w http.ResponseWriter, r *http.Request) {
+type uploadRequest struct {
+	vault.Content
+	// Path es la ruta del archivo; solo se usa para nombrarlo en Drive.
+	Path string `json:"path"`
+}
+
+// apiStartUpload prepara la subida de un contenido: o ya está guardado, o
+// devuelve una sesión de Drive a la que el cliente sube los bytes directamente.
+func (s *Server) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 	extendDeadlines(w, jsonTimeout, jsonTimeout)
-	var req struct {
-		Hashes []chunker.Hash `json:"hashes"`
-	}
-	if err := decodeJSON(w, r, maxManifestBody, &req); err != nil {
+	var req uploadRequest
+	if err := decodeJSON(w, r, maxJSONBody, &req); err != nil {
 		s.writeError(w, r, err)
 		return
 	}
-	missing, err := s.svc.MissingChunks(r.Context(), req.Hashes)
+	up, err := s.svc.StartUpload(r.Context(), req.Content, req.Path, r.Header.Get("Origin"))
 	if err != nil {
 		s.writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"missing": missing})
-}
-
-func (s *Server) apiPutChunk(w http.ResponseWriter, r *http.Request) {
-	extendDeadlines(w, chunkTimeout, chunkTimeout)
-	h, err := pathHash(r)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, chunker.MaxSize))
-	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"code": "chunk_too_large", "message": "El trozo supera el tamaño máximo."})
-			return
-		}
-		// El cliente cortó la conexión a medias: no se guarda nada.
-		return
-	}
-	if err := s.svc.PutChunk(r.Context(), h, data); err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) apiGetChunk(w http.ResponseWriter, r *http.Request) {
-	extendDeadlines(w, jsonTimeout, chunkTimeout)
-	h, err := pathHash(r)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	data, err := s.svc.GetChunk(r.Context(), h)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	headers := w.Header()
-	headers.Set("Content-Type", "application/octet-stream")
-	headers.Set("Content-Length", strconv.Itoa(len(data)))
-	// Un trozo se identifica por su contenido: nunca cambia.
-	headers.Set("Cache-Control", "private, max-age=31536000, immutable")
-	_, _ = w.Write(data)
+	writeJSON(w, http.StatusOK, up)
 }
 
 type createAssetRequest struct {
-	ProjectID int64             `json:"project_id"`
-	Path      string            `json:"path"`
-	Manifest  manifest.Manifest `json:"manifest"`
-	Comment   string            `json:"comment"`
+	vault.Content
+	ProjectID int64  `json:"project_id"`
+	Path      string `json:"path"`
+	Comment   string `json:"comment"`
 }
 
 // commitStatus indica en el código HTTP si se creó algo.
@@ -569,21 +521,21 @@ func commitStatus(result vault.CommitResult) int {
 }
 
 func (s *Server) apiCreateAsset(w http.ResponseWriter, r *http.Request) {
-	extendDeadlines(w, chunkTimeout, 0)
+	extendDeadlines(w, jsonTimeout, 0)
 	actor, err := clientActor(r)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
 	}
 	var req createAssetRequest
-	if err := decodeJSON(w, r, maxManifestBody, &req); err != nil {
+	if err := decodeJSON(w, r, maxJSONBody, &req); err != nil {
 		s.writeError(w, r, err)
 		return
 	}
 	result, err := s.svc.CreateAsset(r.Context(), actor, vault.CreateAssetInput{
 		ProjectID: req.ProjectID,
 		Path:      req.Path,
-		Manifest:  req.Manifest,
+		Content:   req.Content,
 		Comment:   req.Comment,
 	})
 	if err != nil {
@@ -608,15 +560,14 @@ func (s *Server) apiListVersions(w http.ResponseWriter, r *http.Request) {
 }
 
 type commitRequest struct {
-	BaseVersion int64             `json:"base_version"`
-	Manifest    manifest.Manifest `json:"manifest"`
-	SizeBytes   int64             `json:"size_bytes"`
-	Comment     string            `json:"comment"`
-	ReleaseLock bool              `json:"release_lock"`
+	vault.Content
+	BaseVersion int64  `json:"base_version"`
+	Comment     string `json:"comment"`
+	ReleaseLock bool   `json:"release_lock"`
 }
 
 func (s *Server) apiCommitVersion(w http.ResponseWriter, r *http.Request) {
-	extendDeadlines(w, chunkTimeout, 0)
+	extendDeadlines(w, jsonTimeout, 0)
 	id, err := pathID(r, "id")
 	if err != nil {
 		s.writeError(w, r, err)
@@ -628,15 +579,14 @@ func (s *Server) apiCommitVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req commitRequest
-	if err := decodeJSON(w, r, maxManifestBody, &req); err != nil {
+	if err := decodeJSON(w, r, maxJSONBody, &req); err != nil {
 		s.writeError(w, r, err)
 		return
 	}
 	result, err := s.svc.CommitVersion(r.Context(), actor, vault.CommitInput{
 		AssetID:     id,
 		BaseVersion: req.BaseVersion,
-		Manifest:    req.Manifest,
-		SizeBytes:   req.SizeBytes,
+		Content:     req.Content,
 		Comment:     req.Comment,
 		ReleaseLock: req.ReleaseLock,
 	})
@@ -782,21 +732,7 @@ func (s *Server) apiDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) apiManifest(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	file, err := s.svc.GetVersionFile(r.Context(), id)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, file.Manifest)
-}
-
-// apiDownload reconstruye una versión en streaming.
+// apiDownload entrega una versión desde Drive, con Range.
 func (s *Server) apiDownload(w http.ResponseWriter, r *http.Request) {
 	s.streamVersion(w, r)
 }
@@ -815,29 +751,54 @@ func (s *Server) streamVersion(w http.ResponseWriter, r *http.Request) {
 	s.sendVersion(w, r, file, "application/octet-stream", "attachment")
 }
 
-// sendVersion reconstruye la versión en streaming. contentType y disposition los
-// elige el servidor, nunca quien hace la petición.
+// sendVersion reenvía la versión desde Drive en un solo flujo, admitiendo Range
+// para reanudar. contentType y disposition los elige el servidor, nunca quien
+// hace la petición.
 func (s *Server) sendVersion(w http.ResponseWriter, r *http.Request, file vault.VersionFile, contentType, disposition string) {
-	id := file.Version.ID
+	res, err := s.svc.OpenContent(r.Context(), file.Version.FileSHA256, r.Header.Get("Range"))
+	if err != nil {
+		var gerr *drive.Error
+		if errors.As(err, &gerr) && gerr.Status == http.StatusRequestedRangeNotSatisfiable {
+			w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(file.Version.SizeBytes, 10))
+			w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
+		s.writeError(w, r, err)
+		return
+	}
+	defer res.Body.Close()
+
 	h := w.Header()
 	h.Set("Content-Type", contentType)
-	h.Set("Content-Length", strconv.FormatInt(file.Version.SizeBytes, 10))
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": path.Base(file.Path)}))
 	h.Set("ETag", `"`+file.Version.FileSHA256+`"`)
+	h.Set("Accept-Ranges", "bytes")
+	for _, k := range []string{"Content-Length", "Content-Range"} {
+		if v := res.Header.Get(k); v != "" {
+			h.Set(k, v)
+		}
+	}
+	w.WriteHeader(res.StatusCode)
 
 	rc := http.NewResponseController(w)
-	for _, c := range file.Manifest.Chunks {
-		data, err := s.svc.ReadChunkData(c.SHA256)
+	buf := make([]byte, 1<<20)
+	for {
+		n, err := res.Body.Read(buf)
+		if n > 0 {
+			// El plazo se renueva por bloque: una descarga larga es válida, una parada no.
+			_ = rc.SetWriteDeadline(time.Now().Add(writeStall))
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return
+		}
 		if err != nil {
 			// Las cabeceras ya se enviaron. Cortar la conexión hace que el cliente
 			// note el error, en lugar de guardar un archivo incompleto como bueno.
-			s.log.ErrorContext(r.Context(), "error al reconstruir una versión", slog.Int64("versión", id), slog.Any("error", err))
+			s.log.ErrorContext(r.Context(), "error al leer una versión de Drive", slog.Int64("versión", file.Version.ID), slog.Any("error", err))
 			panic(http.ErrAbortHandler)
-		}
-		// El plazo se renueva por trozo: una descarga larga es válida, una parada no.
-		_ = rc.SetWriteDeadline(time.Now().Add(writeStall))
-		if _, err := w.Write(data); err != nil {
-			return
 		}
 	}
 }

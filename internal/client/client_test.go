@@ -18,12 +18,11 @@ import (
 	"time"
 
 	"3d-vault/internal/auth"
-	"3d-vault/internal/chunker"
 	"3d-vault/internal/db"
+	"3d-vault/internal/drive/drivetest"
 	"3d-vault/internal/events"
 	"3d-vault/internal/rules"
 	"3d-vault/internal/server"
-	"3d-vault/internal/store"
 	"3d-vault/internal/vault"
 )
 
@@ -32,44 +31,37 @@ const (
 	remotePath   = "modelos/camión.blend"
 )
 
-// counters cuenta el tráfico de trozos que llega de verdad al servidor.
+// counters cuenta el tráfico de datos de verdad: piezas subidas a Drive y
+// descargas desde el servidor.
 type counters struct {
-	mu   sync.Mutex
-	puts map[string]int
+	puts atomic.Int64
 	gets atomic.Int64
 }
 
-func (c *counters) wrap(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/chunks/") && r.URL.Path != "/api/chunks/missing" {
-			switch r.Method {
-			case http.MethodPut:
-				c.mu.Lock()
-				c.puts[r.URL.Path]++
-				c.mu.Unlock()
-			case http.MethodGet:
-				c.gets.Add(1)
-			}
+func (c *counters) reset() {
+	c.puts.Store(0)
+	c.gets.Store(0)
+}
+
+// counting cuenta las peticiones de datos y deja pasar todo.
+func (c *counters) counting(next http.RoundTripper) http.RoundTripper {
+	return roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch {
+		case isDrivePiece(r):
+			c.puts.Add(1)
+		case isDownload(r):
+			c.gets.Add(1)
 		}
-		next.ServeHTTP(w, r)
+		return next.RoundTrip(r)
 	})
 }
 
-func (c *counters) putCount() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	total := 0
-	for _, n := range c.puts {
-		total += n
-	}
-	return total
+func isDrivePiece(r *http.Request) bool {
+	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/upload/session/")
 }
 
-func (c *counters) reset() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.puts = make(map[string]int)
-	c.gets.Store(0)
+func isDownload(r *http.Request) bool {
+	return strings.HasSuffix(r.URL.Path, "/download")
 }
 
 type env struct {
@@ -77,6 +69,7 @@ type env struct {
 	ctx     context.Context
 	url     string
 	svc     *vault.Service
+	drive   *drivetest.Server
 	traffic *counters
 	token   string
 	project vault.Project
@@ -92,14 +85,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	chunks, err := store.New(filepath.Join(dir, "chunks"))
-	if err != nil {
-		t.Fatalf("store.New: %v", err)
-	}
-	t.Cleanup(func() { _ = chunks.Close() })
+	fake := drivetest.New()
+	t.Cleanup(fake.Close)
 
 	svc := vault.New(vault.Config{
-		DB: database, Store: chunks, Hub: events.NewHub(),
+		DB: database, Drive: fake.Client(), Folder: "carpeta-3dvault", Hub: events.NewHub(),
 		MaxFileSize: 1 << 30, Argon: auth.Params{Memory: 1024, Time: 1, Threads: 1},
 	})
 	handler, err := server.New(server.Config{
@@ -112,9 +102,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
-
-	traffic := &counters{puts: make(map[string]int)}
-	srv := httptest.NewServer(traffic.wrap(handler))
+	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
 	user, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: "juan", DisplayName: "Juan", Password: testPassword})
@@ -129,16 +117,20 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatalf("CreateProject: %v", err)
 	}
-	return &env{t: t, ctx: ctx, url: srv.URL, svc: svc, traffic: traffic, token: token, project: project}
+	return &env{t: t, ctx: ctx, url: srv.URL, svc: svc, drive: fake, traffic: &counters{}, token: token, project: project}
 }
 
+// client crea un cliente cuyo tráfico pasa por transport (o la red normal) y se cuenta.
 func (e *env) client(transport http.RoundTripper) *Client {
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
 	return New(Config{
 		Server:     e.url,
 		Token:      e.token,
 		ClientID:   "pc-1",
 		ClientName: "PC de Juan",
-		HTTP:       &http.Client{Transport: transport},
+		HTTP:       &http.Client{Transport: e.traffic.counting(transport)},
 		RetryDelay: time.Millisecond,
 	})
 }
@@ -161,14 +153,6 @@ func writeFile(t *testing.T, data []byte) string {
 	return path
 }
 
-// editInMiddle simula un guardado que solo cambia una zona del archivo.
-func editInMiddle(t *testing.T, data []byte) []byte {
-	t.Helper()
-	out := append([]byte{}, data[:len(data)/2]...)
-	out = append(out, randomBytes(t, 4096)...)
-	return append(out, data[len(data)/2:]...)
-}
-
 func (e *env) push(c *Client, data []byte, comment string) PushResult {
 	e.t.Helper()
 	result, err := c.Push(e.ctx, PushInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: writeFile(e.t, data), Comment: comment})
@@ -176,6 +160,19 @@ func (e *env) push(c *Client, data []byte, comment string) PushResult {
 		e.t.Fatalf("Push: %v", err)
 	}
 	return result
+}
+
+func (e *env) pull(c *Client, dst string, overwrite bool) (PullResult, error) {
+	return c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst, Overwrite: overwrite})
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 func TestLogin(t *testing.T) {
@@ -198,66 +195,38 @@ func TestLogin(t *testing.T) {
 	}
 }
 
-// TestPushSendsOnlyWhatChanged es el criterio central del producto: la segunda
-// versión solo transfiere los trozos nuevos.
-func TestPushSendsOnlyWhatChanged(t *testing.T) {
+// Un contenido se sube a Drive una sola vez, aunque lo usen varios archivos o versiones.
+func TestPushUploadsContentOnce(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
 	c := e.client(nil)
-	data := randomBytes(t, 48<<20)
+	data := randomBytes(t, 8<<20)
 
 	first := e.push(c, data, "Primera versión")
-	if first.Commit.Version.Number != 1 || first.UploadedBytes != first.TotalBytes {
+	if first.Commit.Version.Number != 1 || first.UploadedBytes != first.TotalBytes || first.TotalBytes != int64(len(data)) {
 		t.Fatalf("primera = %+v", first)
 	}
-	if e.traffic.putCount() != first.UploadedChunks {
-		t.Fatalf("subidas reales = %d, informadas = %d", e.traffic.putCount(), first.UploadedChunks)
-	}
-
-	e.traffic.reset()
-	second := e.push(c, editInMiddle(t, data), "Ajuste en el centro")
-	if second.Commit.Version.Number != 2 {
-		t.Fatalf("segunda = %+v", second.Commit.Version)
-	}
-	if second.ReusedPercent() < 85 {
-		t.Fatalf("reutilizado %.1f %%, enviados %d de %d trozos", second.ReusedPercent(), second.UploadedChunks, second.TotalChunks)
-	}
-	if got := e.traffic.putCount(); got != second.UploadedChunks || got == 0 {
-		t.Fatalf("subidas reales = %d, informadas = %d", got, second.UploadedChunks)
+	if e.traffic.puts.Load() == 0 {
+		t.Fatal("la primera subida debe ir a Drive")
 	}
 
 	// Sin cambios: nada viaja y no se crea versión.
 	e.traffic.reset()
-	same := e.push(c, editInMiddle(t, data), "Otra edición")
-	if same.Commit.NoChanges {
-		t.Fatal("una edición distinta debería crear versión")
+	same := e.push(c, data, "Sin cambios")
+	if !same.Commit.NoChanges || same.UploadedBytes != 0 || e.traffic.puts.Load() != 0 {
+		t.Fatalf("sin cambios = %+v, piezas = %d", same, e.traffic.puts.Load())
+	}
+
+	// Una edición crea versión; volver al contenido anterior no sube nada.
+	edited := randomBytes(t, 8<<20)
+	if second := e.push(c, edited, "Ajuste"); second.Commit.Version.Number != 2 || second.UploadedBytes != second.TotalBytes {
+		t.Fatalf("segunda = %+v", second)
 	}
 	e.traffic.reset()
-	unchanged, err := c.Push(e.ctx, PushInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: writeFile(t, data), Comment: "Vuelta atrás"})
-	if err != nil {
-		t.Fatalf("Push: %v", err)
-	}
-	if unchanged.UploadedChunks != 0 || e.traffic.putCount() != 0 {
-		t.Fatalf("no debería enviar nada: %+v", unchanged)
-	}
-}
-
-func TestPushNoChanges(t *testing.T) {
-	t.Parallel()
-
-	e := newEnv(t)
-	c := e.client(nil)
-	data := randomBytes(t, 1<<20)
-	e.push(c, data, "Primera versión")
-
-	e.traffic.reset()
-	result := e.push(c, data, "Sin cambios")
-	if !result.Commit.NoChanges || result.UploadedChunks != 0 || e.traffic.putCount() != 0 {
-		t.Fatalf("resultado = %+v, subidas = %d", result, e.traffic.putCount())
-	}
-	if result.ReusedPercent() != 100 {
-		t.Fatalf("reutilizado = %.1f", result.ReusedPercent())
+	back := e.push(c, data, "Vuelta atrás")
+	if back.Commit.Version.Number != 3 || back.UploadedBytes != 0 || e.traffic.puts.Load() != 0 {
+		t.Fatalf("vuelta atrás = %+v, piezas = %d", back, e.traffic.puts.Load())
 	}
 }
 
@@ -282,42 +251,50 @@ func TestPushRejectsBadInput(t *testing.T) {
 	}
 }
 
-// failingTransport corta las subidas de trozos después de un número de ellas, como
-// si la red se cayera a mitad de una subida.
-type failingTransport struct {
-	next      http.RoundTripper
-	failAfter int64
-	puts      atomic.Int64
-	failed    atomic.Int64
-}
-
 var errNetworkDown = errors.New("red caída")
 
-func (f *failingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method == http.MethodPut && f.puts.Add(1) > f.failAfter {
-		f.failed.Add(1)
-		return nil, errNetworkDown
-	}
-	return f.next.RoundTrip(r)
-}
-
-// TestInterruptedPushResumesWithoutRepeatingChunks es otro criterio de aceptación:
-// una subida cortada a la mitad se completa al reintentar sin repetir trozos.
-func TestInterruptedPushResumesWithoutRepeatingChunks(t *testing.T) {
+// Una pieza que se corta a medias sigue desde lo que Google recibió.
+func TestPushResumesCutPiece(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	data := randomBytes(t, 32<<20)
+	data := randomBytes(t, 4<<20)
+	e.drive.Mu.Lock()
+	e.drive.FailPieces = 1
+	e.drive.Mu.Unlock()
+
+	result := e.push(e.client(nil), data, "Primera versión")
+	if result.UploadedBytes != int64(len(data)) {
+		t.Fatalf("subidos %d de %d", result.UploadedBytes, len(data))
+	}
+	dst := filepath.Join(t.TempDir(), "descarga.blend")
+	if _, err := e.pull(e.client(nil), dst, false); err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+	if !bytes.Equal(mustRead(t, dst), data) {
+		t.Fatal("el archivo descargado no coincide")
+	}
+}
+
+// Una subida interrumpida (por ejemplo, al cerrar la app) no crea nada, y repetirla funciona.
+func TestInterruptedPushCreatesNothing(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	data := randomBytes(t, 4<<20)
 	file := writeFile(t, data)
 	in := PushInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: file, Comment: "Primera versión"}
 
-	broken := &failingTransport{next: http.DefaultTransport, failAfter: 10}
-	partial, err := e.client(broken).Push(e.ctx, in)
-	if !errors.Is(err, errNetworkDown) {
-		t.Fatalf("Push = %v, quería un corte", err)
-	}
-	if partial.UploadedChunks == 0 || partial.UploadedChunks >= partial.TotalChunks {
-		t.Fatalf("subida parcial = %+v", partial)
+	ctx, cancel := context.WithCancel(e.ctx)
+	broken := e.client(roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if isDrivePiece(r) {
+			cancel()
+			return nil, errNetworkDown
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	}))
+	if _, err := broken.Push(ctx, in); err == nil {
+		t.Fatal("Push debería fallar")
 	}
 	snap, err := e.svc.GetSnapshot(e.ctx, e.project.ID)
 	if err != nil {
@@ -327,60 +304,22 @@ func TestInterruptedPushResumesWithoutRepeatingChunks(t *testing.T) {
 		t.Fatal("una subida incompleta no debe crear el archivo")
 	}
 
-	resumed, err := e.client(nil).Push(e.ctx, in)
-	if err != nil {
-		t.Fatalf("reintento: %v", err)
-	}
-	if resumed.Commit.Version.Number != 1 {
+	if resumed := e.push(e.client(nil), data, "Primera versión"); resumed.Commit.Version.Number != 1 {
 		t.Fatalf("reintento = %+v", resumed)
-	}
-	// Lo que estaba en tránsito al cortarse puede haber llegado sin que el cliente
-	// lo sepa, así que el reintento envía como mucho lo que no se confirmó.
-	if resumed.UploadedChunks+partial.UploadedChunks > resumed.TotalChunks {
-		t.Fatalf("el reintento envió %d y antes %d, de %d", resumed.UploadedChunks, partial.UploadedChunks, resumed.TotalChunks)
-	}
-	if resumed.UploadedChunks == 0 {
-		t.Fatal("el reintento debería enviar lo que faltaba")
-	}
-
-	// Solo pueden repetirse los trozos en tránsito en el momento del corte.
-	e.traffic.mu.Lock()
-	defer e.traffic.mu.Unlock()
-	repeated := 0
-	for path, n := range e.traffic.puts {
-		if n > 2 {
-			t.Errorf("%s subido %d veces", path, n)
-		}
-		if n == 2 {
-			repeated++
-		}
-	}
-	if repeated > maxParallel {
-		t.Fatalf("%d trozos repetidos, y solo puede haber %d en tránsito", repeated, maxParallel)
-	}
-
-	// El archivo guardado es correcto.
-	dst := filepath.Join(t.TempDir(), "descarga.blend")
-	if _, err := e.client(nil).Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst}); err != nil {
-		t.Fatalf("Pull: %v", err)
-	}
-	got, err := os.ReadFile(dst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, data) {
-		t.Fatal("el archivo descargado no coincide")
 	}
 }
 
-// flakyTransport falla una vez de cada pocas peticiones, y también corta respuestas
-// ya procesadas por el servidor.
+// flakyTransport falla una vez de cada pocas peticiones al servidor, y también
+// corta respuestas ya procesadas. Drive tiene su propia reanudación, probada aparte.
 type flakyTransport struct {
 	next  http.RoundTripper
 	count atomic.Int64
 }
 
 func (f *flakyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !strings.HasPrefix(r.URL.Path, "/api/") {
+		return f.next.RoundTrip(r)
+	}
 	n := f.count.Add(1)
 	if n%4 == 0 {
 		return nil, errNetworkDown
@@ -425,19 +364,14 @@ func TestPushAndPullSurviveAnUnreliableNetwork(t *testing.T) {
 
 	dst := filepath.Join(t.TempDir(), "descarga.blend")
 	for range 10 {
-		_, err = c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst})
-		if err == nil {
+		if _, err = e.pull(c, dst, false); err == nil {
 			break
 		}
 	}
 	if err != nil {
 		t.Fatalf("Pull: %v", err)
 	}
-	got, err := os.ReadFile(dst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, data) {
+	if !bytes.Equal(mustRead(t, dst), data) {
 		t.Fatal("el archivo descargado no coincide")
 	}
 }
@@ -449,16 +383,21 @@ func TestPushDetectsFileChangedDuringUpload(t *testing.T) {
 	data := randomBytes(t, 8<<20)
 	file := writeFile(t, data)
 
-	// Cambia el archivo justo después de cortarlo, antes de subir sus trozos.
-	transport := &beforeFirstPut{next: http.DefaultTransport, action: func() {
-		other := randomBytes(t, 8<<20)
-		if err := os.WriteFile(file, other, 0o600); err != nil {
-			t.Error(err)
+	// Cambia el archivo después de calcular su hash, antes de subirlo.
+	var once sync.Once
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if isDrivePiece(r) {
+			once.Do(func() {
+				if err := os.WriteFile(file, randomBytes(t, 8<<20), 0o600); err != nil {
+					t.Error(err)
+				}
+			})
 		}
-	}}
+		return http.DefaultTransport.RoundTrip(r)
+	})
 	_, err := e.client(transport).Push(e.ctx, PushInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: file, Comment: "Cambia a medias"})
-	if err == nil {
-		t.Fatal("debería detectar el cambio")
+	if !errors.Is(err, ErrFileChanged) {
+		t.Fatalf("Push = %v, quiero ErrFileChanged", err)
 	}
 	snap, snapErr := e.svc.GetSnapshot(e.ctx, e.project.ID)
 	if snapErr != nil {
@@ -469,40 +408,26 @@ func TestPushDetectsFileChangedDuringUpload(t *testing.T) {
 	}
 }
 
-// beforeFirstPut ejecuta action antes de la consulta de trozos que faltan.
-type beforeFirstPut struct {
-	next   http.RoundTripper
-	once   sync.Once
-	action func()
-}
-
-func (b *beforeFirstPut) RoundTrip(r *http.Request) (*http.Response, error) {
-	if strings.HasSuffix(r.URL.Path, "/api/chunks/missing") {
-		b.once.Do(b.action)
-	}
-	return b.next.RoundTrip(r)
-}
-
-func TestPullDownloadsOnlyWhatIsMissing(t *testing.T) {
+func TestPullReplacesOnlyWhenAllowed(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
 	c := e.client(nil)
-	data := randomBytes(t, 48<<20)
+	data := randomBytes(t, 8<<20)
 	e.push(c, data, "Primera versión")
 
 	dst := filepath.Join(t.TempDir(), "carpeta", "camion.blend")
-	first, err := c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst})
+	first, err := e.pull(c, dst, false)
 	if err != nil {
 		t.Fatalf("Pull: %v", err)
 	}
-	if first.DownloadedBytes != first.TotalBytes || first.Version.Number != 1 {
+	if first.TotalBytes != int64(len(data)) || first.Version.Number != 1 || first.AlreadyUpToDate {
 		t.Fatalf("primera = %+v", first)
 	}
 
 	// Al día: no descarga nada.
 	e.traffic.reset()
-	same, err := c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst})
+	same, err := e.pull(c, dst, false)
 	if err != nil {
 		t.Fatalf("Pull: %v", err)
 	}
@@ -510,37 +435,23 @@ func TestPullDownloadsOnlyWhatIsMissing(t *testing.T) {
 		t.Fatalf("resultado = %+v, descargas = %d", same, e.traffic.gets.Load())
 	}
 
-	edited := editInMiddle(t, data)
-	e.push(c, edited, "Ajuste en el centro")
+	edited := randomBytes(t, 8<<20)
+	e.push(c, edited, "Ajuste")
 
 	// Sin permiso para sobrescribir, no se toca el archivo local.
-	_, err = c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst})
-	if !errors.Is(err, ErrLocalFileDiffers) {
+	if _, err := e.pull(c, dst, false); !errors.Is(err, ErrLocalFileDiffers) {
 		t.Fatalf("Pull = %v, quiero ErrLocalFileDiffers", err)
 	}
-	if got, _ := os.ReadFile(dst); !bytes.Equal(got, data) {
+	if !bytes.Equal(mustRead(t, dst), data) {
 		t.Fatal("no debe tocar el archivo local")
 	}
 
-	e.traffic.reset()
-	second, err := c.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst, Overwrite: true})
-	if err != nil {
+	if _, err := e.pull(c, dst, true); err != nil {
 		t.Fatalf("Pull: %v", err)
 	}
-	if second.ReusedPercent() < 85 {
-		t.Fatalf("reutilizado %.1f %%", second.ReusedPercent())
-	}
-	if got := int(e.traffic.gets.Load()); got != second.DownloadedChunks {
-		t.Fatalf("descargas reales = %d, informadas = %d", got, second.DownloadedChunks)
-	}
-	got, err := os.ReadFile(dst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, edited) {
+	if !bytes.Equal(mustRead(t, dst), edited) {
 		t.Fatal("el archivo descargado no coincide")
 	}
-
 	entries, err := os.ReadDir(filepath.Dir(dst))
 	if err != nil {
 		t.Fatal(err)
@@ -550,26 +461,77 @@ func TestPullDownloadsOnlyWhatIsMissing(t *testing.T) {
 	}
 }
 
+// Una descarga que se corta sigue desde donde quedó, sin volver a empezar.
+func TestPullResumesCutDownload(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	data := randomBytes(t, 8<<20)
+	e.push(e.client(nil), data, "Primera versión")
+
+	var (
+		mu     sync.Mutex
+		ranges []string
+	)
+	cutting := e.client(roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		resp, err := http.DefaultTransport.RoundTrip(r)
+		if err != nil || !isDownload(r) {
+			return resp, err
+		}
+		mu.Lock()
+		ranges = append(ranges, r.Header.Get("Range"))
+		first := len(ranges) == 1
+		mu.Unlock()
+		if first {
+			resp.Body = cutBody{io.LimitReader(resp.Body, 3<<20), resp.Body}
+		}
+		return resp, nil
+	}))
+	dst := filepath.Join(t.TempDir(), "camion.blend")
+	if _, err := e.pull(cutting, dst, false); err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+	if !bytes.Equal(mustRead(t, dst), data) {
+		t.Fatal("el archivo descargado no coincide")
+	}
+	if len(ranges) != 2 || ranges[0] != "" || ranges[1] != "bytes=3145728-" {
+		t.Fatalf("peticiones con Range = %q", ranges)
+	}
+}
+
+// cutBody entrega unos bytes y después falla, como una conexión que se cae.
+type cutBody struct {
+	r io.Reader
+	c io.Closer
+}
+
+func (b cutBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if errors.Is(err, io.EOF) {
+		return n, errNetworkDown
+	}
+	return n, err
+}
+
+func (b cutBody) Close() error { return b.c.Close() }
+
 func TestPullFailureLeavesLocalFileAndNoTemp(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	c := e.client(nil)
-	data := randomBytes(t, 8<<20)
-	e.push(c, data, "Primera versión")
+	e.push(e.client(nil), randomBytes(t, 8<<20), "Primera versión")
 
 	dst := writeFile(t, []byte("trabajo local"))
 	broken := e.client(roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if strings.Contains(r.URL.Path, "/api/chunks/") {
+		if isDownload(r) {
 			return nil, errNetworkDown
 		}
 		return http.DefaultTransport.RoundTrip(r)
 	}))
-	_, err := broken.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst, Overwrite: true})
-	if !errors.Is(err, errNetworkDown) {
+	if _, err := e.pull(broken, dst, true); !errors.Is(err, errNetworkDown) {
 		t.Fatalf("Pull = %v", err)
 	}
-	if got, _ := os.ReadFile(dst); string(got) != "trabajo local" {
+	if got := mustRead(t, dst); string(got) != "trabajo local" {
 		t.Fatal("un fallo no debe dañar el archivo local")
 	}
 	entries, err := os.ReadDir(filepath.Dir(dst))
@@ -585,18 +547,16 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// TestDamagedChunkIsRejected simula un trozo alterado en tránsito o en el servidor.
-func TestDamagedChunkIsRejected(t *testing.T) {
+// TestDamagedDownloadIsRejected simula datos alterados en tránsito.
+func TestDamagedDownloadIsRejected(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	c := e.client(nil)
-	data := randomBytes(t, 8<<20)
-	e.push(c, data, "Primera versión")
+	e.push(e.client(nil), randomBytes(t, 8<<20), "Primera versión")
 
 	corrupting := e.client(roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		resp, err := http.DefaultTransport.RoundTrip(r)
-		if err != nil || !strings.Contains(r.URL.Path, "/api/chunks/") {
+		if err != nil || !isDownload(r) {
 			return resp, err
 		}
 		_ = resp.Body.Close()
@@ -605,8 +565,8 @@ func TestDamagedChunkIsRejected(t *testing.T) {
 		return resp, nil
 	}))
 	dst := filepath.Join(t.TempDir(), "camion.blend")
-	if _, err := corrupting.Pull(e.ctx, PullInput{ProjectID: e.project.ID, RemotePath: remotePath, LocalPath: dst}); err == nil {
-		t.Fatal("debería rechazar un trozo dañado")
+	if _, err := e.pull(corrupting, dst, false); err == nil {
+		t.Fatal("debería rechazar una descarga dañada")
 	}
 	if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("no debe dejar un archivo dañado")
@@ -712,25 +672,8 @@ func TestProjectsSnapshotEventsVersions(t *testing.T) {
 	if err != nil || len(versions) != 1 {
 		t.Fatalf("Versions = %+v, %v", versions, err)
 	}
-	m, err := c.Manifest(e.ctx, versions[0].ID)
-	if err != nil || m.FileSHA256.String() != versions[0].FileSHA256 {
-		t.Fatalf("Manifest = %+v, %v", m, err)
-	}
-}
-
-func TestGetChunkTooLargeResponseIsRejected(t *testing.T) {
-	t.Parallel()
-
-	e := newEnv(t)
-	c := e.client(roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Body:       io.NopCloser(bytes.NewReader(make([]byte, chunker.MaxSize+100))),
-			Header:     http.Header{},
-		}, nil
-	}))
-	if _, err := c.GetChunk(e.ctx, chunker.Hash{1}); err == nil {
-		t.Fatal("debería rechazar una respuesta que no coincide con el hash")
+	if versions[0].FileSHA256 != result.Commit.Version.FileSHA256 {
+		t.Fatalf("Versions = %+v", versions)
 	}
 }
 
@@ -750,7 +693,7 @@ func TestRetryStopsWhenCanceled(t *testing.T) {
 			return nil, errNetworkDown
 		})},
 	})
-	if err := c.PutChunk(ctx, chunker.Hash{1}, []byte("x")); err == nil {
+	if _, err := c.StartUpload(ctx, vault.Content{SHA256: strings.Repeat("a", 64), Size: 1}, "a.blend"); err == nil {
 		t.Fatal("debería fallar")
 	}
 	if attempts.Load() != 1 {

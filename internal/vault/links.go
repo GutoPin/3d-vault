@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"3d-vault/internal/blendrefs"
-	"3d-vault/internal/manifest"
 	"3d-vault/internal/rules"
 )
 
@@ -99,7 +98,7 @@ func (s *Service) refsLater(asset Asset, v Version) {
 	s.background.Go(func() {
 		ctx, cancel := context.WithTimeout(s.bg, refsTimeout)
 		defer cancel()
-		_ = s.ensureRefs(ctx, v.FileSHA256, v.manifestID)
+		_ = s.ensureRefs(ctx, v.FileSHA256)
 	})
 }
 
@@ -108,14 +107,10 @@ func (s *Service) refsLater(asset Asset, v Version) {
 // quedaron a medias al detener el servidor.
 func (s *Service) ScanMissingRefs(ctx context.Context) {
 	bg := s.bg
-	type pending struct {
-		sha        string
-		manifestID int64
-	}
-	var todo []pending
+	var todo []string
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT DISTINCT v.file_sha256, v.manifest_id FROM assets a
+			SELECT DISTINCT v.file_sha256 FROM assets a
 			JOIN versions v ON v.asset_id = a.id AND v.number = a.head_version
 			WHERE a.deleted_at IS NULL AND a.ext = '.blend'
 			  AND NOT EXISTS (SELECT 1 FROM blend_scans b WHERE b.file_sha256 = v.file_sha256)`)
@@ -124,11 +119,11 @@ func (s *Service) ScanMissingRefs(ctx context.Context) {
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var p pending
-			if err := rows.Scan(&p.sha, &p.manifestID); err != nil {
+			var sha string
+			if err := rows.Scan(&sha); err != nil {
 				return err
 			}
-			todo = append(todo, p)
+			todo = append(todo, sha)
 		}
 		return rows.Err()
 	})
@@ -136,12 +131,12 @@ func (s *Service) ScanMissingRefs(ctx context.Context) {
 		return
 	}
 	s.background.Go(func() {
-		for _, p := range todo {
+		for _, sha := range todo {
 			if bg.Err() != nil {
 				return
 			}
 			c, cancel := context.WithTimeout(bg, refsTimeout)
-			_ = s.ensureRefs(c, p.sha, p.manifestID)
+			_ = s.ensureRefs(c, sha)
 			cancel()
 		}
 	})
@@ -149,15 +144,14 @@ func (s *Service) ScanMissingRefs(ctx context.Context) {
 
 // ensureRefs lee y guarda los enlaces de un contenido, si aún no se leyeron.
 // Un .blend que no se puede leer se guarda con su error: volver a intentarlo
-// daría lo mismo. Un fallo al leer los trozos no se guarda.
-func (s *Service) ensureRefs(ctx context.Context, sha string, manifestID int64) error {
+// daría lo mismo. Un fallo al leer de Drive no se guarda.
+func (s *Service) ensureRefs(ctx context.Context, sha string) error {
 	select {
 	case s.refsSem <- struct{}{}:
 		defer func() { <-s.refsSem }()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	var m manifest.Manifest
 	done := false
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT 1 FROM blend_scans WHERE file_sha256 = ?`, sha).Scan(new(int))
@@ -165,17 +159,17 @@ func (s *Service) ensureRefs(ctx context.Context, sha string, manifestID int64) 
 			done = true
 			return nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
 		}
-		m, err = loadManifest(ctx, tx, manifestID)
 		return err
 	})
 	if err != nil || done {
 		return err
 	}
 
-	reader := &chunkReader{ctx: ctx, store: s.store, chunks: m.Chunks}
+	reader := &contentReader{ctx: ctx, s: s, sha: sha}
+	defer reader.Close()
 	refs, err := blendrefs.Read(reader)
 	if reader.err != nil {
 		return fmt.Errorf("leer enlaces: %w", reader.err)
@@ -481,7 +475,7 @@ func (s *Service) AssetLinks(ctx context.Context, assetID int64) (AssetLinks, er
 			s.background.Go(func() {
 				c, cancel := context.WithTimeout(s.bg, refsTimeout)
 				defer cancel()
-				_ = s.ensureRefs(c, asset.FileSHA256, asset.manifestID)
+				_ = s.ensureRefs(c, asset.FileSHA256)
 			})
 		}
 		out.Uses, out.Error = links, message

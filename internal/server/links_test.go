@@ -19,9 +19,9 @@ import (
 
 func (e *env) addFile(projectID int64, path string, data []byte) vault.CommitResult {
 	e.t.Helper()
-	m := e.uploadChunks(e.juanToken, data)
+	m := e.upload(e.juanToken, data)
 	resp := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.juanToken, clientID: "pc-1", body: map[string]any{
-		"project_id": projectID, "path": path, "manifest": m, "comment": "Primera versión",
+		"project_id": projectID, "path": path, "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Primera versión",
 	}})
 	wantStatus(e.t, resp, http.StatusCreated)
 	return decode[vault.CommitResult](e.t, resp)

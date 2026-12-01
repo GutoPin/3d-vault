@@ -18,8 +18,8 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"3d-vault/internal/auth"
+	"3d-vault/internal/drive"
 	"3d-vault/internal/rules"
-	"3d-vault/internal/store"
 	"3d-vault/internal/vault"
 )
 
@@ -367,7 +367,7 @@ func statusForCode(code rules.Code) int {
 	case rules.CodeLocked, rules.CodeLockedOtherClient, rules.CodeStaleVersion,
 		rules.CodePathExists, rules.CodeNameExists, rules.CodeLastAdmin, rules.CodeProjectArchived:
 		return http.StatusConflict
-	case rules.CodeMissingChunks, rules.CodeManifestMismatch, rules.CodeInvalidManifest,
+	case rules.CodeMissingContent, rules.CodeContentMismatch, rules.CodeInvalidContent,
 		rules.CodeInvalidComment, rules.CodeInvalidPath, rules.CodeExtensionChanged, rules.CodeInvalidInput:
 		return http.StatusUnprocessableEntity
 	default:
@@ -377,5 +377,5 @@ func statusForCode(code rules.Code) int {
 
 // isCorruption indica un problema de datos que el administrador debe conocer.
 func isCorruption(err error) bool {
-	return errors.Is(err, store.ErrCorrupt) || errors.Is(err, store.ErrNotFound)
+	return errors.Is(err, drive.ErrNotFound)
 }

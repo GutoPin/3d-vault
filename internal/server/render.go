@@ -243,15 +243,8 @@ func (s *Server) writeRenderZip(ctx context.Context, w io.Writer, send *renderSe
 		if err != nil {
 			return err
 		}
-		for _, c := range file.Manifest.Chunks {
-			data, err := s.svc.ReadChunkData(c.SHA256)
-			if err != nil {
-				return err
-			}
-			if _, err := entry.Write(data); err != nil {
-				return err
-			}
-			send.done.Add(int64(len(data)))
+		if err := s.copyContent(ctx, file.Version.FileSHA256, entry, func(n int) { send.done.Add(int64(n)) }); err != nil {
+			return err
 		}
 	}
 	return zw.Close()

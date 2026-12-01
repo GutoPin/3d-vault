@@ -320,15 +320,15 @@ func (e *Engine) Upload(ctx context.Context, assetID int64, comment string, rele
 	if err != nil {
 		return vault.CommitResult{}, err
 	}
-	e.totalBytes.Add(scan.Manifest.Size())
-	defer e.finishTransfer(scan.Manifest.Size())
-	if _, err := c.UploadChunks(ctx, target, scan, func(n int64) { e.doneBytes.Add(n) }); err != nil {
+	e.totalBytes.Add(scan.Size)
+	defer e.finishTransfer(scan.Size)
+	if scan, _, err = c.Upload(ctx, target, rec.Path, scan, func(n int64) { e.doneBytes.Add(n) }); err != nil {
 		return vault.CommitResult{}, err
 	}
 	result, err := c.CommitVersion(ctx, client.CommitInput{
 		AssetID:     assetID,
 		BaseVersion: rec.Version,
-		Manifest:    scan.Manifest,
+		Content:     scan,
 		Comment:     comment,
 		ReleaseLock: release,
 	})
@@ -336,9 +336,9 @@ func (e *Engine) Upload(ctx context.Context, assetID int64, comment string, rele
 		return vault.CommitResult{}, err
 	}
 
-	sha := scan.Manifest.FileSHA256.String()
+	sha := scan.SHA256
 	rec.Version, rec.VersionID = result.Asset.HeadVersion, result.Asset.HeadVersionID
-	rec.SHA256, rec.Size = sha, scan.Manifest.Size()
+	rec.SHA256, rec.Size = sha, scan.Size
 	rec.SeenSize, rec.SeenMTime, rec.LocalSHA = info.Size(), info.ModTime().UnixNano(), sha
 	rec.Status, rec.UpdatedAt = StatusSynced, e.now()
 	if err := e.store.PutFile(ctx, rec); err != nil {
@@ -436,18 +436,18 @@ func (e *Engine) AddNew(ctx context.Context, projectID int64, relPath, comment s
 	if err != nil {
 		return vault.CommitResult{}, err
 	}
-	e.totalBytes.Add(scan.Manifest.Size())
-	defer e.finishTransfer(scan.Manifest.Size())
-	if _, err := c.UploadChunks(ctx, target, scan, func(n int64) { e.doneBytes.Add(n) }); err != nil {
+	e.totalBytes.Add(scan.Size)
+	defer e.finishTransfer(scan.Size)
+	if scan, _, err = c.Upload(ctx, target, path.Clean, scan, func(n int64) { e.doneBytes.Add(n) }); err != nil {
 		return vault.CommitResult{}, err
 	}
-	result, err := c.CreateAsset(ctx, projectID, path.Clean, scan.Manifest, comment)
+	result, err := c.CreateAsset(ctx, projectID, path.Clean, scan, comment)
 	if err != nil {
 		return vault.CommitResult{}, err
 	}
 
 	rec := e.recordFor(Project{ID: projectID}, result.Asset)
-	rec.SeenSize, rec.SeenMTime, rec.LocalSHA = info.Size(), info.ModTime().UnixNano(), scan.Manifest.FileSHA256.String()
+	rec.SeenSize, rec.SeenMTime, rec.LocalSHA = info.Size(), info.ModTime().UnixNano(), scan.SHA256
 	if err := e.store.PutFile(ctx, rec); err != nil {
 		return vault.CommitResult{}, err
 	}
