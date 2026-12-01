@@ -2,7 +2,7 @@
 
 Guía personal: este archivo no se sube a git. El código pasa por SSH, sin GitHub.
 
-**Aviso:** el despliegue con Docker todavía no se ha ejecutado nunca. Si algo falla, copia el error completo. La guía asume Ubuntu o Debian y un usuario con `sudo`.
+**Aviso:** la imagen de Docker se probó en local (arranca, entra y entrega la app), pero Compose con Caddy y HTTPS no se ha ejecutado nunca en un VPS. Si algo falla, copia el error completo. La guía asume Ubuntu o Debian y un usuario con `sudo`.
 
 ## Antes de empezar: pregúntale al Claude de tu VPS
 
@@ -34,10 +34,10 @@ En tu proveedor de DNS, crea un registro **A** de tu dominio (por ejemplo `3dvau
 
 ```sh
 cd ~/dev/3d-vault
-git archive fase-1 | ssh USUARIO@IP_DEL_VPS 'mkdir -p ~/3d-vault && tar -x -C ~/3d-vault'
+git archive main | ssh USUARIO@IP_DEL_VPS 'mkdir -p ~/3d-vault && tar -x -C ~/3d-vault'
 ```
 
-Solo viajan los archivos del commit, sin tus skills ni tus `.blend`.
+Solo viajan los archivos del commit: ni tus `.blend`, ni `data/`, ni el `client_secret_*.json`.
 
 ## 3. Instala Docker, en el VPS
 
@@ -59,6 +59,7 @@ sudo ufw allow 443/udp
 ```sh
 cd ~/3d-vault/deploy
 cp .env.example .env
+chmod 600 .env
 sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -base64 48)|" .env
 sed -i "s|^DOMAIN=.*|DOMAIN=TU_DOMINIO|" .env
 sed -i "s|^BACKUP_PATH=.*|BACKUP_PATH=/srv/3d-vault-backup|" .env
@@ -68,16 +69,52 @@ sudo chown 65532:65532 /srv/3d-vault-backup
 
 Si quieres las fechas en tu hora local, cambia `TZ` en `.env`, por ejemplo `TZ=America/Santiago`.
 
-## 5. Arranca
+Ahora, con `nano .env`, copia los tres valores de Google que tienes en tu laptop en `data/drive.env`: `GOOGLE_DRIVE_OAUTH_CLIENT_ID`, `GOOGLE_DRIVE_OAUTH_CLIENT_SECRET` y `GOOGLE_DRIVE_OAUTH_REDIRECT_URI`. Pásalos a mano, por SSH: no los pegues en chats ni los subas a git.
+
+## 5. Revisa Google Cloud Console (una sola vez)
+
+En el proyecto de Google del `client_secret`:
+
+1. **APIs y servicios → Pantalla de consentimiento de OAuth:** el estado debe ser **En producción**. En **Prueba**, Google corta el acceso a los 7 días y 3D-Vault deja de poder leer y guardar archivos. Pulsa **Publicar aplicación** si hace falta.
+2. **Credenciales → el cliente OAuth:** el valor de `GOOGLE_DRIVE_OAUTH_REDIRECT_URI` debe estar en **URI de redireccionamiento autorizados**, igual, con la barra final si la lleva.
+3. **Google Drive API** debe estar habilitada.
+
+## 6. Conecta Google Drive (una sola vez)
+
+La cuenta de Google que acepta aquí es la **dueña** de todos los archivos: usa la de la empresa. El servidor no arranca sin este paso.
+
+```sh
+cd ~/3d-vault/deploy
+sudo docker compose build
+sudo docker compose run --rm -it server drive-connect
+```
+
+1. Abre la dirección que imprime, entra con la cuenta dueña y acepta. Si Google avisa que la app no está verificada, pulsa **Configuración avanzada → Ir a…**: es tu propia app.
+2. Google te lleva a tu dominio con `?code=...` en la barra. La página puede no cargar todavía: no importa. Copia la dirección completa y pégala en la terminal.
+3. Imprime dos líneas, `GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN=...` y `GOOGLE_DRIVE_FOLDER_ID=...`. Ponlas en `.env`. Si no había carpeta, crea **3D-Vault** en el Drive de esa cuenta.
+
+El refresh token da acceso a **todo** el Drive de esa cuenta: trátalo como una contraseña. Nunca sale del servidor; ni la app ni el navegador lo reciben.
+
+Comprueba la cuenta:
+
+```sh
+sudo docker compose run --rm server drive-check --origin https://TU_DOMINIO
+```
+
+Todas las líneas deben empezar con ✓: acceso y espacio libre, subida, SHA-256 y lectura parcial, y que el navegador puede subir desde tu dominio.
+
+## 7. Arranca
 
 ```sh
 sudo docker compose up -d --build
 sudo docker compose ps
 ```
 
-La primera vez tarda varios minutos porque compila en el VPS. Con 1 GB de RAM o menos puede quedarse sin memoria. Los dos servicios deben quedar activos, y `server` como `healthy`.
+La primera vez tarda varios minutos porque compila el servidor y la app de Windows. Con 1 GB de RAM o menos puede quedarse sin memoria. Los dos servicios deben quedar activos, y `server` como `healthy`.
 
-## 6. Crea tu cuenta de administrador
+La app de Windows que se baja de la web ya viene configurada con `https://TU_DOMINIO` (sale de `DOMAIN` en `.env`).
+
+## 8. Crea tu cuenta de administrador
 
 ```sh
 sudo docker compose exec -it server 3dvault-server create-admin --username TU_USUARIO --name "Tu nombre"
@@ -85,18 +122,32 @@ sudo docker compose exec -it server 3dvault-server create-admin --username TU_US
 
 La contraseña debe tener al menos 10 caracteres. Luego entra a `https://TU_DOMINIO`.
 
-## 7. Crea cuentas y proyectos, en la web
+## 9. Si ya tenías 3D-Vault con archivos
 
-- **Usuarios:** crea una cuenta por persona.
+Solo si vienes de una instalación anterior que guardaba los archivos en trozos en el VPS. Con el servidor detenido:
+
+```sh
+sudo docker compose stop server
+sudo docker compose run --rm server migrate-drive
+sudo docker compose run --rm server check
+sudo docker compose up -d server
+```
+
+`migrate-drive` sube cada archivo entero a Drive. Si se corta, vuelve a lanzarlo: sigue donde quedó. Cuando `check` no muestre faltantes, la carpeta `chunks` del volumen ya no se usa. No la borres hasta haber probado unos días.
+
+## 10. Crea cuentas y proyectos, en la web
+
+- **Usuarios:** una cuenta por persona. Toda cuenta activa puede bajar e instalar la app.
 - **Todos los proyectos:** crea el proyecto.
 
-## 8. Prueba antes de invitar a nadie
+## 11. Prueba antes de invitar a nadie
 
-Desde tu laptop, en Edge o Chrome:
+En una PC con Windows:
 
-1. Entra a `https://TU_DOMINIO/sync` (**Mi repositorio 3D**) y elige una carpeta de prueba.
-2. Marca el proyecto, copia un `.blend` dentro de su carpeta, pulsa **Sincronizar ahora** y luego **Agregar…**.
-3. En otra ventana de incógnito, entra con otra cuenta, abre Mi repositorio 3D con otra carpeta y comprueba que el archivo baja solo.
+1. Entra a `https://TU_DOMINIO`, abre **Mi repositorio 3D** y pulsa **Descargar 3D-Vault**.
+2. Abre el `.exe`. Anota qué avisa Windows (SmartScreen, Control inteligente de aplicaciones, antivirus): es lo que verán los modeladores.
+3. Entra con tu usuario, marca el proyecto, copia un `.blend` dentro de su carpeta y súbelo desde **Cambios**.
+4. En otra PC, o con otra cuenta, instala la app y comprueba que el archivo baja solo, sin abrir la ventana.
 
 Luego verifica los datos en el VPS:
 
@@ -105,9 +156,11 @@ cd ~/3d-vault/deploy
 sudo docker compose exec server 3dvault-server check
 ```
 
-## 9. Comprueba las copias de seguridad
+## 12. Comprueba las copias de seguridad
 
-El servidor ya hace una copia cada noche en `/srv/3d-vault-backup`, a la hora `BACKUP_HOUR` del `.env` (las 3 por defecto, en tu `TZ`). No hace falta crontab. Haz ahora la primera, a mano, para no esperar a la noche:
+Los archivos viven en Google Drive, con su papelera de 30 días. La copia del servidor es **la base de datos**: proyectos, versiones, usuarios y qué archivo de Drive es cada versión. Sin ella, los archivos de Drive siguen ahí pero sin su historia.
+
+El servidor ya hace una copia cada noche en `/srv/3d-vault-backup`, a la hora `BACKUP_HOUR` del `.env` (las 3 por defecto, en tu `TZ`). Haz ahora la primera, a mano:
 
 ```sh
 sudo docker compose exec -T server 3dvault-server backup --to /backup
@@ -115,13 +168,7 @@ sudo docker compose exec -T server 3dvault-server backup --to /backup
 
 En **Espacio** verás la última copia correcta y la próxima. Si una falla, ahí aparece el motivo.
 
-Opcional: si prefieres programarla tú, deja `BACKUP_DIR=` vacío en `.env` y añade esto con `sudo crontab -e`:
-
-```text
-0 3 * * * cd /home/USUARIO/3d-vault/deploy && docker compose exec -T server 3dvault-server backup --to /backup
-```
-
-Esa copia sigue dentro del VPS y en el mismo disco, así que también ocupa espacio en él. Para que sobreviva si lo pierdes, tráela cada día desde otra máquina, después de la hora de la copia (necesitas `rsync` en ambas):
+Esa copia sigue dentro del VPS. Para que sobreviva si lo pierdes, tráela cada día desde otra máquina (necesitas `rsync` en ambas):
 
 ```sh
 rsync -a --rsync-path="sudo rsync" USUARIO@IP_DEL_VPS:/srv/3d-vault-backup/ ~/copias-3d-vault/
@@ -131,26 +178,28 @@ rsync -a --rsync-path="sudo rsync" USUARIO@IP_DEL_VPS:/srv/3d-vault-backup/ ~/co
 
 Por un canal privado:
 
-1. El enlace: `https://TU_DOMINIO/sync`
+1. El enlace: `https://TU_DOMINIO`
 2. Su usuario y su contraseña
-3. La guía `docs/GUIA_USUARIO.md`
+3. La guía `docs/3D-Vault-guia-modeladores.pdf`
 
-No hay nada que instalar: todo se hace en Edge o Chrome, así que Windows no tiene ningún programa que bloquear.
+La app se baja desde la web, con la sesión iniciada: solo la tienen las cuentas que tú creas. Si desactivas una cuenta, su app deja de sincronizar y le pide entrar de nuevo; los archivos que ya están en esa PC no se borran.
 
-**Nunca compartas:** el archivo `.env`, el acceso SSH ni tu cuenta de administrador.
+**Nunca compartas:** el archivo `.env`, el `client_secret`, el acceso SSH ni tu cuenta de administrador.
 
 ## Avísales de esto antes de empezar
 
 Úsenlo como **piloto** las primeras semanas, sin que sea la única copia de su trabajo:
 
 - **Siempre hay que bloquear antes de editar.** Si dos editan a la vez sin bloquear, no se pierde nada (queda una copia `*.conflicto-*`), pero hay que unir los cambios a mano.
-- **La actualización automática funciona con la pestaña de Mi repositorio 3D abierta.** Con la pestaña cerrada, los archivos siguen ahí y se ponen al día al volver a abrirla.
+- **Windows puede avisar al abrir la app**, porque no lleva firma digital. Si alguien no puede abrirla, que no desactive protecciones: que te avise.
 - **Que cada uno cambie su contraseña** al entrar la primera vez, en **Mi cuenta** (su nombre, abajo a la izquierda). Si alguien la olvida, la cambias tú en **Usuarios**.
 
 ## Para actualizar más adelante
 
-Repite el paso 2 con la rama que corresponda. Tu `.env` se conserva. Después, en el VPS:
+Repite el paso 2. Tu `.env` se conserva. Después, en el VPS:
 
 ```sh
 cd ~/3d-vault/deploy && sudo docker compose up -d --build
 ```
+
+La web se actualiza al recargar. La app **no se actualiza sola**: si cambió, avisa a cada persona que baje `3D-Vault.exe` de nuevo desde **Mi repositorio 3D** y lo abra. Reemplaza la versión anterior sin perder nada.

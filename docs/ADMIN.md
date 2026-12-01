@@ -1,73 +1,102 @@
 # Administración de 3D-Vault
 
-Para quien instala y mantiene el servidor. La guía de los modeladores está en [`GUIA_USUARIO.md`](GUIA_USUARIO.md).
+Para quien instala y mantiene el servidor. La guía de los modeladores está en [`GUIA_USUARIO.md`](GUIA_USUARIO.md) (y en PDF, [`3D-Vault-guia-modeladores.pdf`](3D-Vault-guia-modeladores.pdf)). El paso a paso de la instalación está en [`DESPLIEGUE_VPS.md`](DESPLIEGUE_VPS.md).
 
 ## Cómo funciona
 
-- **Servidor** (`3dvault-server`): un solo programa en Docker, detrás de Caddy, que pone HTTPS automático. Guarda todo en el volumen `data`: la base de datos y los trozos de los archivos.
-- **Modeladores:** usan la web en Edge o Chrome. La página **Mi repositorio 3D** sincroniza una carpeta de su PC con el servidor. No se instala nada en las PCs.
-- **HTTPS es obligatorio:** el navegador solo permite trabajar con carpetas locales en páginas seguras. Sin dominio con HTTPS, Mi repositorio 3D no funciona.
-- `3dvault-cli` es una herramienta de comandos para pruebas y para el administrador. Los modeladores no la necesitan.
+| Pieza | Qué hace |
+|---|---|
+| **Servidor** (`3dvault-server`) | Un programa en Docker, detrás de Caddy, que pone HTTPS. Guarda en su volumen `data` la base de datos: usuarios, proyectos, versiones, bloqueos y actividad |
+| **Google Drive** | Guarda el contenido de los archivos: cada versión es un archivo entero en la carpeta **3D-Vault** de una sola cuenta de Google, la dueña. Solo el servidor tiene la llave (el refresh token); las PCs suben a una sesión de subida que abre el servidor y bajan a través del servidor |
+| **App de escritorio** (`3D-Vault.exe`, Windows) | Mantiene una carpeta de cada PC igual que el servidor, aunque la ventana esté cerrada. Se baja de la web con sesión iniciada |
+| **Web** | Proyectos, historial, vistas previas, `.zip`, actividad, usuarios y espacio. **Mi repositorio 3D** ofrece la app y, sin ella (Mac), sincroniza una carpeta desde Chrome o Edge |
+| **Complemento de Blender** | Bloquear, guardar, subir y actualizar sin salir de Blender |
+
+`3dvault-cli` es una herramienta de comandos para pruebas. Los modeladores no la necesitan.
 
 ## Instalar
 
-Requisitos: un VPS con Docker, los puertos 80 y 443 abiertos y un dominio apuntando a su IP. El paso a paso, desde la laptop hasta el primer acceso, está en [`DESPLIEGUE_VPS.md`](DESPLIEGUE_VPS.md). En resumen:
+Requisitos: un VPS con Docker, los puertos 80 y 443 abiertos, un dominio apuntando a su IP, y la cuenta de Google dueña del Drive. Resumen (el detalle, en [`DESPLIEGUE_VPS.md`](DESPLIEGUE_VPS.md)):
 
 ```sh
 cd deploy
-cp .env.example .env          # SECRET_KEY (openssl rand -base64 48), DOMAIN, TZ, BACKUP_PATH
-sudo docker compose up -d --build
+cp .env.example .env          # SECRET_KEY, DOMAIN, TZ, BACKUP_PATH y los tres GOOGLE_DRIVE_OAUTH_*
+sudo docker compose build
+sudo docker compose run --rm -it server drive-connect     # imprime REFRESH_TOKEN y FOLDER_ID para .env
+sudo docker compose run --rm server drive-check --origin https://TU_DOMINIO
+sudo docker compose up -d
 sudo docker compose exec -it server 3dvault-server create-admin --username admin --name "Admin"
 ```
 
+Sin las variables de Drive el servidor no arranca.
+
 ## Usuarios y proyectos
 
-- **Usuarios** (menú Administración): crear cuentas, desactivarlas y cambiar contraseñas. Cambiar una contraseña cierra las sesiones de esa persona.
+- **Usuarios** (menú Administración): crear cuentas, desactivarlas y cambiar contraseñas. Cambiar una contraseña cierra las sesiones de esa persona y desconecta sus apps y su Blender.
+- **Quién tiene la app:** toda cuenta activa puede bajarla. Al **desactivar** una cuenta, su app deja de sincronizar y pide entrar de nuevo. Los archivos que ya estaban en esa PC **no se borran**: si alguien se va, pídele que borre su carpeta de 3D-Vault.
 - **Proyectos:** cualquiera puede crearlos desde **Todos los proyectos**. El nombre del proyecto es el nombre de su carpeta en cada PC.
 - **Desbloqueo forzado:** la página **Bloqueos** (menú Administración) lista los bloqueos de todos los proyectos, con persona, PC y desde cuándo; los de más de 2 días aparecen destacados. **Forzar desbloqueo** está ahí y en la ficha del archivo, y queda registrado. Úsalo solo si la persona no puede liberarlo; si tenía cambios sin subir, quedan solo en su PC.
-- **Descargar un proyecto:** en la página del proyecto, **Descargar todo (.zip)** baja la última versión de cada archivo con sus carpetas; cada carpeta tiene su propio **Descargar .zip**. El .zip va sin comprimir y se arma mientras baja, así que el navegador no muestra el tamaño total.
+- **Descargar un proyecto:** en la página del proyecto, **Descargar todo (.zip)** baja la última versión de cada archivo con sus carpetas; cada carpeta tiene su propio **Descargar .zip**. El .zip se arma mientras baja, así que el navegador no muestra el tamaño total.
 
 ## Sesiones
 
-`SESSION_HOURS` en `.env` fija cuánto dura una sesión. Con 12 horas, quien deje 3D-Vault abriéndose al iniciar Windows escribirá su contraseña cada día. Para un equipo interno, `SESSION_HOURS=168` (una semana) es más cómodo. Cambiar la contraseña de alguien cierra sus sesiones en cualquier caso.
+`SESSION_HOURS` en `.env` fija cuánto dura una sesión **de la web**. La app y Blender usan un token propio que no vence: se corta al cambiar la contraseña, al desactivar la cuenta o al revocarlo en **Mi cuenta → Mis conexiones**.
 
 ## Qué entregar a cada modelador
 
 Por un canal privado:
 
-1. La dirección: `https://TU_DOMINIO/sync`
+1. La dirección: `https://TU_DOMINIO`
 2. Su usuario y su contraseña.
-3. El PDF [`3D-Vault-guia-modeladores.pdf`](3D-Vault-guia-modeladores.pdf) (o la guía [`GUIA_USUARIO.md`](GUIA_USUARIO.md)). Que sigan el apartado para instalarla como aplicación y abrirla al iniciar sesión: es lo que hace que la sincronización sea automática.
+3. El PDF [`3D-Vault-guia-modeladores.pdf`](3D-Vault-guia-modeladores.pdf). Empieza por instalar la app.
+
+## App de escritorio
+
+- **Se baja** en `https://TU_DOMINIO/descargar` (botón **Descargar 3D-Vault** en Mi repositorio 3D), solo con sesión. La imagen de Docker la compila con `DOMAIN` como servidor por defecto.
+- **Se instala sola** al abrirla, sin permisos de administrador:
+  - el programa, en `%LOCALAPPDATA%\Programs\3D-Vault\`;
+  - sus datos, en `%LOCALAPPDATA%\3D-Vault\`: `agente.db` (configuración, token y estado) y `3d-vault.log` (el registro, útil para diagnosticar);
+  - accesos directos **3D-Vault** en el Escritorio y el menú Inicio;
+  - inicio automático: el valor **3D-Vault** en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Se apaga en **Ajustes**.
+- **La carpeta de proyectos** es `C:\Users\NOMBRE\3D-Vault` por defecto; cada uno puede cambiarla en **Ajustes**.
+- **Avisos de Windows:** el `.exe` no lleva firma digital. SmartScreen avisa la primera vez («Más información → Ejecutar de todas formas»). En PCs con **Control inteligente de aplicaciones** activado, Windows puede bloquearlo sin opción de abrirlo; el antivirus también puede detenerlo, porque se copia a sí mismo, arranca al iniciar sesión y crea accesos directos con PowerShell. La solución de fondo es firmar el `.exe` con un certificado de firma de código. No pidas a nadie que desactive protecciones.
+- **El token** de cada PC se guarda sin cifrar en `agente.db`, dentro del perfil del usuario de Windows.
+- **Actualizar:** no se actualiza sola. Tras actualizar el servidor, cada persona baja el `.exe` de nuevo y lo abre: cierra la versión en marcha y la reemplaza. La versión instalada se ve en **Ajustes**.
+- **Desinstalar:** no hay desinstalador. Clic derecho en el cubo junto al reloj → **Cerrar 3D-Vault**; apaga antes **Abrir 3D-Vault al encender la PC** en Ajustes (o borra el valor del registro); borra `%LOCALAPPDATA%\Programs\3D-Vault`, `%LOCALAPPDATA%\3D-Vault` y los dos accesos directos. La carpeta de proyectos se borra aparte, si se quiere.
 
 ## Complemento de Blender
 
-El servidor lo entrega en `/blender/3dvault.zip`, siempre en la versión que corresponde al servidor. Tras actualizar el servidor, que cada uno lo vuelva a instalar desde Mi repositorio 3D si cambió.
+El servidor lo entrega en `/blender/3dvault.zip` (botón **Complemento de Blender** en Mi repositorio 3D), siempre en la versión del servidor. Si cambió, el panel de Blender lo avisa con un botón para bajar el nuevo.
 
-- Se conecta con un **código** que genera Mi repositorio 3D: lleva la dirección del servidor, un token de API y la identidad de esa PC. Por eso un bloqueo hecho en Blender vale también en Mi repositorio 3D. Blender no guarda contraseñas.
-- Cada código es un token. Para cortar el acceso de una PC, cambia la contraseña de esa persona: revoca sus tokens.
+- Se conecta con un **código** que genera la app (**Ajustes → Blender**) o la web: lleva la dirección del servidor, un token propio y la identidad de esa PC. Con el código de la app, un bloqueo hecho en la app vale en Blender y al revés. Blender no guarda contraseñas.
+- Cada código es un token («Blender · PC»), visible y revocable en **Mi cuenta → Mis conexiones** de esa persona.
 - Necesita *Permitir acceso en línea* (Preferencias → Sistema → Red) y Blender 4.2 o posterior.
 - Para subir, exige tener el bloqueo: así nunca reemplaza una versión de otro.
 
 ## Vistas previas
 
-- **Miniaturas de `.blend`:** salen del propio archivo, si se guardó con *Save Preview Images*. Se generan al subir y se guardan en `DATA_DIR/thumbs`, que no entra en el backup porque se regenera sola.
+- **Miniaturas de `.blend`:** salen del propio archivo, si se guardó con *Save Preview Images*. Se generan al subir y se guardan en `DATA_DIR/thumbs`, que no entra en la copia porque se regenera sola.
 - **Visor 3D:** `.glb`, `.gltf`, `.fbx`, `.obj` y `.stl`, en la ficha del archivo. Por encima de 200 MB pide confirmación antes de cargarlo.
+
+## Google Drive
+
+- Todo el contenido está en la carpeta `GOOGLE_DRIVE_FOLDER_ID` de la cuenta dueña, con nombres legibles (`camion.blend · a1b2c3d4`). No muevas ni borres archivos ahí a mano: el servidor los busca por su id.
+- **Espacio** (menú Administración) muestra lo guardado en Drive, lo libre en la cuenta y el uso por proyecto.
+- La pantalla de consentimiento del proyecto de Google debe estar **En producción**. En **Prueba**, el acceso caduca a los 7 días y nada se puede subir ni bajar. Si pasa, publica la app y repite `drive-connect`.
+- Si cambias la contraseña de la cuenta de Google o revocas el acceso de la app en esa cuenta, repite `drive-connect` y reinicia el servidor.
+- `drive-check --origin https://TU_DOMINIO` prueba la cuenta en cualquier momento, sin tocar los datos.
 
 ## Copias de seguridad
 
-**El servidor hace una copia cada día** en `BACKUP_DIR` (en Docker, `/backup`, que es la carpeta `BACKUP_PATH` del `.env`), a la hora `BACKUP_HOUR` (por defecto las 3, en la zona horaria `TZ`). Con `BACKUP_DIR` vacío no hay copias automáticas. La página **Espacio** muestra la última copia correcta, cuánto tardó, la próxima y, si la última falló, el motivo. El registro del servidor (`sudo docker compose logs server`) también lo anota.
+**El servidor copia la base de datos cada día** en `BACKUP_DIR` (en Docker, `/backup`, que es la carpeta `BACKUP_PATH` del `.env`), a la hora `BACKUP_HOUR` (por defecto las 3, en la zona horaria `TZ`). Con `BACKUP_DIR` vacío no hay copias automáticas. La página **Espacio** muestra la última copia correcta, cuánto tardó, la próxima y, si la última falló, el motivo.
 
-Copia primero la base de datos (`VACUUM INTO`) y después los trozos, con el servidor en marcha y sin frenar las subidas. Sobre la copia del día anterior es incremental: solo copia los trozos nuevos y reemplaza la base al final. Si una copia falla a medias, por ejemplo por falta de espacio, la anterior sigue completa.
+El contenido de los archivos no entra en la copia: vive en Google Drive, que tiene su propia papelera de 30 días. La base es lo que sabe qué archivo de Drive es cada versión de cada archivo, así que sin ella el historial se pierde.
 
-**Se conserva solo la última copia.** Los trozos nunca se borran de la carpeta de copias, ni siquiera después de `gc`, así que crece con el tiempo. Para empezarla de cero, borra la carpeta después de un `gc`: la siguiente copia será completa. Si quieres varias copias de días distintos, guárdalas en la máquina a la que la traes (ver abajo).
-
-También se puede hacer a mano, por ejemplo antes de purgar:
+A mano, por ejemplo antes de purgar:
 
 ```sh
 sudo docker compose exec -T server 3dvault-server backup --to /backup
 ```
-
-Si ya la tenías en el crontab, quita esa línea: hace lo mismo que la copia automática.
 
 **Una copia dentro del VPS no sirve si se pierde el VPS.** Tráela a otra máquina, por ejemplo cada noche desde la oficina, después de la hora de la copia:
 
@@ -77,7 +106,7 @@ rsync -a --rsync-path="sudo rsync" USUARIO@IP_DEL_VPS:/srv/3d-vault-backup/ ~/co
 
 ## Restaurar
 
-Con el servidor detenido. Regenera la época del servidor, así que los navegadores piden el estado completo al reconectar.
+Con el servidor detenido. Regenera la época del servidor, así que los navegadores piden el estado completo al reconectar. Después de restaurar, comprueba en una PC con la app que lo que muestra coincide con la web.
 
 ```sh
 sudo docker compose stop server
@@ -86,47 +115,43 @@ sudo docker compose run --rm server check
 sudo docker compose up -d server
 ```
 
-`check` verifica el hash de todos los trozos. También sirve con el servidor en marcha.
+`check` comprueba que el contenido de cada versión está en Drive, con su tamaño y su SHA-256. También sirve con el servidor en marcha.
 
-## Espacio en disco
+## Espacio en Drive
 
-La página **Espacio** (menú Administración) muestra lo guardado, lo libre y el uso por proyecto. Si al disco le queda menos del 15 % o menos de 20 GB libres, los administradores ven un aviso en todas las páginas.
-
-Cada versión solo guarda los trozos que cambiaron, pero con archivos de 1 a 3 GB el disco se llena. Para liberar espacio, con el servidor detenido y después de una copia:
+Cada versión es un archivo entero: con `.blend` de 1 a 3 GB, Drive se llena. Para liberar espacio, con el servidor detenido y después de una copia:
 
 ```sh
 cd ~/3d-vault/deploy
 sudo docker compose stop server
 sudo docker compose run --rm server purge --keep-last 10 --older-than 180d          # simula
-sudo docker compose run --rm server purge --keep-last 10 --older-than 180d --apply  # borra versiones
-sudo docker compose run --rm server gc                                              # simula
-sudo docker compose run --rm server gc --apply                                      # borra trozos
+sudo docker compose run --rm server purge --keep-last 10 --older-than 180d --apply  # borra
 sudo docker compose up -d server
 ```
 
-- `purge` conserva siempre la versión actual de cada archivo, las N más nuevas y las de los últimos días indicados. Quita del todo los archivos borrados hace más de ese tiempo. No borra trozos.
-- `gc` borra los trozos que ya no usa ninguna versión.
-- Sin `--apply`, ambos solo muestran cuánto liberarían.
-
-Si el disco pasa del 80 %, ajusta `--keep-last` y `--older-than` a la baja, o amplía el disco.
+- `purge` conserva siempre la versión actual de cada archivo, las N más nuevas y las de los últimos días indicados, y quita del todo los archivos borrados hace más de ese tiempo.
+- Lo que queda sin uso va a la **papelera de Drive**: durante 30 días se puede recuperar desde Drive; después Google lo borra y el espacio se libera.
+- Sin `--apply`, solo muestra cuánto liberaría.
 
 ## Actualizar
 
-Desde la laptop, pasa el código nuevo al VPS (ver `DESPLIEGUE_VPS.md`, paso 2) y en el VPS:
+Desde la laptop, pasa el código nuevo al VPS ([`DESPLIEGUE_VPS.md`](DESPLIEGUE_VPS.md), paso 2) y en el VPS:
 
 ```sh
 cd ~/3d-vault/deploy && sudo docker compose up -d --build
 ```
 
-No hay nada que actualizar en las PCs: los modeladores reciben la versión nueva de la página al recargarla.
+La web se actualiza al recargar. Si cambió la app, avisa a cada persona que baje el `.exe` de nuevo y lo abra.
 
 ## Problemas frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
-| "Abre esta página en Microsoft Edge o Google Chrome" | Usa Firefox o Safari, que no permiten carpetas locales |
-| No aparece el botón para elegir carpeta | La página no está en HTTPS |
-| "Ya está abierta en otra pestaña" | Hay otra pestaña de Mi repositorio 3D abierta en ese navegador |
-| Un archivo queda en "Error" | El mensaje lo explica. Si dice que el archivo está en uso, se reintenta solo |
+| Windows no deja abrir `3D-Vault.exe` | SmartScreen: **Más información → Ejecutar de todas formas**. Control inteligente de aplicaciones o el antivirus: no hay forma limpia sin firmar el `.exe` |
+| La app pide entrar de nuevo | Cambió la contraseña, se desactivó la cuenta o se revocó su conexión |
+| El cubo junto al reloj está rojo | La ventana dice qué pasa en **Inicio**. El detalle está en `%LOCALAPPDATA%\3D-Vault\3d-vault.log` |
+| No se sube ni se baja nada, en ninguna PC | Drive: ejecuta `drive-check`. Si la pantalla de consentimiento quedó en Prueba, el acceso caducó |
 | Archivos `*.conflicto-*` en una PC | Alguien editó sin bloquear. La copia es su trabajo: decidan qué conservar y borren la copia |
-| Alguien no puede subir: "Bloqueado por X" | X tiene el bloqueo. Que lo libere, o fuerza el desbloqueo |
+| Alguien no puede subir: «Bloqueado por X» | X tiene el bloqueo. Que lo libere, o fuerza el desbloqueo |
+| En la web: «Abre esta página en Microsoft Edge o Google Chrome» | Mi repositorio 3D sin la app necesita Chrome o Edge y HTTPS |
+| En la web: «Ya está abierta en otra pestaña» | Hay otra pestaña de Mi repositorio 3D abierta en ese navegador |

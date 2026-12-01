@@ -1,27 +1,30 @@
 # 3D-Vault
 
-Sistema interno y autohospedado para guardar archivos 3D con historial de versiones, bloqueos y sincronización automática que solo transfiere lo que cambió.
+Sistema interno y autohospedado para guardar archivos 3D con historial de versiones, bloqueos y sincronización automática. El contenido vive en Google Drive; el servidor guarda la historia y reparte una app de Windows privada.
 
 - **Especificación:** [`PLAN.md`](PLAN.md)
 - **Decisiones y mediciones:** [`docs/DECISIONES.md`](docs/DECISIONES.md)
 
 ## Estado
 
-**Fases 1 a 3 listas para el piloto; falta probar el despliegue con Docker y HTTPS en el VPS.**
+**Listo para el piloto. Falta: conectar el Drive real (`drive-connect`), desplegar con Compose y HTTPS en el VPS y probar la app en las PCs de los modeladores.**
 
-- **Fase 2, cambio de plan:** los modeladores sincronizan desde la web, en la página **Mi repositorio 3D** (`/sync`) de Edge o Chrome. No se instala nada, así que Windows no tiene un `.exe` que bloquear. Probado de punta a punta con dos navegadores (`make e2e`).
-- **Fase 3:** `purge`, `gc` y la página Espacio para administrar el disco; visor 3D y miniaturas de `.blend`.
-- **Facilidades:** instalar como aplicación que se abre al iniciar Windows, arrastrar y soltar, Subir todo, avisos de escritorio, detección de renombrados y subida desde cualquier navegador.
-- **Colaboración y administración:** pedir que liberen un archivo, Mi cuenta, Actividad, búsqueda global, descargar proyectos como `.zip`, miniaturas por versión, copias de seguridad automáticas, aviso de disco, página de bloqueos y modo oscuro.
-- **Fase 4:** complemento de Blender (pestaña 3D-Vault, tecla N) para bloquear, guardar y subir, y actualizar sin salir de Blender. Se descarga desde Mi repositorio 3D.
+- **Almacenamiento:** Google Drive, un archivo entero por versión. Solo el servidor tiene la llave; las PCs suben a una sesión de subida y bajan a través del servidor, con Range.
+- **App de escritorio** (`3D-Vault.exe`): se baja de la web con sesión, se instala sola sin permisos de administrador, vive junto al reloj y sincroniza con la ventana cerrada. Probada con dos PCs en Linux (`make e2e-desktop`) y en un Windows 11 real (instalar, subir, recibir, bloquear, actualizar).
+- **Web:** Mi repositorio 3D (descarga de la app y, sin ella, sincronización desde Chrome o Edge), proyectos, historial, visor 3D, miniaturas, `.zip`, actividad, búsqueda, papelera, bloqueos, usuarios y Espacio.
+- **Complemento de Blender** (tecla N → 3D-Vault): bloquear, guardar y subir, actualizar y archivos enlazados.
 
-Guías: [`docs/3D-Vault-guia-modeladores.pdf`](docs/3D-Vault-guia-modeladores.pdf) (PDF paso a paso para repartir; se regenera con `make guia-pdf`), [`docs/GUIA_USUARIO.md`](docs/GUIA_USUARIO.md) para modeladores y [`docs/ADMIN.md`](docs/ADMIN.md) para el administrador. El detalle y los resultados están en `docs/DECISIONES.md`.
+Guías: [`docs/3D-Vault-guia-modeladores.pdf`](docs/3D-Vault-guia-modeladores.pdf) (para repartir; se regenera con `make guia-pdf`), [`docs/GUIA_USUARIO.md`](docs/GUIA_USUARIO.md) para modeladores, [`docs/ADMIN.md`](docs/ADMIN.md) para el administrador y [`docs/DESPLIEGUE_VPS.md`](docs/DESPLIEGUE_VPS.md) para instalar.
 
 ## Desplegar
 
+Resumen; el paso a paso está en [`docs/DESPLIEGUE_VPS.md`](docs/DESPLIEGUE_VPS.md).
+
 ```sh
 cd deploy
-cp .env.example .env    # completa SECRET_KEY y DOMAIN
+cp .env.example .env    # SECRET_KEY, DOMAIN y GOOGLE_DRIVE_OAUTH_*
+docker compose build
+docker compose run --rm -it server drive-connect   # REFRESH_TOKEN y FOLDER_ID para .env
 docker compose up -d
 docker compose exec -it server 3dvault-server create-admin --username admin
 ```
@@ -50,6 +53,8 @@ make check                              # go vet y tests, con 2 núcleos y prior
 make test-race PKG=./internal/vault     # detector de carreras: pesado, mejor por paquete
 make test-web                           # núcleo de la sincronización web, con Node
 make e2e                                # dos navegadores contra un servidor real (Node y Chromium)
+make e2e-desktop                        # dos apps de escritorio contra un servidor real
+make build-desktop-windows              # bin/3D-Vault.exe (SERVER=https://... para otro servidor)
 make test-blender PY=...                # núcleo del complemento (Python con numpy)
 make test-blender-e2e PY=...            # el complemento dentro de Blender (módulo bpy) contra el servidor
 ```

@@ -132,6 +132,33 @@ Pedido del equipo: las laptops tienen un solo disco y el proyecto ya ocupa 11 GB
 | Si se renombra en la web una carpeta excluida, la exclusión no la sigue y se baja con su nombre nuevo | Caso raro. Se vuelve a desmarcar |
 | El helper `el()` de Mi carpeta pone como atributo cualquier clave con guion (`aria-*`, `data-*`) | `aria-label` asignado como propiedad no llegaba al DOM: las casillas del árbol quedaban sin nombre accesible |
 
+## App de escritorio en Windows y cierre (2026-12-01)
+
+**Prueba en un Windows 11 real** (este equipo, con Smart App Control **activado**), con el `.exe` de `make build-desktop-windows`, corriendo desde una carpeta temporal y contra un servidor local con el Drive falso:
+
+| Prueba | Resultado |
+|---|---|
+| Abrir `3D-Vault.exe` (sin firma, sin marca de descarga) | Arranca. Smart App Control **sí bloqueó** otro `.exe` sin firma de la misma prueba (un reenviador de puertos), así que el resultado depende de la reputación de cada archivo: no se puede prometer que abra en todas las PCs |
+| La API local sin el secreto | 403 |
+| Entrar, elegir proyecto, crear la carpeta | Bien |
+| Archivo nuevo → **Subir** desde la app | v1 en el servidor |
+| Otra PC (la app de Linux) sube un archivo | Llega a Windows en ~1 s, idéntico y de solo lectura |
+| Bloquear; generar el código de Blender | Bien |
+| Abrir un `.exe` nuevo con la app en marcha (actualizar) | Cierra la copia vieja, la reemplaza, crea los accesos directos con icono y abre la ventana de Edge en modo app |
+
+Sin probar en Windows: el primer arranque con `-recien-instalada` (la clave Run), SmartScreen con un archivo bajado de internet, el icono junto al reloj a la vista y Blender. Se probaron en Linux o con tests.
+
+La imagen de Docker se construyó y se probó en local contra el Drive falso: `healthy`, entrar y `/descargar` (devuelve un PE de 14 MB). Sin las variables de Drive el servidor no arranca, así que `drive-connect` va antes de `up`.
+
+| Decisión | Motivo |
+|---|---|
+| «Mi carpeta» pasa a llamarse **Mi repositorio 3D** (solo el texto; la ruta sigue siendo `/sync`) | Pedido del usuario. Los enlaces y marcadores no se rompen |
+| La app genera el código de Blender (**Ajustes → Blender**) con su propia identidad de PC y un token nuevo | Con el código de la web, Blender era otra PC: lo bloqueado en la app no se podía subir desde Blender |
+| El botón **Complemento de Blender** va junto a **Descargar 3D-Vault**, fuera del motor web | «Conectar Blender» solo se veía después de elegir una carpeta en el navegador, que quien usa la app no hace |
+| Se quita el consejo «Guardar sin comprimir» del panel de Blender y de las guías | Venía de los trozos: sin comprimir, cada versión subía solo lo que cambió. Con Drive cada versión sube entera, así que sin comprimir sube y ocupa ~2,4 veces más |
+| La app de `/descargar` se compila con `APP_SERVER=https://${DOMAIN}` desde Compose | Antes llevaba un dominio fijo en el Dockerfile |
+| Las capturas de la guía salen de `SHOTS=carpeta make e2e-desktop`, que quita los avisos antes de cada foto | Que se puedan rehacer cuando cambie la interfaz |
+
 ## Decisiones
 
 | Decisión | Motivo |
@@ -260,6 +287,10 @@ Ya incorporados en `PLAN.md`.
 | Renombrar en el Explorador bifurcaría el historial | Los borrados y movimientos locales no se propagan; el archivo aparece como "Falta" |
 
 ## Riesgos abiertos
+
+- **La app sin firma:** SmartScreen avisa la primera vez, y Smart App Control o el antivirus pueden bloquearla sin opción. La única solución limpia es un certificado de firma de código.
+- **Drive real sin probar:** hasta ejecutar `drive-connect` y `drive-check` con la cuenta de la empresa, todo se probó contra el Drive falso. Si la pantalla de consentimiento queda en Prueba, el acceso caduca a los 7 días.
+- **Cuenta desactivada:** su app deja de sincronizar, pero los archivos que ya estaban en esa PC se quedan.
 
 - **Versión vieja en la memoria de Blender:** B tiene v7 abierta, Mi carpeta instala v8, B bloquea y guarda. Se sube una v9 sin los cambios de v8. La página avisa al bloquear, pero solo el complemento de Blender puede cerrarlo del todo. Por eso es lo primero de la Fase 4.
 - **Pestaña cerrada:** quien cierre Mi carpeta trabaja con archivos que pueden quedar atrasados. El bloqueo lo protege: al bloquear, la página baja la última versión antes de que edite.

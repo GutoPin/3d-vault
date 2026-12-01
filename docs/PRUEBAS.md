@@ -7,10 +7,16 @@ Guía para probarlo a mano antes de dárselo al equipo. Cada prueba dice qué ha
 1. **Servidor local**, en WSL, desde la carpeta del repositorio:
 
    ```sh
-   make build-server
+   make build-server build-drivefake
+   ./bin/drivefake &          # imprime su dirección, por ejemplo http://127.0.0.1:40123
+   DRIVE=http://127.0.0.1:40123
    set -a; . data/.env-local; set +a
+   GOOGLE_DRIVE_OAUTH_CLIENT_ID=id GOOGLE_DRIVE_OAUTH_CLIENT_SECRET=s GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN=r \
+   GOOGLE_DRIVE_FOLDER_ID=carpeta-3dvault GOOGLE_DRIVE_API_BASE=$DRIVE GOOGLE_DRIVE_TOKEN_URL=$DRIVE/token \
    DATA_DIR=./data LISTEN_ADDR=127.0.0.1:8080 INSECURE_COOKIES=true SESSION_HOURS=168 ./bin/3dvault-server serve
    ```
+
+   El servidor no arranca sin las variables de Drive. Con el Drive falso, los archivos viven en memoria: se pierden al cerrarlo. Para el Drive real, usa `data/drive.env` después de `drive-connect`.
 
    Si `data/.env-local` no existe, créalo con `echo "SECRET_KEY=$(openssl rand -base64 48)" > data/.env-local`, y crea el admin con `./bin/3dvault-server create-admin --username admin` (con las mismas variables).
 
@@ -23,6 +29,26 @@ Guía para probarlo a mano antes de dárselo al equipo. Cada prueba dice qué ha
    - En **Todos los proyectos**, crea el proyecto `Camiones`.
 
 5. Crea dos carpetas vacías: `C:\Users\Augusto\Documents\3D-Vault-A` y `...\3D-Vault-B`.
+
+## 0. App de escritorio (Windows)
+
+La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa la red espejada para que Windows llegue a `localhost:8080`: en `%UserProfile%\.wslconfig` pon `[wsl2]` y `networkingMode=mirrored`, y ejecuta `wsl --shutdown`. O prueba contra el VPS ya desplegado, que es lo más fiel.
+
+| Paso | Debe pasar |
+|---|---|
+| Baja `3D-Vault.exe` desde **Mi repositorio 3D** y ábrelo desde Descargas | Anota el aviso de Windows (SmartScreen, Control inteligente de aplicaciones, antivirus). Tras **Ejecutar de todas formas**, se instala sin pedir administrador |
+| Mira el Escritorio y el menú Inicio | Acceso directo **3D-Vault** con el icono del cubo |
+| Se abre la ventana | Ventana propia de Edge, sin pestañas ni barra de direcciones, con **Entra con tu usuario** |
+| Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
+| Cierra la ventana | El cubo sigue junto al reloj. Clic lo vuelve a abrir; clic derecho muestra **Abrir 3D-Vault**, **Abrir la carpeta** y **Cerrar 3D-Vault** |
+| Copia un `.blend` en la carpeta del proyecto | **Cambios** lo muestra como **Nuevo**; el cubo se pone naranja |
+| Comentario → **Subir 1 archivo** | El aviso confirma; en la web aparece como v1 |
+| En otra PC (o en la web) sube una versión nueva, con la ventana de la app cerrada | Llega sola en segundos |
+| **Bloquear para editar**, edita en Blender, guarda y sube desde **Cambios** | v2, y el bloqueo se libera si dejaste la casilla |
+| **Ajustes → Blender → Generar código** y pégalo en el complemento | **Probar conexión** funciona; lo bloqueado en la app sale como **Bloqueado por ti** en Blender |
+| Reinicia Windows | La app arranca sola, sin abrir la ventana |
+| Abre otra vez el `.exe` descargado | Reemplaza la copia instalada sin perder la configuración |
+| En la web, desactiva la cuenta | La app pide entrar de nuevo; los archivos siguen en la carpeta |
 
 ## 1. Primera sincronización
 
