@@ -2,6 +2,8 @@ package server
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -47,9 +49,18 @@ func loadPages() (*pageSet, error) {
 		"linkKind":      linkKind,
 		"plural":        plural,
 		"icon":          icon,
+		"appVersion":    func() string { return appVersion },
+		"sub":           func(a, b int) int { return a - b },
+		"dict": func(kv ...any) map[string]any {
+			m := make(map[string]any, len(kv)/2)
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[fmt.Sprint(kv[i])] = kv[i+1]
+			}
+			return m
+		},
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
-	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices"} {
+	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup"} {
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(web.Files,
 			"server/templates/layout.html", "server/templates/"+name+".html")
 		if err != nil {
@@ -111,7 +122,9 @@ type pageData struct {
 	Flash string
 	// DiskAlert avisa a los admins de que queda poco disco.
 	DiskAlert *diskAlert
-	Data      any
+	// Setup: lo que le falta de la puesta al día, para el aviso de arriba.
+	Setup *setupStatus
+	Data  any
 }
 
 // render ejecuta la plantilla en memoria para no enviar una página a medias.
@@ -133,6 +146,16 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 			page.DiskAlert = s.diskAlert()
 		}
 		page.Flash = s.takeFlash(w, r)
+		if s.setupActive(user) && page.Active != "setup" {
+			st, err := s.setupFor(r.Context(), user.ID)
+			if err != nil {
+				s.webFail(w, r, err)
+				return
+			}
+			if !st.Done {
+				page.Setup = &st
+			}
+		}
 	}
 
 	var buf bytes.Buffer
@@ -186,6 +209,22 @@ func (s *Server) renderBare(w http.ResponseWriter, status int, title, message st
 	_, _ = buf.WriteTo(w)
 }
 
+// appVersion cambia cuando cambia la web incluida en el binario. Va en la
+// cabecera X-App-Version: Mi repositorio 3D se recarga sola al ver una distinta.
+var appVersion = func() string {
+	h := sha256.New()
+	_ = fs.WalkDir(web.Files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(web.Files, p)
+		h.Write([]byte(p))
+		h.Write(b)
+		return err
+	})
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}()
+
 func (s *Server) webRoutes(r chi.Router) {
 	static, err := fs.Sub(web.Files, "server/static")
 	if err != nil {
@@ -193,7 +232,10 @@ func (s *Server) webRoutes(r chi.Router) {
 	}
 	files := http.StripPrefix("/static/", http.FileServerFS(static))
 	r.Get("/static/*", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		// Se revalida siempre (304 si no cambió): tras actualizar el servidor, la
+		// página que se recarga sola recibe el código nuevo y no el de la caché.
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("ETag", `"`+appVersion+`"`)
 		files.ServeHTTP(w, r)
 	})
 
@@ -212,6 +254,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/account/tokens/{id}/revoke", s.webRevokeToken)
 		r.Get("/activity", s.webActivity)
 		r.Get("/guia", s.webGuide)
+		r.Get("/puesta-al-dia", s.webSetup)
 		r.Get("/search", s.webSearch)
 		r.Get("/blender/3dvault.zip", s.blenderAddon)
 		r.Get("/blender/version", s.blenderVersion)
@@ -240,6 +283,7 @@ func (s *Server) webRoutes(r chi.Router) {
 			r.Post("/admin/users/password", s.webSetPassword)
 			r.Get("/admin/storage", s.webStorage)
 			r.Get("/admin/locks", s.webLocks)
+			r.Get("/admin/versiones", s.webVersions)
 			r.Post("/admin/locks/{id}/unlock", s.webForceUnlock)
 			r.Get("/admin/devices", s.webDevices)
 			r.Post("/admin/devices", s.webSetDeviceKind)
@@ -434,6 +478,8 @@ type treeRow struct {
 	Links vault.LinkSummary
 	// Empty marca una carpeta sin archivos, que se puede borrar.
 	Empty bool
+	// Pending son los cambios sin subir de este archivo en las PCs.
+	Pending []pendingMark
 }
 
 type projectData struct {
@@ -446,6 +492,10 @@ type projectData struct {
 	EmptyMessage string
 	HasFiles     bool
 	HasFolders   bool
+	// PendingPCs son las PCs con cambios sin subir en este proyecto.
+	PendingPCs []pendingPC
+	// MinePending dice si alguna PC tuya tiene cambios sin subir aquí.
+	MinePending bool
 }
 
 func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
@@ -545,6 +595,22 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 		data.Rows = buildTree(shown, snap.Folders, links)
 	}
 	data.HasFolders = len(snap.Folders) > 0
+
+	// Lo que cada PC cambió y aún no subió, con colores como en git.
+	assetPaths := make(map[string]bool, len(snap.Assets))
+	for _, asset := range snap.Assets {
+		assetPaths[strings.ToLower(asset.Path)] = true
+	}
+	pcs, byPath := s.pendingView(id, assetPaths, user.ID)
+	data.PendingPCs = pcs
+	for _, pc := range pcs {
+		data.MinePending = data.MinePending || pc.Mine
+	}
+	for i := range data.Rows {
+		if !data.Rows[i].Folder {
+			data.Rows[i].Pending = byPath[strings.ToLower(data.Rows[i].Asset.Path)]
+		}
+	}
 	// La pestaña de enlaces rotos solo aparece si hay alguno, o si está elegida.
 	if len(broken) > 0 || state == stateBroken {
 		data.Tabs = append(data.Tabs, tabData{Label: "Con enlaces rotos", Href: tabHref(stateBroken), Count: len(broken), Selected: state == stateBroken})

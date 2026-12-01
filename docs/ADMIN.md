@@ -135,13 +135,13 @@ sudo docker compose up -d server
 
 ## Actualizar
 
-Desde la laptop, pasa el código nuevo al VPS ([`DESPLIEGUE_VPS.md`](DESPLIEGUE_VPS.md), paso 2) y en el VPS:
+Sube tus cambios a `main` en GitHub y, desde la laptop, un solo comando hace en el VPS una copia de seguridad, `git pull` y la reconstrucción:
 
 ```sh
-cd ~/3d-vault/deploy && sudo docker compose up -d --build
+make deploy
 ```
 
-La web se actualiza al recargar. Si cambió la app, avisa a cada persona que baje el `.exe` de nuevo y lo abra.
+La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor cambió y se recarga cuando no hay nada a medias. La app de escritorio no: si cambió, avisa a cada persona que baje el `.exe` de nuevo y lo abra. Detalle en `DESPLIEGUE_VPS.md`, «Para actualizar más adelante».
 
 ## Problemas frecuentes
 

@@ -1,8 +1,35 @@
 # Pasar 3D-Vault a tu VPS
 
-Guía personal: este archivo no se sube a git. El código pasa por SSH, sin GitHub.
+La guía asume Ubuntu o Debian. Si algo falla, copia el error completo.
 
-**Aviso:** la imagen de Docker se probó en local (arranca, entra y entrega la app), pero Compose con Caddy y HTTPS no se ha ejecutado nunca en un VPS. Si algo falla, copia el error completo. La guía asume Ubuntu o Debian y un usuario con `sudo`.
+## Cómo está instalado hoy (producción)
+
+| Qué | Dónde |
+|---|---|
+| Dominio | `3drepositorio.codeadevelopment.com` |
+| Servidor | `187.77.227.177` (`srv2124970`), usuario `root`. **No es `31.97.18.59`**: ese es otro VPS con otras ~40 apps y Traefik en los puertos 80 y 443, y desplegar ahí las rompería |
+| Código | `/root/3d-vault`: un clon de GitHub (remoto `git@github-3dvault:GutoPin/3d-vault.git`, con llave de despliegue), en la rama `main` |
+| Configuración | `/root/3d-vault/deploy/.env` y `/root/3d-vault/deploy/docker-compose.override.yml`. Los dos solo existen en el VPS y git no los toca |
+| Proxy HTTPS | El Caddy del servidor, que ya ocupa 80 y 443, reenvía el dominio a `127.0.0.1:18090`. Por eso el override desactiva el Caddy del proyecto y publica el servidor solo en localhost |
+| Datos | Volumen de Docker del proyecto `3d-vault` |
+| Copias | `/srv/3d-vault-backup`, cada noche a las 3 (hora de Lima) |
+
+El override de producción es este:
+
+```yaml
+# Solo en este VPS: el Caddy del host ya usa 80/443, así que no se levanta el Caddy
+# del proyecto y el servidor se publica solo en localhost.
+services:
+  server:
+    ports:
+      - "127.0.0.1:18090:8080"
+  caddy:
+    profiles: ["nunca"]
+```
+
+**Producción todavía guarda los archivos en trozos en el VPS.** Para pasarla a Google Drive, una sola vez, ve a [Pasar producción a Google Drive](#pasar-producción-a-google-drive-una-sola-vez). Después, cada actualización es [Para actualizar más adelante](#para-actualizar-más-adelante). Los pasos numerados son para instalarlo desde cero en un servidor nuevo.
+
+**Aviso:** la imagen de Docker se probó en local (arranca, entra y entrega la app), pero la versión con Google Drive no se ha ejecutado nunca en un VPS. Si algo falla, copia el error completo.
 
 ## Antes de empezar: pregúntale al Claude de tu VPS
 
@@ -30,14 +57,24 @@ Termina con una lista corta de lo que podría impedir la instalación: poca RAM 
 
 En tu proveedor de DNS, crea un registro **A** de tu dominio (por ejemplo `3dvault.tuempresa.com`) hacia la IP del VPS, y espera a que se propague.
 
-## 2. Pasa el código, desde tu laptop
+## 2. Clona el código, en el VPS
+
+El VPS baja el código de GitHub con una llave de despliegue de solo lectura, así que después se actualiza con `git pull`.
 
 ```sh
-cd ~/dev/3d-vault
-git archive main | ssh USUARIO@IP_DEL_VPS 'mkdir -p ~/3d-vault && tar -x -C ~/3d-vault'
+ssh root@IP_DEL_VPS
+ssh-keygen -t ed25519 -f ~/.ssh/3dvault -N '' -C 3dvault-vps
+cat ~/.ssh/3dvault.pub
 ```
 
-Solo viajan los archivos del commit: ni tus `.blend`, ni `data/`, ni el `client_secret_*.json`.
+Copia esa línea en GitHub → el repositorio → **Settings → Deploy keys → Add deploy key**, sin marcar **Allow write access**. Después, en el VPS:
+
+```sh
+printf 'Host github-3dvault\n  HostName github.com\n  IdentityFile ~/.ssh/3dvault\n' >> ~/.ssh/config
+git clone git@github-3dvault:GutoPin/3d-vault.git ~/3d-vault
+```
+
+Usa siempre `main`: la rama `fase-1` quedó atrás y no tiene la sincronización de carpetas.
 
 ## 3. Instala Docker, en el VPS
 
@@ -113,6 +150,8 @@ sudo docker compose ps
 La primera vez tarda varios minutos porque compila el servidor y la app de Windows. Con 1 GB de RAM o menos puede quedarse sin memoria. Los dos servicios deben quedar activos, y `server` como `healthy`.
 
 La app de Windows que se baja de la web ya viene configurada con `https://TU_DOMINIO` (sale de `DOMAIN` en `.env`).
+
+**Si el VPS ya tiene otro proxy en 80 y 443** (Caddy, Nginx o Traefik de otras apps), no levantes el Caddy del proyecto: crea `deploy/docker-compose.override.yml` como el de producción (arriba) y apunta tu proxy a `127.0.0.1:18090`. Docker Compose lee ese archivo solo.
 
 ## 8. Crea tu cuenta de administrador
 
@@ -196,10 +235,86 @@ La app se baja desde la web, con la sesión iniciada: solo la tienen las cuentas
 
 ## Para actualizar más adelante
 
-Repite el paso 2. Tu `.env` se conserva. Después, en el VPS:
+Primero sube tus cambios a `main` en GitHub (`git push`). Luego, un solo comando desde tu laptop (pide la contraseña de `root` si no entras con llave SSH):
 
 ```sh
-cd ~/3d-vault/deploy && sudo docker compose up -d --build
+cd ~/dev/3d-vault
+make deploy
 ```
 
-La web se actualiza al recargar. La app **no se actualiza sola**: si cambió, avisa a cada persona que baje `3D-Vault.exe` de nuevo desde **Mi repositorio 3D** y lo abra. Reemplaza la versión anterior sin perder nada.
+En el VPS hace tres cosas, y se detiene si una falla: una copia de seguridad, `git pull` de `main` y la reconstrucción del servidor. El `.env`, el override y los datos no se tocan. Al final muestra el estado: `server` debe quedar `healthy`.
+
+Si no tienes `make` a mano, es lo mismo que correr esto en el VPS:
+
+```sh
+cd /root/3d-vault/deploy
+docker compose exec -T server 3dvault-server backup --to /backup
+git pull --ff-only origin main
+docker compose up -d --build
+docker compose ps
+```
+
+Para otro servidor: `make deploy VPS=usuario@ip`, después de instalarlo con esta guía desde el paso 2.
+
+**Quien usa la web no tiene que hacer nada.** Mi repositorio 3D en el navegador revisa el servidor cada minuto y, cuando ve que se actualizó, se recarga sola en cuanto no hay nada a medias (ni una subida ni un diálogo abierto). Hace falta que ya tengan una versión del 19 de noviembre de 2026 o posterior: la primera vez después de esa actualización, que recarguen la página una vez (F5) o cierren y abran la aplicación.
+
+La app de escritorio **no se actualiza sola**: si cambió, avisa a cada persona que baje `3D-Vault.exe` de nuevo desde **Mi repositorio 3D** y lo abra. Reemplaza la versión anterior sin perder nada.
+
+Para comprobar qué versión responde, desde cualquier PC:
+
+```sh
+curl -s -D - -o /dev/null https://3drepositorio.codeadevelopment.com/healthz | grep -i x-app-version
+```
+
+Cambia con cada actualización que toque la web.
+
+## Pasar producción a Google Drive (una sola vez)
+
+Desde esta versión, los archivos se guardan en Google Drive y el servidor **no arranca** sin las variables de Drive. Por eso `make deploy` se detiene si el `.env` no tiene `GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN`. Hazlo así, en el VPS, en un momento sin nadie subiendo. El servidor actual sigue funcionando hasta el paso 4.
+
+1. **Revisa Google Cloud Console** como en el paso 5: pantalla de consentimiento **En producción**, la dirección de retorno registrada y la Google Drive API habilitada.
+2. **Copia y baja el código nuevo, sin reiniciar nada:**
+
+   ```sh
+   cd /root/3d-vault/deploy
+   docker compose exec -T server 3dvault-server backup --to /backup
+   git pull --ff-only origin main
+   docker compose build
+   ```
+
+3. **Conecta Drive.** Con `nano .env`, agrega `GOOGLE_DRIVE_OAUTH_CLIENT_ID`, `GOOGLE_DRIVE_OAUTH_CLIENT_SECRET` y `GOOGLE_DRIVE_OAUTH_REDIRECT_URI` (los tienes en tu laptop, en `data/drive.env`). Después sigue el paso 6 (`drive-connect`, pegar las dos líneas en `.env` y `drive-check --origin https://3drepositorio.codeadevelopment.com`). Todas las líneas deben salir con ✓.
+4. **Copia los archivos a Drive** (aquí la web se detiene unos minutos o más, según cuántos GB haya):
+
+   ```sh
+   docker compose stop server
+   docker compose run --rm server migrate-drive
+   docker compose run --rm server check
+   docker compose up -d
+   docker compose ps
+   ```
+
+   `migrate-drive` sube cada archivo entero. Si se corta, vuelve a lanzarlo: sigue donde quedó. `check` no debe mostrar faltantes. Si algo sale mal, `docker compose up -d` con el código anterior no sirve: la base ya está migrada. Restaura la copia del paso 2 (ver `ADMIN.md`, «Restaurar»).
+5. **Prueba** como en el paso 11: baja la app desde la web, sube un archivo y bájalo en otra PC.
+6. **No borres** la carpeta `chunks` del volumen hasta haber trabajado unos días sin problemas.
+
+Desde entonces, `make deploy` funciona como siempre.
+
+## Arreglo del 19 de noviembre de 2026: carpetas y archivos que faltaban
+
+**Qué pasaba.** Mi repositorio 3D recuerda, en cada navegador, qué archivos y carpetas había en la última pasada. Si un modelador pulsaba **Cambiar** carpeta, o movía o borraba la carpeta del proyecto en el Explorador, lo que faltaba en la carpeta nueva se tomaba como borrado por él:
+
+- Los archivos quedaban en «Borrado en tu PC: falta confirmar» y no se bajaban. Si luego pulsaba **Subir cambios**, se borraban para todos (quedan en la Papelera).
+- Las carpetas **vacías** se borraban del servidor, y desaparecían para todos.
+
+Además, si el VPS se instaló con la rama `fase-1`, no tenía la sincronización de carpetas vacías ni el árbol de carpetas.
+
+**Qué hace ahora.** Si la carpeta del proyecto no es la de la última pasada, lo que falta se baja en vez de darse por borrado, y no se borra ninguna carpeta del servidor. Las PCs que ya estaban en ese estado se reparan solas en su primera pasada con la versión nueva.
+
+**Qué haces tú, una vez:**
+
+1. Actualiza: `make deploy`. Ya se hizo el 19 de noviembre de 2026 (versión `4765056`).
+2. Pide a cada modelador que recargue Mi repositorio 3D una vez (F5, o cerrar y abrir la aplicación). Las próximas actualizaciones ya se aplican solas.
+3. Recupera lo que se haya borrado por error:
+   - **Archivos:** abre cada proyecto → **Papelera** y pulsa **Recuperar**. En **Actividad** ves quién borró qué y cuándo.
+   - **Carpetas vacías:** no van a la Papelera. Pregunta qué carpetas faltan y créalas con **Nueva carpeta** en el proyecto. Se crean solas en todas las PCs.
+4. Si alguien todavía no ve algo, revisa con esa persona **Carpetas…** en Mi repositorio 3D: puede tenerla desmarcada.

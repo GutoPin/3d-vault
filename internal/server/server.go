@@ -78,6 +78,8 @@ type Server struct {
 	lowDisk         func(free, total int64) bool
 	disk            diskCache
 	desktopPath     string
+	pending         pendingStore
+	clients         clientSeen
 }
 
 // New devuelve el manejador HTTP completo.
@@ -153,6 +155,7 @@ func securityHeaders(upload string) func(http.Handler) http.Handler {
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("X-Frame-Options", "DENY")
 			h.Set("Referrer-Policy", "same-origin")
+			h.Set("X-App-Version", appVersion)
 			// blob: y data: en img-src y connect-src: el visor 3D carga así las texturas
 			// y los datos incluidos dentro de un .glb, .gltf o .fbx.
 			h.Set("Content-Security-Policy", csp)
@@ -272,6 +275,7 @@ func (s *Server) identify(next http.Handler) http.Handler {
 		if method != 0 {
 			ctx = context.WithValue(ctx, userKey, user)
 			ctx = context.WithValue(ctx, authMethodKey, method)
+			s.trackClient(r.WithContext(ctx), user)
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

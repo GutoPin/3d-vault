@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop build-measure check test-web e2e test-blender test-blender-e2e guia-pdf
+.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop build-measure check test-web e2e test-blender test-blender-e2e guia-pdf deploy
 
 # Limitado a 2 núcleos y prioridad baja: la máquina de desarrollo es modesta.
 LIMITS := GOMAXPROCS=2 nice -n 19
@@ -61,3 +61,10 @@ guia-pdf:
 	cd web/e2e && npm ci --silent && node guia-pdf.mjs
 
 check: vet test
+
+# Actualiza el VPS con lo que está en main en GitHub: copia de seguridad, git pull y
+# reconstrucción. El .env, el override y los datos del VPS no se tocan, y se detiene
+# si un paso falla o si Drive no está conectado en el .env. Otro servidor: make deploy VPS=usuario@ip
+VPS ?= root@3drepositorio.codeadevelopment.com
+deploy:
+	ssh -t $(VPS) 'set -e; cd ~/3d-vault/deploy; grep -q "^GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN=." .env || { echo "Falta conectar Google Drive: sigue docs/DESPLIEGUE_VPS.md, Pasar a Google Drive"; exit 1; }; docker compose exec -T server 3dvault-server backup --to /backup; git pull --ff-only origin main; docker compose up -d --build; docker compose ps'

@@ -64,7 +64,7 @@ const helpers = `
   };
   window.writeFile = async (path, bytes) => { const { d, name } = await dir(path, true); const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(bytes); await w.close(); };
   window.readHash = async (path) => { const { d, name } = await dir(path); const b = await (await d.getFileHandle(name)).getFile(); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2,'0')).join(''); };
-  window.list = async () => { const out = []; const walk = async (d, p) => { for await (const [n, h] of d.entries()) h.kind === 'directory' ? await walk(h, p + n + '/') : out.push(p + n); }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('Camiones', { create: true }), ''); return out.sort(); };
+  window.list = async (base = 'Camiones') => { const out = []; const walk = async (d, p) => { for await (const [n, h] of d.entries()) h.kind === 'directory' ? await walk(h, p + n + '/') : out.push(p + n); }; let d = await navigator.storage.getDirectory(); for (const p of base.split('/')) d = await d.getDirectoryHandle(p, { create: true }); await walk(d, ''); return out.sort(); };
   window.dirs = async () => { const out = []; const walk = async (d, p) => { for await (const [n, h] of d.entries()) if (h.kind === 'directory') { out.push(p + n); await walk(h, p + n + '/'); } }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('Camiones', { create: true }), ''); return out.sort(); };
   window.row = (path) => window.__3dvault.ui.engines.get(1)?.rows.find(r => (r.asset?.path ?? r.local.path) === path);
 `;
@@ -106,9 +106,15 @@ async function upload(page, path, comment, release = true) {
 const step = (msg) => console.log(`✔ ${msg}`);
 
 // until repite fn, desde Node, hasta que devuelva algo verdadero.
+// Si la página está moviendo o borrando archivos justo al mirar (NotFoundError),
+// se vuelve a mirar.
 async function until(fn, what, timeout = 30000) {
   for (const end = Date.now() + timeout; Date.now() < end; await new Promise((r) => setTimeout(r, 300))) {
-    if (await fn()) return;
+    try {
+      if (await fn()) return;
+    } catch (err) {
+      if (!/NotFoundError|could not be found/.test(String(err))) throw err;
+    }
   }
   throw new Error(`No pasó a tiempo: ${what}`);
 }
@@ -208,12 +214,29 @@ try {
   assert.equal(await b.evaluate(() => readHash('modelos/camion.blend')), await a.evaluate(() => readHash('modelos/camion.blend')));
   step(`Conflicto sin pérdida en B: ${filesB.join(', ')}`);
 
+  // La copia de conflicto no se esconde: Mi repositorio 3D la muestra, la web también, y
+  // «Usar mi copia» la pone en lugar del original para poder subirla.
+  await b.waitForSelector('.skipped-conflicts >> text=/camion\\.conflicto-ana-/');
+  const tabB = await b.context().newPage();
+  await until(async () => { await tabB.goto(`${BASE}/projects/1`); return /Conflicto/.test(await tabB.textContent('body')); }, 'el conflicto se ve en la web');
+  await tabB.close();
+  await b.evaluate(async () => { const { d, name } = await dir('modelos/camion.blend'); window.keep = await (await (await d.getFileHandle(name)).getFile()).arrayBuffer(); });
+  await b.click('.skipped-conflicts button[data-action=keep-conflict]');
+  await waitRow(b, 'modelos/camion.blend', 'changed');
+  assert.ok(!(await b.evaluate(() => list())).some((f) => /conflicto/.test(f)));
+  assert.ok(await b.isHidden('.skipped-conflicts'));
+  await b.evaluate(async () => writeFile('modelos/camion.blend', new Uint8Array(window.keep)));
+  await b.click('[data-action=sync-now]');
+  await waitRow(b, 'modelos/camion.blend', 'ok');
+  step('La copia de conflicto se ve en Mi repositorio 3D y en la web, y «Usar mi copia» la deja lista para subir');
+
   // Borrar en B no se propaga: queda como "No está en tu carpeta" y se recupera.
   await b.evaluate(async () => { const { d, name } = await dir('modelos/camion.blend'); await d.removeEntry(name); });
   await b.click('[data-action=sync-now]');
   await waitRow(b, 'modelos/camion.blend', 'missing');
   await b.click('button[data-action=restore][data-key="modelos/camion.blend"]');
   await waitRow(b, 'modelos/camion.blend', 'ok');
+  await b.waitForFunction(() => /Recuperado en tu PC: modelos\/camion\.blend/.test(document.getElementById('sync-notice').textContent));
   const assets = await a.evaluate(() => fetch('/api/projects/1/snapshot').then((r) => r.json()));
   assert.equal(assets.assets.length, 1);
   step('Un borrado local no se propaga y se recupera con Descargar');
@@ -246,19 +269,19 @@ try {
   await b.evaluate(async () => { const { d, name } = await dir('texturas/chapa.png'); await d.removeEntry(name); });
   await b.click('[data-action=sync-now]');
   await waitRow(b, 'texturas/chapa.png', 'missing');
-  await b.waitForSelector('#pending-banner:not([hidden]) >> text=1 borrado');
+  await b.waitForSelector('#commit-bar.has-changes button[data-action=upload-all][data-tip*="1 borrado"]');
   assert.ok(await b.evaluate(() => JSON.parse(localStorage.getItem('3dvault-pendientes')).projects[1].borrados === 1));
   const tab = await b.context().newPage();
   await tab.goto(`${BASE}/projects/1`);
   await tab.waitForSelector('#pending-here >> text=1 borrado');
   assert.equal(await tab.textContent('a.nav-item[href="/sync"] .pending-count'), '1');
   await tab.close();
-  await b.click('#pending-banner button[data-action=upload-all]');
+  await b.click('#commit-bar button[data-action=upload-all]');
   await b.waitForSelector('#upload-plan >> text=Se borran en 3D-Vault');
   await b.click('#upload-dialog button[value=ok]');
   await b.waitForFunction(() => /Listo: 1 borrado/.test(document.getElementById('sync-notice').textContent), null, { timeout: 30000 });
   await until(async () => !(await a.evaluate(() => list())).includes('texturas/chapa.png'), 'chapa.png quitada en A');
-  assert.ok(await b.isHidden('#pending-banner'));
+  await b.waitForSelector('#commit-bar:not(.has-changes) >> text=Todo subido');
   step('Un borrado en la PC queda pendiente con aviso y Subir cambios lo confirma en 3D-Vault y en A');
 
   await a.fill('#filter', 'PALA');
@@ -445,18 +468,63 @@ try {
   assert.ok(!(await c.evaluate(() => list())).some((p) => p.startsWith('MAQUINAS/')));
   step('Una PC nueva elige las carpetas antes de la primera descarga y no baja las que desmarca');
 
-  // Cambiar la carpeta raíz a una vacía: se baja todo de nuevo. Antes, los
-  // registros de la carpeta anterior dejaban todo como «borrado en tu PC».
-  const assetsBefore = await b.evaluate(async () => (await (await fetch('/api/projects/1/snapshot')).json()).assets.length);
+  // Elegir otra carpeta en la misma PC: lo que no está en la nueva se baja en vez
+  // de darse por borrado, y las carpetas vacías siguen en el servidor.
+  const serverFolders = await folders();
+  const serverFiles = await snapPaths();
   await b.evaluate(async () => window.__3dvault.useFolder(await (await navigator.storage.getDirectory()).getDirectoryHandle('otra', { create: true })));
-  await until(async () => b.evaluate(() => {
-    const rows = window.__3dvault.ui.engines.get(1)?.rows ?? [];
-    const remote = rows.filter((r) => r.asset && !r.outside);
-    return remote.length > 0 && remote.every((r) => r.status === 'ok' || r.status === 'locked');
-  }), 'todo bajado en la carpeta nueva');
-  assert.ok(!(await b.evaluate(() => window.__3dvault.ui.engines.get(1).rows.some((r) => r.status === 'missing'))));
-  assert.equal(await b.evaluate(async () => (await (await fetch('/api/projects/1/snapshot')).json()).assets.length), assetsBefore);
-  step('Cambiar a una carpeta raíz vacía baja todo de nuevo, sin marcar nada como borrado');
+  await until(async () => { const l = await b.evaluate(() => list('otra/Camiones')); return serverFiles.every((f) => l.includes(f)); }, 'todo bajado en la carpeta nueva de B');
+  await b.waitForFunction(() => !window.__3dvault.ui.running);
+  assert.deepEqual(await b.evaluate(() => window.__3dvault.ui.engines.get(1).rows.filter((r) => r.status === 'missing').map((r) => r.key)), []);
+  assert.deepEqual(await folders(), serverFolders, 'cambiar de carpeta no debe borrar carpetas del servidor');
+  await b.waitForFunction(() => document.getElementById('status-title').textContent === 'Todo al día');
+  assert.match(await b.textContent('#status-detail'), /archivos, .* en esta PC\. Revisado a las/);
+  assert.match(await b.textContent('#sync-log'), /Camiones: se bajaron \d+ archivos/);
+  step('Elegir otra carpeta baja todo de nuevo, sin dar archivos por borrados ni borrar carpetas del servidor');
+
+  // El navegador bloqueó el permiso (ya no pregunta): la página lo dice y «Volver a
+  // preguntar» abre el selector en la misma carpeta, lo que vuelve a dar acceso.
+  await b.evaluate(() => {
+    const P = FileSystemDirectoryHandle.prototype;
+    window.realPerm = [P.queryPermission, P.requestPermission];
+    P.queryPermission = async () => 'denied';
+    P.requestPermission = async () => 'denied';
+    window.showDirectoryPicker = async () => window.__3dvault.ui.root;
+    window.__3dvault.fail(new DOMException('Sin permiso', 'NotAllowedError'));
+  });
+  await b.waitForSelector('#resume-denied:not([hidden])');
+  assert.ok(await b.isHidden('#sync-main'));
+  await b.evaluate(() => { const P = FileSystemDirectoryHandle.prototype; P.requestPermission = async () => 'denied'; });
+  await b.click('#resume-denied button[data-action=resume]');
+  await b.waitForSelector('#sync-main:not([hidden])');
+  await b.evaluate(() => { const P = FileSystemDirectoryHandle.prototype; [P.queryPermission, P.requestPermission] = window.realPerm; });
+  await b.waitForFunction(() => document.getElementById('status-title').textContent === 'Todo al día', null, { timeout: 30000 });
+  assert.equal(await b.evaluate(() => [...window.__3dvault.ui.engines.values()].reduce((n, e) => n + (e.pass?.doneFiles || 0), 0)), 0);
+  step('Con el permiso bloqueado, «Volver a preguntar» elige la misma carpeta y sigue sin volver a bajar nada');
+
+  // «Buscar actualización» compara con el servidor: al día, no recarga.
+  await b.click('[data-action=check-version]');
+  await b.waitForFunction(() => document.querySelector('[data-version-state]').textContent === 'Estás al día.');
+  assert.match(await b.textContent('#blender-version'), /^\d+\.\d+\.\d+$/);
+  step('«Buscar actualización» dice que Mi repositorio 3D está al día y qué complemento de Blender hay');
+
+  // «Lo último que subió el equipo»: quién subió qué y cuándo, para ver si a alguien le falta subir.
+  await b.waitForSelector('#team-uploads:not([hidden])');
+  assert.match(await b.textContent('#team-list'), /subió por última vez hace .*: .*esta semana/);
+  step('Mi repositorio 3D muestra lo último que subió cada persona del equipo');
+
+  // El servidor se actualizó: la próxima respuesta trae otra versión y la página se recarga sola.
+  let once = true;
+  await b.route('**/api/projects/1/snapshot', async (route) => {
+    const res = await route.fetch();
+    const headers = once ? { ...res.headers(), 'x-app-version': 'nueva' } : res.headers();
+    once = false;
+    await route.fulfill({ response: res, headers });
+  });
+  const reloaded = b.waitForEvent('load');
+  await b.click('[data-action=sync-now]');
+  await reloaded;
+  step('Mi repositorio 3D se recarga sola cuando se actualiza el servidor');
 
   assert.deepEqual(errors.filter((e) => !/409|423|Failed to load resource/.test(e)), []);
   console.log('\nTodo bien.');
