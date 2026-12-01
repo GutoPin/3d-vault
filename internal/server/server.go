@@ -55,6 +55,8 @@ type Config struct {
 	// LowDisk decide si avisar a los admins de que queda poco disco. Por
 	// defecto, menos del 15 % o de 20 GB libres.
 	LowDisk func(free, total int64) bool
+	// DesktopApp es la ruta de 3D-Vault.exe, que se descarga en /descargar.
+	DesktopApp string
 }
 
 // Server contiene las dependencias de los manejadores.
@@ -75,6 +77,7 @@ type Server struct {
 	renderSends     renderSends
 	lowDisk         func(free, total int64) bool
 	disk            diskCache
+	desktopPath     string
 }
 
 // New devuelve el manejador HTTP completo.
@@ -98,6 +101,7 @@ func New(cfg Config) (http.Handler, error) {
 		pages:           pages,
 		backups:         cfg.Backups,
 		lowDisk:         cfg.LowDisk,
+		desktopPath:     cfg.DesktopApp,
 	}
 	if s.lowDisk == nil {
 		s.lowDisk = defaultLowDisk

@@ -27,6 +27,7 @@ const env = {
   ...process.env, SECRET_KEY: 'x'.repeat(48), DATA_DIR: join(tmp, 'server'), LISTEN_ADDR: `127.0.0.1:${PORT}`, INSECURE_COOKIES: 'true',
   GOOGLE_DRIVE_OAUTH_CLIENT_ID: 'id', GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: 'secreto', GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN: 'refresh',
   GOOGLE_DRIVE_FOLDER_ID: 'carpeta-3dvault', GOOGLE_DRIVE_API_BASE: DRIVE, GOOGLE_DRIVE_TOKEN_URL: `${DRIVE}/token`,
+  DESKTOP_APP: join(REPO, 'bin/3dvault-desktop'),
 };
 mkdirSync(env.DATA_DIR);
 const SERVER = join(REPO, 'bin/3dvault-server');
@@ -179,6 +180,19 @@ const run = async () => {
   await a.page.setViewportSize({ width: 600, height: 760 });
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
   await shot(a.page, 'archivos-angosta');
+
+  // La web ofrece la app solo con sesión.
+  const web = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
+  await web.goto(`${BASE}/login`);
+  await web.fill('input[name=username]', 'ana');
+  await web.fill('input[name=password]', 'contraseña-larga-2');
+  await web.click('button[type=submit]');
+  await web.waitForURL(`${BASE}/`);
+  await web.goto(`${BASE}/sync`);
+  await web.waitForSelector('a[href="/descargar"]');
+  await shot(web, 'web-mi-carpeta');
+  const download = await web.evaluate(async () => (await fetch('/descargar', { headers: { Range: 'bytes=0-1' } })).status);
+  assert.equal(download, 206);
 
   assert.deepEqual(errors, []);
 };

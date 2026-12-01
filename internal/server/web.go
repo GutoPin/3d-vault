@@ -206,6 +206,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/logout", s.webLogout)
 		r.Get("/", s.webProjects)
 		r.Get("/sync", s.webSync)
+		r.Get("/descargar", s.webDesktopApp)
 		r.Get("/account", s.webAccount)
 		r.Post("/account/password", s.webChangePassword)
 		r.Post("/account/tokens/{id}/revoke", s.webRevokeToken)
@@ -286,7 +287,11 @@ func webActor(r *http.Request) rules.Actor {
 // webSync es la página "Mi carpeta": la sincronización la hace el navegador
 // con la API, así que la plantilla solo trae el esqueleto.
 func (s *Server) webSync(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "sync", pageData{Title: "Mi carpeta", Active: "sync"})
+	f, _, app := s.desktopApp()
+	if app {
+		_ = f.Close()
+	}
+	s.render(w, r, http.StatusOK, "sync", pageData{Title: "Mi carpeta", Active: "sync", Data: app})
 }
 
 type loginData struct {

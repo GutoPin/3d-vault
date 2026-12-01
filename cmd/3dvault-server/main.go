@@ -119,6 +119,7 @@ type config struct {
 	allowedIPs      []netip.Prefix
 	trustedProxies  []netip.Prefix
 	insecureCookies bool
+	desktopApp      string
 	// backupDir activa la copia diaria a la hora backupHour. Vacío la desactiva.
 	backupDir  string
 	backupHour int
@@ -165,6 +166,7 @@ func loadConfig() (config, error) {
 		return config{}, fmt.Errorf("TRUSTED_PROXIES: %w", err)
 	}
 	cfg.insecureCookies = os.Getenv("INSECURE_COOKIES") == "true"
+	cfg.desktopApp = os.Getenv("DESKTOP_APP")
 	cfg.render = server.RenderConfig{URL: os.Getenv("RENDER_URL"), Key: os.Getenv("RENDER_KEY")}
 
 	cfg.backupDir, cfg.backupHour = os.Getenv("BACKUP_DIR"), 3
@@ -283,6 +285,7 @@ func serve(ctx context.Context) error {
 		AllowedIPs:      cfg.allowedIPs,
 		TrustedProxies:  cfg.trustedProxies,
 		InsecureCookies: cfg.insecureCookies,
+		DesktopApp:      cfg.desktopApp,
 		Render:          cfg.render,
 		Backups: server.BackupConfig{
 			Dir:        cfg.backupDir,

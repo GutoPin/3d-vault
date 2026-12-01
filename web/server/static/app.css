@@ -594,3 +594,8 @@ ul.guide-steps { list-style: disc; }
 .project-card-facts .has-locks { color: var(--lock-other); }
 .project-card .name { font-weight: 600; }
 .project-card .sub { color: var(--muted); font-size: var(--fs-small); }
+
+/* Mi carpeta: enlace a la app de escritorio. */
+.desktop-app { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; margin-bottom: var(--gap); }
+.desktop-app h2 { display: flex; align-items: center; gap: 8px; }
+.desktop-app .sub { margin-top: 4px; color: var(--muted); }

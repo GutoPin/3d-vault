@@ -10,6 +10,14 @@
   </div>
 </div>
 
+{{if .Data}}<section class="panel desktop-app">
+  <div>
+    <h2>{{icon "monitor"}}App de escritorio</h2>
+    <p class="sub">Sincroniza sola, aunque no tengas el navegador abierto. Solo para Windows.</p>
+  </div>
+  <a class="btn primary" href="/descargar">{{icon "download"}}Descargar 3D-Vault</a>
+</section>
+{{end}}
 <p class="notice" id="sync-notice" role="status" hidden></p>
 <div class="notice warn pending-banner" id="pending-banner" role="status" hidden></div>
 <p class="notice warn" id="stale-locks" hidden></p>
