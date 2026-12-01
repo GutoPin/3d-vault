@@ -164,4 +164,3 @@ func checkCORS(ctx context.Context, session, origin string) error {
 	}
 	return nil
 }
-
