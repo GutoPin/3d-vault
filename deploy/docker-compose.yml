@@ -5,6 +5,9 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        # La app de escritorio que se baja de /descargar apunta a este servidor.
+        APP_SERVER: https://${DOMAIN:?Define DOMAIN en .env}
     restart: unless-stopped
     env_file: .env
     environment:
