@@ -6,6 +6,7 @@ del servidor en un solo flujo que se reanuda si se corta.
 """
 
 import base64
+import http.client
 import hashlib
 import json
 import os
@@ -437,7 +438,8 @@ class Vault:
                                     progress("Descargando", done, size)
                         if done >= size:
                             break
-                    except (urllib.error.URLError, TimeoutError, OSError) as err:
+                    # Un cuerpo cortado llega como IncompleteRead, que no es OSError.
+                    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
                         if isinstance(err, urllib.error.HTTPError) and err.code < 500:
                             raise self.api.error(err) from err
                     retries += 1

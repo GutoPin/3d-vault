@@ -70,6 +70,51 @@ class UploadTest(unittest.TestCase):
             os.remove(f.name)
 
 
+class Download(http.server.BaseHTTPRequestHandler):
+    """Sirve una versión; la primera respuesta se corta a la mitad."""
+
+    data = b""
+    ranges = []
+
+    def do_GET(self):
+        rng = self.headers.get("Range") or ""
+        Download.ranges.append(rng)
+        start = int(rng[6:-1]) if rng else 0
+        body = Download.data[start:]
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if len(Download.ranges) == 1:
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            self.connection.shutdown(2)
+            return
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class DownloadTest(unittest.TestCase):
+    def test_resumes_cut_download(self):
+        Download.data = os.urandom(3 << 20)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Download)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        old_sleep, vault.time.sleep = vault.time.sleep, lambda _s: None
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                v = vault.Vault(vault.Api(f"http://127.0.0.1:{srv.server_port}", "t", "pc", "PC"))
+                dest = os.path.join(tmp, "a.blend")
+                v._write(1, hashlib.sha256(Download.data).hexdigest(), len(Download.data), dest, None)
+                with open(dest, "rb") as f:
+                    self.assertEqual(f.read(), Download.data)
+                self.assertEqual(Download.ranges, ["", f"bytes={(3 << 20) // 2}-"])
+                self.assertEqual(os.listdir(tmp), ["a.blend"])
+        finally:
+            vault.time.sleep = old_sleep
+            srv.shutdown()
+
+
 class HelpersTest(unittest.TestCase):
     def test_code_round_trip(self):
         import base64
