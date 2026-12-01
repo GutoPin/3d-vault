@@ -105,7 +105,7 @@ func SetAutostart(enabled bool) error {
 	if err != nil {
 		return fmt.Errorf("buscar el programa: %w", err)
 	}
-	if err := key.SetStringValue(runValue, `"`+exe+`"`); err != nil {
+	if err := key.SetStringValue(runValue, `"`+exe+`" `+BackgroundFlag); err != nil {
 		return fmt.Errorf("modificar el registro: %w", err)
 	}
 	return nil

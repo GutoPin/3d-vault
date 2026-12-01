@@ -1,0 +1,192 @@
+// Prueba de punta a punta de la app de escritorio: dos apps (dos PCs) contra un
+// servidor real con el Drive falso, manejadas desde su ventana local en Chromium.
+// Fuera de Windows la ventana es una página del navegador; el motor es el mismo.
+//
+// Uso: make e2e-desktop. Con SHOTS=carpeta guarda capturas de cada pantalla.
+import { chromium } from 'playwright-core';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import assert from 'node:assert/strict';
+
+const REPO = resolve(import.meta.dirname, '../..');
+const PW = `${process.env.HOME}/.cache/ms-playwright`;
+const CHROME = process.env.CHROME || `${PW}/${readdirSync(PW).filter((d) => /^chromium-\d+$/.test(d)).sort().pop()}/chrome-linux64/chrome`;
+const PORT = 18081;
+const BASE = `http://127.0.0.1:${PORT}`;
+const SHOTS = process.env.SHOTS;
+const tmp = mkdtempSync(join(tmpdir(), '3dvault-desktop-e2e-'));
+const procs = [];
+
+const drive = spawn(join(REPO, 'bin/drivefake'), [], { stdio: ['ignore', 'pipe', 'inherit'] });
+procs.push(drive);
+const DRIVE = await new Promise((ok) => drive.stdout.once('data', (d) => ok(String(d).trim())));
+const env = {
+  ...process.env, SECRET_KEY: 'x'.repeat(48), DATA_DIR: join(tmp, 'server'), LISTEN_ADDR: `127.0.0.1:${PORT}`, INSECURE_COOKIES: 'true',
+  GOOGLE_DRIVE_OAUTH_CLIENT_ID: 'id', GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: 'secreto', GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN: 'refresh',
+  GOOGLE_DRIVE_FOLDER_ID: 'carpeta-3dvault', GOOGLE_DRIVE_API_BASE: DRIVE, GOOGLE_DRIVE_TOKEN_URL: `${DRIVE}/token`,
+};
+mkdirSync(env.DATA_DIR);
+const SERVER = join(REPO, 'bin/3dvault-server');
+execFileSync(SERVER, ['create-admin', '--username', 'guto', '--name', 'Guto'], { env, input: 'contraseña-larga-1\n' });
+procs.push(spawn(SERVER, ['serve'], { env, stdio: ['ignore', 'ignore', 'inherit'] }));
+for (let i = 0; i < 50; i++) {
+  try { if ((await fetch(`${BASE}/healthz`)).ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+// Proyecto y segunda usuaria, como lo haría el admin en la web.
+{
+  const login = await fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'guto', password: 'contraseña-larga-1' }) });
+  const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const h = { Cookie: cookie, Origin: BASE };
+  const project = await fetch(`${BASE}/api/projects`, { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Camiones', description: '' }) });
+  assert.ok(project.ok, `crear proyecto: ${project.status}`);
+  const user = await fetch(`${BASE}/admin/users`, { method: 'POST', headers: h, redirect: 'manual', body: new URLSearchParams({ username: 'ana', display_name: 'Ana', password: 'contraseña-larga-2' }) });
+  assert.ok(user.status < 400, `crear usuaria: ${user.status}`);
+}
+
+// app arranca una app de escritorio con su propia carpeta de datos y su HOME.
+async function app(name) {
+  const home = join(tmp, name);
+  mkdirSync(home);
+  const p = spawn(join(REPO, 'bin/3dvault-desktop'), ['-sin-ventana', '-datos', join(home, 'datos')], { env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+  procs.push(p);
+  const url = await new Promise((ok) => p.stdout.once('data', (d) => ok(String(d).trim())));
+  return { url, root: join(home, '3D-Vault') };
+}
+
+const browser = await chromium.launch({ executablePath: CHROME });
+const errors = [];
+
+async function window(name, user, pass) {
+  const { url, root } = await app(name);
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && !/422/.test(m.text()) && errors.push(`${name}: ${m.text()}`));
+  await page.addInitScript(() => new MutationObserver(() => document.querySelector('dialog.ask-dialog[open] button[value=ok]')?.click())
+    .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] }));
+  await page.goto(url);
+  assert.ok(!page.url().includes('k='), 'el secreto sigue en la barra de direcciones');
+  await page.waitForSelector('#login:not([hidden])');
+  if (name === 'a') await shot(page, 'entrar');
+  await page.click('#login summary');
+  await page.fill('#server', BASE);
+  await page.fill('#username', user);
+  await page.fill('#password', pass);
+  await page.click('#login-form button[type=submit]');
+  await page.waitForSelector('#app:not([hidden])');
+  // Primera vez: lleva a elegir proyectos.
+  await page.waitForSelector('[data-view=proyectos]:not([hidden]) #projects input');
+  await page.check('#projects input');
+  if (name === 'a') await shot(page, 'proyectos');
+  await page.click('#projects-form button[type=submit]');
+  await toast(page, /Los proyectos elegidos se bajan/);
+  return { page, root, file: (rel) => join(root, 'Camiones', rel) };
+}
+
+async function toast(page, re) {
+  await page.waitForFunction((src) => [...document.querySelectorAll('.toast')].some((t) => new RegExp(src).test(t.textContent)), re.source, { timeout: 30000 });
+}
+
+async function shot(page, name) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300); // que terminen las transiciones de color
+    await page.screenshot({ path: join(SHOTS, `${name}-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+async function waitFor(what, fn, timeout = 40000) {
+  for (const end = Date.now() + timeout; Date.now() < end; await new Promise((r) => setTimeout(r, 400))) {
+    if (await fn()) return;
+  }
+  throw new Error(`No pasó a tiempo: ${what}`);
+}
+
+// syncUntil pulsa «Sincronizar ahora» hasta que se cumple la condición: el motor
+// espera a que un archivo lleve unos segundos sin cambiar antes de leerlo.
+async function syncUntil(w, what, fn) {
+  await waitFor(what, async () => {
+    await w.page.goto(w.page.url().replace(/#.*$/, '') + '#inicio');
+    await w.page.click('[data-act=sync]').catch(() => {});
+    return fn();
+  });
+}
+
+const run = async () => {
+  const a = await window('a', 'guto', 'contraseña-larga-1');
+  const b = await window('b', 'ana', 'contraseña-larga-2');
+
+  // A crea un archivo y lo sube desde Cambios, con casilla y comentario.
+  const v1 = randomBytes(3 << 20);
+  mkdirSync(join(a.root, 'Camiones', 'modelos'), { recursive: true });
+  writeFileSync(a.file('modelos/camion.blend'), v1);
+  await syncUntil(a, 'A ve el archivo nuevo', async () => (await a.page.locator('#count-cambios').textContent()) === '1');
+  await shot(a.page, 'inicio-pendiente');
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#cambios');
+  await a.page.check('input[data-key]');
+  await a.page.fill('#comment', 'Primera versión');
+  await shot(a.page, 'cambios');
+  await a.page.click('#commit-btn');
+  await toast(a.page, /1 archivo subido/);
+  await a.page.waitForSelector('.big-empty');
+
+  // B lo recibe solo.
+  await syncUntil(b, 'B recibe la v1', () => existsSync(b.file('modelos/camion.blend')) && readFileSync(b.file('modelos/camion.blend')).equals(v1));
+
+  // B bloquea, edita y sube marcando «liberar».
+  await b.page.goto(b.page.url().replace(/#.*$/, '') + '#archivos');
+  await b.page.click('[data-act=lock]');
+  await toast(b.page, /Bloqueado/);
+  await b.page.waitForSelector('[data-act=unlock]');
+  await shot(b.page, 'archivos');
+  const v2 = randomBytes(3 << 20);
+  chmodSync(b.file('modelos/camion.blend'), 0o644);
+  writeFileSync(b.file('modelos/camion.blend'), v2);
+  await syncUntil(b, 'B ve su cambio', async () => (await b.page.locator('#count-cambios').textContent()) === '1');
+  await b.page.goto(b.page.url().replace(/#.*$/, '') + '#cambios');
+  await b.page.click('#pick-all');
+  await b.page.fill('#comment', 'Ruedas');
+  await b.page.click('#commit-btn');
+  await toast(b.page, /1 archivo subido/);
+
+  // A recibe la v2 y ve que nadie lo tiene bloqueado.
+  await syncUntil(a, 'A recibe la v2', () => readFileSync(a.file('modelos/camion.blend')).equals(v2));
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
+  await a.page.waitForSelector('[data-act=lock]');
+
+  // Un borrado en A queda pendiente y se recupera desde Cambios.
+  const { rmSync } = await import('node:fs');
+  rmSync(a.file('modelos/camion.blend'));
+  await syncUntil(a, 'A ve el borrado', async () => (await a.page.locator('#count-cambios').textContent()) === '1');
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#cambios');
+  await shot(a.page, 'cambios-borrado');
+  await a.page.click('[data-act=recover]');
+  await toast(a.page, /Recuperado/);
+  assert.ok(readFileSync(a.file('modelos/camion.blend')).equals(v2));
+
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#inicio');
+  await shot(a.page, 'inicio');
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#ajustes');
+  await shot(a.page, 'ajustes');
+  await a.page.setViewportSize({ width: 600, height: 760 });
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
+  await shot(a.page, 'archivos-angosta');
+
+  assert.deepEqual(errors, []);
+};
+
+try {
+  await run();
+  console.log('Todo bien.');
+} finally {
+  await browser.close();
+  for (const p of procs) p.kill();
+}

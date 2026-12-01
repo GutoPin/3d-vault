@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build-server build-drivefake build-agent-windows build-measure check test-web e2e test-blender test-blender-e2e guia-pdf
+.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop build-measure check test-web e2e test-blender test-blender-e2e guia-pdf
 
 # Limitado a 2 núcleos y prioridad baja: la máquina de desarrollo es modesta.
 LIMITS := GOMAXPROCS=2 nice -n 19
@@ -19,8 +19,18 @@ vet:
 build-server:
 	$(GOBUILD) -o bin/3dvault-server ./cmd/3dvault-server
 
-build-agent-windows:
-	GOOS=windows GOARCH=amd64 $(GOBUILD) -o bin/3dvault-sync.exe ./cmd/3dvault-sync
+build-desktop:
+	$(GOBUILD) -o bin/3dvault-desktop ./cmd/3dvault-desktop
+
+# La app de escritorio para Windows. -H windowsgui: sin consola negra detrás.
+# SERVER fija la dirección que se propone al entrar.
+VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
+SERVER ?= https://3drepositorio.codeadevelopment.com
+build-desktop-windows:
+	GOOS=windows GOARCH=amd64 $(GOBUILD) -trimpath -ldflags="-s -w -H windowsgui -X main.version=$(VERSION) -X main.defaultServer=$(SERVER)" -o bin/3D-Vault.exe ./cmd/3dvault-desktop
+
+e2e-desktop: build-server build-drivefake build-desktop
+	cd web/e2e && npm ci --silent && nice -n 19 node desktop.e2e.mjs
 
 # Google Drive falso para las pruebas de extremo a extremo.
 build-drivefake:

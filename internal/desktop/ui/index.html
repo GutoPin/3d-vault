@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D-Vault</title>
+<link rel="icon" href="/static/app/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/ui/desktop.css">
+<script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <nav class="sidebar" aria-label="Principal">
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cube-face" d="M12 12.5 20 8v8.8l-8 4.7z"/><path class="cube-edge" d="M12 2.8 20 8v8.8l-8 4.7-8-4.7V8zM4 8l8 4.5L20 8M12 12.5v9"/></svg>3D-Vault</span>
+    <a class="nav-item" href="#inicio" data-tab="inicio"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#activity"></use></svg>Inicio</a>
+    <a class="nav-item" href="#cambios" data-tab="cambios"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#upload"></use></svg>Cambios<span class="count" id="count-cambios" hidden></span></a>
+    <a class="nav-item" href="#archivos" data-tab="archivos"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#folder"></use></svg>Archivos</a>
+    <a class="nav-item" href="#proyectos" data-tab="proyectos"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#package"></use></svg>Proyectos</a>
+    <a class="nav-item" href="#ajustes" data-tab="ajustes"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#settings"></use></svg>Ajustes</a>
+    <div class="bottom">
+      <p class="who" id="who"></p>
+      <button class="btn" type="button" data-act="open-root"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#folder"></use></svg>Abrir carpeta</button>
+    </div>
+  </nav>
+  <main id="main">
+    <section data-view="inicio">
+      <div class="hero" id="hero"></div>
+      <div id="errors"></div>
+      <div class="ledger-head"><h2>Lo último</h2></div>
+      <ul class="panel activity" id="activity"></ul>
+    </section>
+
+    <section data-view="cambios" hidden>
+      <div class="title-row"><div><h1>Cambios</h1><p class="sub">Lo que hay en esta PC y no en 3D-Vault. Marca lo que quieres subir.</p></div></div>
+      <div id="changes"></div>
+      <form class="panel commit" id="commit" hidden>
+        <div class="field">
+          <label for="comment">¿Qué cambiaste?</label>
+          <input class="input" id="comment" maxlength="500" required placeholder="Por ejemplo: ruedas nuevas">
+        </div>
+        <label class="check"><input type="checkbox" id="release" checked> Liberar los bloqueos al terminar</label>
+        <button class="btn primary big" type="submit" id="commit-btn"></button>
+      </form>
+    </section>
+
+    <section data-view="archivos" hidden>
+      <div class="title-row"><div><h1>Archivos</h1><p class="sub" id="files-sub"></p></div>
+        <input class="input" type="search" id="filter" placeholder="Buscar archivo" aria-label="Buscar archivo"></div>
+      <div id="files"></div>
+    </section>
+
+    <section data-view="proyectos" hidden>
+      <div class="title-row"><div><h1>Proyectos</h1><p class="sub">Marca los que quieres tener en esta PC. Se bajan enteros.</p></div>
+        <button class="btn" type="button" data-act="refresh"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"></use></svg>Actualizar lista</button></div>
+      <form class="panel" id="projects-form">
+        <ul class="project-list" id="projects"></ul>
+        <div class="form-foot"><button class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#check"></use></svg>Guardar</button></div>
+      </form>
+    </section>
+
+    <section data-view="ajustes" hidden>
+      <div class="title-row"><div><h1>Ajustes</h1></div></div>
+      <form class="panel settings" id="root-form">
+        <div class="field">
+          <label for="root">Carpeta de 3D-Vault en esta PC</label>
+          <input class="input" id="root" required>
+          <span class="hint">Si la cambias, lo que ya está se mueve a la nueva. Tiene que ser una carpeta que todavía no exista.</span>
+        </div>
+        <div class="form-foot"><button class="btn" type="submit">Cambiar carpeta</button></div>
+      </form>
+      <div class="panel settings">
+        <label class="check" id="autostart-row" hidden><input type="checkbox" id="autostart"> Abrir 3D-Vault al encender la PC (recomendado: así recibe los cambios aunque no abras la ventana)</label>
+        <label class="check"><input type="checkbox" id="paused"> Pausar la sincronización</label>
+        <p class="hint" id="server-line"></p>
+        <div class="form-foot gap"><button class="btn" type="button" data-act="relogin">Entrar con otra cuenta</button><button class="btn danger" type="button" data-act="quit">Cerrar 3D-Vault</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<main class="login" id="login" hidden>
+  <form class="panel" id="login-form">
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cube-face" d="M12 12.5 20 8v8.8l-8 4.7z"/><path class="cube-edge" d="M12 2.8 20 8v8.8l-8 4.7-8-4.7V8zM4 8l8 4.5L20 8M12 12.5v9"/></svg>3D-Vault</span>
+    <p class="sub">Entra con tu usuario de 3D-Vault.</p>
+    <div class="field"><label for="username">Usuario</label><input class="input" id="username" autocomplete="username" required></div>
+    <div class="field"><label for="password">Contraseña</label><input class="input" id="password" type="password" autocomplete="current-password" required></div>
+    <details><summary>Servidor</summary><div class="field"><label for="server">Dirección</label><input class="input" id="server" placeholder="https://..."></div></details>
+    <button class="btn primary big" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#log-in"></use></svg>Entrar</button>
+  </form>
+</main>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

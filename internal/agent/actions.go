@@ -611,3 +611,21 @@ func (e *Engine) SetProjectSelection(ctx context.Context, selected []int64) erro
 	e.Wake()
 	return nil
 }
+
+// Config devuelve la configuración guardada en esta PC.
+func (e *Engine) Config(ctx context.Context) (Config, error) { return e.store.LoadConfig(ctx) }
+
+// Projects devuelve los proyectos conocidos, sin consultar el servidor.
+func (e *Engine) Projects(ctx context.Context) ([]Project, error) { return e.store.Projects(ctx) }
+
+// Conflicts devuelve las copias apartadas que el usuario aún no revisó.
+func (e *Engine) Conflicts(ctx context.Context) ([]Conflict, error) { return e.store.Conflicts(ctx) }
+
+// DismissConflict quita el aviso de una copia apartada. La copia no se toca.
+func (e *Engine) DismissConflict(ctx context.Context, id int64) error {
+	return e.store.DismissConflict(ctx, id)
+}
+
+// BackgroundFlag es el argumento con el que el inicio de sesión arranca la app:
+// sincroniza sin abrir la ventana.
+const BackgroundFlag = "-segundo-plano"
