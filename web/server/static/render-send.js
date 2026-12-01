@@ -1,6 +1,7 @@
 // «Enviar a render»: manda la escena con todo lo que usa a la página de render.
 // Antes dice qué se manda y qué falta. Allí se eligen frames y máquinas: desde
 // aquí nunca se alquila nada.
+import { toast } from './ui.js';
 
 const fmtBytes = (n) => {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -118,7 +119,7 @@ document.addEventListener('click', async (e) => {
   try {
     open(btn.dataset.renderSend, await call('GET', `/api/assets/${btn.dataset.renderSend}/render`));
   } catch (err) {
-    alert(err.message);
+    toast(err.message, 'error');
   } finally {
     btn.disabled = false;
   }

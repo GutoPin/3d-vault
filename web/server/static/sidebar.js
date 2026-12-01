@@ -4,6 +4,7 @@
 // borrar carpetas. Mi carpeta las crea o borra también en el disco de cada PC.
 //
 // Qué está desplegado se recuerda en este navegador (localStorage).
+import { toast } from './ui.js';
 
 import { deleteFolder, renameFolder } from './folder-actions.js';
 
@@ -282,7 +283,7 @@ document.querySelector('.sidebar')?.addEventListener('click', async (e) => {
     const done = ren ? await renameFolder(tree.id, ren.dataset.renameFolder) : await deleteFolder(tree.id, del.dataset.deleteFolder);
     if (done) await tree.afterChange();
   } catch (err) {
-    alert(err.message);
+    toast(err.message, 'error');
   }
 });
 

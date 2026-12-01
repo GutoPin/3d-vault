@@ -46,6 +46,7 @@ func loadPages() (*pageSet, error) {
 		"when":          func(t time.Time) string { return formatWhen(t, time.Now()) },
 		"linkKind":      linkKind,
 		"plural":        plural,
+		"icon":          icon,
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
 	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices"} {
@@ -106,6 +107,8 @@ type pageData struct {
 	Active        string
 	ActiveProject int64
 	Error         string
+	// Flash es el aviso de éxito de la acción anterior (ver flash.go).
+	Flash string
 	// DiskAlert avisa a los admins de que queda poco disco.
 	DiskAlert *diskAlert
 	Data      any
@@ -129,6 +132,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		if user.IsAdmin {
 			page.DiskAlert = s.diskAlert()
 		}
+		page.Flash = s.takeFlash(w, r)
 	}
 
 	var buf bytes.Buffer
@@ -403,6 +407,7 @@ func (s *Server) webCreateProject(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, "Proyecto creado.")
 	http.Redirect(w, r, "/projects/"+strconv.FormatInt(project.ID, 10), http.StatusSeeOther)
 }
 
@@ -696,7 +701,7 @@ func historyNote(head int64) string {
 
 // assetAction ejecuta una acción de la ficha y vuelve a mostrarla. Si una regla la
 // rechaza, muestra el motivo en la misma ficha.
-func (s *Server) assetAction(w http.ResponseWriter, r *http.Request, action func(id int64) error) {
+func (s *Server) assetAction(w http.ResponseWriter, r *http.Request, done string, action func(id int64) error) {
 	if err := parseForm(w, r); err != nil {
 		s.webFail(w, r, err)
 		return
@@ -715,6 +720,7 @@ func (s *Server) assetAction(w http.ResponseWriter, r *http.Request, action func
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, done)
 	target := "/assets/" + strconv.FormatInt(id, 10)
 	// Mi cuenta libera bloqueos con este mismo formulario y pide volver allí.
 	if next := r.PostForm.Get("next"); next != "" {
@@ -724,20 +730,20 @@ func (s *Server) assetAction(w http.ResponseWriter, r *http.Request, action func
 }
 
 func (s *Server) webLock(w http.ResponseWriter, r *http.Request) {
-	s.assetAction(w, r, func(id int64) error {
+	s.assetAction(w, r, "Bloqueado: solo tú puedes subir este archivo.", func(id int64) error {
 		_, err := s.svc.Lock(r.Context(), webActor(r), id, false)
 		return err
 	})
 }
 
 func (s *Server) webUnlock(w http.ResponseWriter, r *http.Request) {
-	s.assetAction(w, r, func(id int64) error {
+	s.assetAction(w, r, "Bloqueo liberado: otros ya pueden editarlo.", func(id int64) error {
 		return s.svc.Unlock(r.Context(), webActor(r), id, r.PostForm.Get("force") == "1")
 	})
 }
 
 func (s *Server) webRestore(w http.ResponseWriter, r *http.Request) {
-	s.assetAction(w, r, func(id int64) error {
+	s.assetAction(w, r, "Versión "+chi.URLParam(r, "n")+" restaurada: ahora es la última.", func(id int64) error {
 		number, err := pathID(r, "n")
 		if err != nil {
 			return err
@@ -784,7 +790,7 @@ func (s *Server) renderUsers(w http.ResponseWriter, r *http.Request, status int,
 }
 
 // userAction ejecuta una acción de administración y vuelve a la lista.
-func (s *Server) userAction(w http.ResponseWriter, r *http.Request, keep usersData, action func() error) {
+func (s *Server) userAction(w http.ResponseWriter, r *http.Request, keep usersData, done string, action func() error) {
 	if err := action(); err != nil {
 		var ruleErr *rules.Error
 		if errors.As(err, &ruleErr) {
@@ -794,6 +800,7 @@ func (s *Server) userAction(w http.ResponseWriter, r *http.Request, keep usersDa
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, done)
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }
 
@@ -811,7 +818,7 @@ func (s *Server) webCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	// La contraseña no se devuelve al formulario.
 	keep := usersData{FormUsername: in.Username, FormDisplayName: in.DisplayName, FormAdmin: in.IsAdmin}
-	s.userAction(w, r, keep, func() error {
+	s.userAction(w, r, keep, "Usuario creado.", func() error {
 		_, err := s.svc.CreateUser(r.Context(), user.ID, in)
 		return err
 	})
@@ -828,7 +835,7 @@ func (s *Server) webSetActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := currentUser(r)
-	s.userAction(w, r, usersData{}, func() error {
+	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
 		return s.svc.SetActive(r.Context(), user.ID, id, r.PostForm.Get("active") == "1")
 	})
 }
@@ -844,7 +851,7 @@ func (s *Server) webSetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := currentUser(r)
-	s.userAction(w, r, usersData{}, func() error {
+	s.userAction(w, r, usersData{}, "Contraseña cambiada.", func() error {
 		return s.svc.SetPassword(r.Context(), user.ID, id, r.PostForm.Get("password"))
 	})
 }

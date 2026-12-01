@@ -19,9 +19,9 @@
           <td data-label="En">{{.Asset.Lock.ClientName}}</td>
           <td data-label="Desde">{{when .Asset.Lock.LockedAt}}{{if .Days}} <span class="pill warn">Hace {{.Days}} días</span>{{end}}</td>
           <td class="row-actions">
-            <form method="post" action="/admin/locks/{{.Asset.ID}}/unlock">
-              {{if eq .Asset.Lock.UserID $.User.ID}}<button class="text-action" type="submit">Liberar</button>
-              {{else}}<button class="text-action" type="submit" title="{{.Asset.Lock.DisplayName}} podría tener cambios sin subir">Forzar desbloqueo</button>{{end}}
+            <form method="post" action="/admin/locks/{{.Asset.ID}}/unlock"{{if ne .Asset.Lock.UserID $.User.ID}} data-confirm="{{.Asset.Lock.DisplayName}} podría tener cambios sin subir. ¿Forzar el desbloqueo?"{{end}}>
+              {{if eq .Asset.Lock.UserID $.User.ID}}<button class="text-action" type="submit">{{icon "lock-open"}}Liberar</button>
+              {{else}}<button class="text-action" type="submit">{{icon "lock-open"}}Forzar desbloqueo</button>{{end}}
             </form>
           </td>
         </tr>

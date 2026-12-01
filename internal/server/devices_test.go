@@ -63,3 +63,25 @@ func TestDownloadsAreMappedByDevice(t *testing.T) {
 	resp, body = admin.post("/admin/devices", url.Values{"client_id": {"pc-juan"}, "kind": {"otro"}}, nil)
 	wantPage(t, resp, body, http.StatusUnprocessableEntity, "no es válido")
 }
+
+// Cada acción de la web dice qué pasó, una sola vez.
+func TestActionsShowFeedbackOnce(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	project := e.newProject()
+	created := e.newAsset(project.ID, "a.blend")
+	juan := e.newBrowser()
+	juan.login("juan")
+	asset := fmt.Sprintf("/assets/%d", created.Asset.ID)
+
+	resp, body := juan.post(asset+"/lock", url.Values{}, nil)
+	wantPage(t, resp, body, http.StatusSeeOther)
+	resp, body = juan.get(asset)
+	wantPage(t, resp, body, http.StatusOK, `<div class="toast ok" role="status">`, "Bloqueado: solo tú puedes subir este archivo.")
+	resp, body = juan.get(asset)
+	wantPage(t, resp, body, http.StatusOK)
+	if strings.Contains(body, "Bloqueado: solo tú") {
+		t.Fatal("el aviso debe mostrarse una sola vez")
+	}
+}

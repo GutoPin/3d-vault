@@ -41,6 +41,9 @@ async function pc(user, pass) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   page.on('dialog', (d) => d.accept());
+  // Las preguntas de ui.js (ask) son un <dialog>: se aceptan igual que un confirm().
+  await page.addInitScript(() => new MutationObserver(() => document.querySelector('dialog.ask-dialog[open] button[value=ok]')?.click())
+    .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] }));
   page.on('pageerror', (e) => errors.push(`${user}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${user}: ${m.text()}`));
   await page.goto(`${BASE}/login`);

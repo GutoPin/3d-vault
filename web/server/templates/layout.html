@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/htmx.min.js" defer></script>
+<script type="module" src="/static/ui.js"></script>
 <script type="module" src="/static/sidebar.js"></script>
 </head>
 <body>
@@ -26,11 +27,11 @@
     <label class="btn ghost close-menu" for="menu">Cerrar</label>
     <a class="brand" href="/">{{template "brand"}}3D-Vault</a>
     <form class="side-search" method="get" action="/search" role="search"><input class="input" type="search" name="q" placeholder="Buscar archivos" aria-label="Buscar archivos en todos los proyectos"></form>
-    <a class="nav-item" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>Mi carpeta</a>
-    <a class="nav-item" href="/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>Actividad</a>
-    <a class="nav-item" href="/guia"{{if eq .Active "guide"}} aria-current="page"{{end}}>Guía</a>
+    <a class="nav-item" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>{{icon "folder-sync"}}Mi carpeta</a>
+    <a class="nav-item" href="/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>{{icon "activity"}}Actividad</a>
+    <a class="nav-item" href="/guia"{{if eq .Active "guide"}} aria-current="page"{{end}}>{{icon "book-open"}}Guía</a>
     <div class="group-label">Proyectos</div>
-    <a class="nav-item" href="/"{{if eq .Active "projects"}} aria-current="page"{{end}}>Todos los proyectos</a>
+    <a class="nav-item" href="/"{{if eq .Active "projects"}} aria-current="page"{{end}}>{{icon "package"}}Todos los proyectos</a>
     {{range .Projects}}<div class="nav-project" data-project="{{.ID}}"{{if eq $.ActiveProject .ID}} data-active{{end}}>
       <div class="nav-row">
         <button class="tree-twisty" type="button" aria-expanded="false" aria-controls="arbol-{{.ID}}" aria-label="Ver las carpetas de {{.Name}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
@@ -41,21 +42,22 @@
     </div>
     {{end}}
     {{if .User.IsAdmin}}<div class="group-label">Administración</div>
-    <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>Usuarios</a>
-    <a class="nav-item" href="/admin/locks"{{if eq .Active "locks"}} aria-current="page"{{end}}>Bloqueos</a>
-    <a class="nav-item" href="/admin/devices"{{if eq .Active "devices"}} aria-current="page"{{end}}>Equipos</a>
-    <a class="nav-item" href="/admin/storage"{{if eq .Active "storage"}} aria-current="page"{{end}}>Espacio</a>{{end}}
+    <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>{{icon "users"}}Usuarios</a>
+    <a class="nav-item" href="/admin/locks"{{if eq .Active "locks"}} aria-current="page"{{end}}>{{icon "lock"}}Bloqueos</a>
+    <a class="nav-item" href="/admin/devices"{{if eq .Active "devices"}} aria-current="page"{{end}}>{{icon "monitor"}}Equipos</a>
+    <a class="nav-item" href="/admin/storage"{{if eq .Active "storage"}} aria-current="page"{{end}}>{{icon "hard-drive"}}Espacio</a>{{end}}
     <div class="bottom user-row">
       <a class="who" href="/account"{{if eq .Active "account"}} aria-current="page"{{end}}>{{.User.DisplayName}}<span>Mi cuenta</span></a>
-      <form method="post" action="/logout"><button class="btn" type="submit">Salir</button></form>
+      <form method="post" action="/logout"><button class="btn" type="submit">{{icon "log-out"}}Salir</button></form>
     </div>
   </nav>
   <main class="canvas">
     {{with .DiskAlert}}<p class="disk-alert" role="status">Queda poco espacio en Google Drive: {{formatBytes .Free}} libres ({{formatPercent .Percent}}). <a href="/admin/storage">Ver Espacio</a></p>{{end}}
-    {{if .Error}}<p class="notice" role="alert">{{.Error}}</p>{{end}}
+    {{if .Error}}<p class="notice" role="alert">{{icon "circle-alert"}} {{.Error}}</p>{{end}}
     {{template "content" .}}
   </main>
 </div>
+<div class="toasts" id="toasts" aria-live="polite">{{with .Flash}}<div class="toast ok" role="status">{{icon "circle-check"}}<span>{{.}}</span><button class="toast-close" type="button" aria-label="Cerrar aviso">{{icon "x"}}</button></div>{{end}}</div>
 {{- else -}}
 <main>{{template "content" .}}</main>
 {{- end}}

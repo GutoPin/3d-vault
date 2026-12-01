@@ -1,4 +1,5 @@
 // Interfaz de "Mi carpeta". La lógica de sincronización está en engine.js.
+import { ask } from '../ui.js';
 import { Api, ApiError, Project, folderSelection, folderTree, ignored, keyOf, underAny } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -421,7 +422,7 @@ function scheduleRender() {
   });
 }
 
-const confirmFirst = (n, bytes) => Promise.resolve(confirm(`Se descargarán ${n} archivo(s), ${formatBytes(bytes)} en total. ¿Empezar?`));
+const confirmFirst = (n, bytes) => ask(`Se descargarán ${n} archivo(s), ${formatBytes(bytes)} en total. ¿Empezar?`, { ok: 'Descargar' });
 
 // syncAll pone en cola una pasada completa. La promesa se cumple al terminar una
 // pasada que empezó después de la llamada, así quien espera ve lo último.
@@ -563,12 +564,12 @@ const actions = {
     notice('Bloqueado: ya puedes editarlo. Si lo tenías abierto en Blender, usa Archivo → Revertir antes de editar, por si cambió.', true);
   }),
   takeover: (engine, row) => run(async () => {
-    if (!confirm('El bloqueo está en otra PC tuya. Si allí hay cambios sin subir, quedarán solo en esa PC. ¿Traerlo aquí?')) return;
+    if (!await ask('El bloqueo está en otra PC tuya. Si allí hay cambios sin subir, quedarán solo en esa PC. ¿Traerlo aquí?', { ok: 'Traer el bloqueo' })) return;
     await engine.lock(row, true);
     notice('El bloqueo ahora es de esta PC.', true);
   }),
   unlock: (engine, row) => run(async () => {
-    if (row.status === 'changed' && !confirm('Tienes cambios sin subir en este archivo. Si lo liberas, otro podría subir encima. ¿Liberar igual?')) return;
+    if (row.status === 'changed' && !await ask('Tienes cambios sin subir en este archivo. Si lo liberas, otro podría subir encima. ¿Liberar igual?', { ok: 'Liberar', danger: true })) return;
     await engine.unlock(row);
     notice('Liberado.', true);
   }),
@@ -625,7 +626,7 @@ const actions = {
   }),
   restore: (engine, row) => run(() => engine.restoreMissing(row)),
   delete: (engine, row) => run(async () => {
-    if (!confirm(`¿Borrar ${row.asset.path} también en 3D-Vault? Desaparecerá de las PCs de todos. Queda en la Papelera del proyecto, desde donde se puede recuperar.`)) return;
+    if (!await ask(`¿Borrar ${row.asset.path} también en 3D-Vault? Desaparecerá de las PCs de todos. Queda en la Papelera del proyecto, desde donde se puede recuperar.`, { ok: 'Borrar', danger: true })) return;
     await engine.deleteOnServer(row);
     log(`${row.asset.path} se borró del servidor.`);
   }),
@@ -729,7 +730,7 @@ async function copyIn(dir, handle, prefix, keys) {
   }
   if (ignored(handle.name)) return;
   const exists = await dir.getFileHandle(handle.name).then(() => true, () => false);
-  if (exists && !confirm(`Ya hay un ${prefix}${handle.name} en la carpeta. ¿Reemplazarlo por el que arrastraste? Si tenía cambios sin subir, se perderán.`)) return;
+  if (exists && !await ask(`Ya hay un ${prefix}${handle.name} en la carpeta. ¿Reemplazarlo por el que arrastraste? Si tenía cambios sin subir, se perderán.`, { ok: 'Reemplazar', danger: true })) return;
   const file = await handle.getFile();
   const out = await (await dir.getFileHandle(handle.name, { create: true })).createWritable();
   await file.stream().pipeTo(out);

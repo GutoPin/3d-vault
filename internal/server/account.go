@@ -120,5 +120,6 @@ func (s *Server) webRevokeToken(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, "Conexión revocada: ese equipo ya no puede entrar con ella.")
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }

@@ -1,0 +1,93 @@
+// Respuesta visible a cada acción, en todas las páginas: avisos (toast), una
+// pregunta en un <dialog> en lugar de confirm() y botones que muestran que
+// están trabajando. Se carga desde layout.html.
+
+const OK_MS = 4000;
+
+function region() {
+  let box = document.getElementById('toasts');
+  if (!box) {
+    box = Object.assign(document.createElement('div'), { id: 'toasts', className: 'toasts' });
+    box.setAttribute('aria-live', 'polite');
+    document.body.append(box);
+  }
+  return box;
+}
+
+const svg = (name) => `<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg#${name}"></use></svg>`;
+
+// arm da a un aviso su botón de cerrar y, si es de éxito, lo quita solo. Los
+// errores se quedan hasta cerrarlos: hay que poder leerlos.
+function arm(t) {
+  const close = () => {
+    t.classList.add('leaving');
+    setTimeout(() => t.remove(), 200);
+  };
+  t.querySelector('.toast-close')?.addEventListener('click', close);
+  if (!t.classList.contains('error')) setTimeout(close, OK_MS);
+}
+
+// toast muestra un aviso. kind: 'ok' o 'error'.
+export function toast(message, kind = 'ok') {
+  const t = document.createElement('div');
+  t.className = `toast ${kind}`;
+  t.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  t.innerHTML = `${svg(kind === 'error' ? 'circle-alert' : 'circle-check')}<span></span><button class="toast-close" type="button" aria-label="Cerrar aviso">${svg('x')}</button>`;
+  t.querySelector('span').textContent = message;
+  region().append(t);
+  arm(t);
+}
+
+// ask pregunta antes de algo que no se deshace fácil. Resuelve true si se acepta.
+export function ask(message, { ok = 'Sí, seguir', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const box = document.createElement('dialog');
+    box.className = 'panel ask-dialog';
+    box.innerHTML = `<form method="dialog"><p></p><div class="form-foot"><button class="btn ghost" value="">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok"></button></div></form>`;
+    box.querySelector('p').textContent = message;
+    box.querySelector('[value=ok]').textContent = ok;
+    box.addEventListener('close', () => {
+      box.remove();
+      resolve(box.returnValue === 'ok');
+    });
+    document.body.append(box);
+    box.showModal();
+    box.querySelector('[value=ok]').focus();
+  });
+}
+
+document.querySelectorAll('.toasts .toast').forEach(arm);
+
+// Formularios: data-confirm pregunta antes de enviar, y el botón queda ocupado
+// hasta que llega la página siguiente, para que nadie haga clic dos veces sin
+// saber si funcionó. Los formularios que maneja su propio JS ya cancelan el envío.
+document.addEventListener('submit', async (e) => {
+  const form = e.target;
+  if (e.defaultPrevented || form.method !== 'post' || form.hasAttribute('hx-post')) return;
+  const button = e.submitter;
+  if (form.dataset.confirm && !form.dataset.confirmed) {
+    e.preventDefault();
+    if (await ask(form.dataset.confirm, { ok: button?.textContent.trim() || 'Sí, seguir', danger: button?.classList.contains('danger') })) {
+      form.dataset.confirmed = '1';
+      form.requestSubmit(button);
+    }
+    return;
+  }
+  delete form.dataset.confirmed;
+  if (form.dataset.busy) {
+    e.preventDefault();
+    return;
+  }
+  form.dataset.busy = '1';
+  button?.classList.add('busy');
+  button?.setAttribute('aria-busy', 'true');
+});
+
+// Al volver con «Atrás», el navegador restaura la página tal cual: se suelta.
+addEventListener('pageshow', () => {
+  document.querySelectorAll('form[data-busy]').forEach((f) => delete f.dataset.busy);
+  document.querySelectorAll('.busy').forEach((b) => {
+    b.classList.remove('busy');
+    b.removeAttribute('aria-busy');
+  });
+});

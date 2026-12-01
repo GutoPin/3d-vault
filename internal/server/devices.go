@@ -119,5 +119,6 @@ func (s *Server) webSetDeviceKind(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, "Equipo guardado.")
 	http.Redirect(w, r, "/admin/devices", http.StatusSeeOther)
 }

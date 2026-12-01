@@ -8,14 +8,14 @@
   </div>
   <div class="actions">
     {{if .Data.CanRelease}}
-    <form method="post" action="/assets/{{$asset.ID}}/unlock"><button class="btn" type="submit">Liberar</button></form>
+    <form method="post" action="/assets/{{$asset.ID}}/unlock"><button class="btn" type="submit">{{icon "lock-open"}}Liberar</button></form>
     {{else if .Data.CanForce}}
-    <form method="post" action="/assets/{{$asset.ID}}/unlock"><input type="hidden" name="force" value="1"><button class="btn" type="submit" title="{{$asset.Lock.DisplayName}} podría tener cambios sin subir">Forzar desbloqueo</button></form>
+    <form method="post" action="/assets/{{$asset.ID}}/unlock" data-confirm="{{$asset.Lock.DisplayName}} podría tener cambios sin subir. Si fuerzas el desbloqueo, para subirlos tendrá que volver a bloquearlo. ¿Forzar?"><input type="hidden" name="force" value="1"><button class="btn danger" type="submit">{{icon "lock-open"}}Forzar desbloqueo</button></form>
     {{else if not $asset.Lock}}
-    <form method="post" action="/assets/{{$asset.ID}}/lock"><button class="btn" type="submit">Bloquear</button></form>
+    <form method="post" action="/assets/{{$asset.ID}}/lock"><button class="btn primary" type="submit">{{icon "lock"}}Bloquear</button></form>
     {{end}}
     {{if and $asset.Lock (ne $asset.Lock.UserID $.User.ID)}}
-    <form method="post" action="/assets/{{$asset.ID}}/request-unlock"><button class="btn" type="submit" title="Le llega un aviso a {{$asset.Lock.DisplayName}}">Pedir que lo libere</button></form>
+    <form method="post" action="/assets/{{$asset.ID}}/request-unlock"><button class="btn" type="submit" title="Le llega un aviso a {{$asset.Lock.DisplayName}}">{{icon "hand"}}Pedir que lo libere</button></form>
     {{end}}
     {{if .Data.CanRender}}<button class="btn" type="button" data-render-send="{{$asset.ID}}">Enviar a render</button>{{end}}
     <a class="btn primary" href="/versions/{{$asset.HeadVersionID}}/download">Descargar v{{$asset.HeadVersion}}</a>
@@ -139,8 +139,8 @@
           <td class="n">{{when .CreatedAt}}</td>
           <td class="n">{{formatBytes .SizeBytes}}</td>
           <td class="row-actions">
-            <a class="text-action" href="/versions/{{.ID}}/download">Descargar</a>
-            {{if ne .Number $asset.HeadVersion}}<form method="post" action="/assets/{{$asset.ID}}/restore/{{.Number}}"><input type="hidden" name="base_version" value="{{$asset.HeadVersion}}"><button class="text-action" type="submit">Restaurar</button></form>{{end}}
+            <a class="text-action" href="/versions/{{.ID}}/download">{{icon "download"}}Descargar</a>
+            {{if ne .Number $asset.HeadVersion}}<form method="post" action="/assets/{{$asset.ID}}/restore/{{.Number}}" data-confirm="Se creará una versión nueva igual a la v{{.Number}}. No se borra nada. ¿Restaurar?"><input type="hidden" name="base_version" value="{{$asset.HeadVersion}}"><button class="text-action" type="submit">{{icon "rotate-ccw"}}Restaurar</button></form>{{end}}
           </td>
         </tr>
       {{end}}

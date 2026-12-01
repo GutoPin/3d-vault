@@ -1,5 +1,6 @@
 // Carpetas desde la página de un proyecto: crear, renombrar y borrar. Los
 // diálogos son los mismos que en el árbol del menú (folder-actions.js).
+import { toast } from './ui.js';
 import { deleteFolder, newFolder, renameFolder } from './folder-actions.js';
 
 const project = document.getElementById('web-upload')?.dataset.project;
@@ -16,7 +17,7 @@ if (project) {
           : await deleteFolder(project, del.dataset.deleteFolder);
       if (done) location.reload();
     } catch (err) {
-      alert(err.message);
+      toast(err.message, 'error');
     }
   });
 }

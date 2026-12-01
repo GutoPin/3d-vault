@@ -77,5 +77,6 @@ func (s *Server) webForceUnlock(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, "Bloqueo liberado.")
 	http.Redirect(w, r, "/admin/locks", http.StatusSeeOther)
 }

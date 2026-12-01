@@ -18,7 +18,7 @@
           <td>{{if .IsAdmin}}Administrador{{else}}Modelador{{end}}</td>
           <td>{{if .IsActive}}<span class="pill pos">Activo</span>{{else}}<span class="pill">Desactivado</span>{{end}}</td>
           <td class="row-actions">
-            <form method="post" action="/admin/users/{{.ID}}/active">
+            <form method="post" action="/admin/users/{{.ID}}/active"{{if .IsActive}} data-confirm="{{.DisplayName}} no podrá entrar hasta que la vuelvas a activar. ¿Desactivar?"{{end}}>
               <input type="hidden" name="active" value="{{if .IsActive}}0{{else}}1{{end}}">
               <button class="text-action" type="submit">{{if .IsActive}}Desactivar{{else}}Activar{{end}}</button>
             </form>

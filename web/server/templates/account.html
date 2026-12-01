@@ -57,7 +57,7 @@
           <td class="n" data-label="Creada:">{{when .CreatedAt}}</td>
           <td class="n" data-label="Último uso:">{{with .LastUsedAt}}{{when .}}{{else}}Nunca{{end}}</td>
           <td class="row-actions">
-            <form method="post" action="/account/tokens/{{.ID}}/revoke"><button class="text-action" type="submit">Revocar</button></form>
+            <form method="post" action="/account/tokens/{{.ID}}/revoke" data-confirm="Ese equipo dejará de poder entrar con esta conexión. ¿Revocarla?"><button class="text-action" type="submit">{{icon "x"}}Revocar</button></form>
           </td>
         </tr>
       {{end}}

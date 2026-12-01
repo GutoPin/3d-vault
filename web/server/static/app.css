@@ -266,7 +266,8 @@ td a.name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .strip .kept { fill: var(--active); }
 .strip .changed { fill: var(--accent); }
 .row-actions { white-space: nowrap; text-align: right; }
-.text-action { padding: 0; border: 0; background: none; font-weight: 500; cursor: pointer; text-underline-offset: 3px; }
+.text-action { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; text-underline-offset: 3px; }
+.row-actions form { display: inline; }
 .text-action:hover { text-decoration: underline; }
 .text-action + form, a.text-action + form { margin-left: 12px; }
 
@@ -544,3 +545,29 @@ ul.guide-steps { list-style: disc; }
 .folders-total { font-weight: 500; }
 .remote-note { color: var(--muted); }
 .ledger-head p .btn + .btn { margin-left: 8px; }
+
+/* ---------- iconos y respuesta a cada acción (ui.js) ---------- */
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-item .icon { color: var(--faint); }
+.nav-item[aria-current="page"] .icon, .nav-item:hover .icon { color: var(--text); }
+
+.toasts { position: fixed; z-index: 50; right: 20px; bottom: 20px; display: grid; gap: 8px; width: min(380px, calc(100vw - 40px)); }
+.toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 8px 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgb(10 10 10 / 0.14); animation: toast-in var(--t-ui) var(--ease-out); }
+.toast > .icon { width: 18px; height: 18px; margin-top: 1px; }
+.toast.ok > .icon { color: var(--positive); }
+.toast.error { border-color: var(--negative); }
+.toast.error > .icon { color: var(--negative); }
+.toast span { flex: 1; }
+.toast.leaving { opacity: 0; transform: translateY(6px); transition: opacity var(--t-ui) ease, transform var(--t-ui) ease; }
+.toast-close { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); cursor: pointer; }
+.toast-close:hover { background: var(--raised); color: var(--text); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Un botón enviado gira hasta que llega la página siguiente. */
+.btn.busy, .text-action.busy { position: relative; color: transparent !important; pointer-events: none; }
+.btn.busy::after, .text-action.busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border: 2px solid var(--muted); border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+.btn.primary.busy::after, .btn.danger.busy::after { border-color: var(--primary-ink); border-right-color: transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.ask-dialog p { margin: 0 0 16px; }
+.ask-dialog .form-foot { gap: 8px; }

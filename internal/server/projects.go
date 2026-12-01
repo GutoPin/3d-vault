@@ -53,5 +53,6 @@ func (s *Server) webRestoreProject(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	s.flash(w, "Proyecto recuperado.")
 	http.Redirect(w, r, "/projects/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 }
