@@ -14,6 +14,18 @@ function region() {
   return box;
 }
 
+// icon devuelve un icono del sprite como nodo, para armar la interfaz desde JS.
+export function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('class', 'icon');
+  s.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `/static/icons.svg#${name}`);
+  s.append(use);
+  return s;
+}
+
 const svg = (name) => `<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg#${name}"></use></svg>`;
 
 // arm da a un aviso su botón de cerrar y, si es de éxito, lo quita solo. Los

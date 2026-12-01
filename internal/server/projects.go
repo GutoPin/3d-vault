@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 
 	"3d-vault/internal/rules"
@@ -35,7 +34,8 @@ func (s *Server) webDeleteProject(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/?borrado="+url.QueryEscape(project.Name), http.StatusSeeOther)
+	s.flash(w, "Proyecto «"+project.Name+"» borrado. Se puede recuperar abajo, en Proyectos borrados.")
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // webRestoreProject recupera un proyecto borrado y abre su página.

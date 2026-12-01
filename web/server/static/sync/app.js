@@ -1,5 +1,5 @@
 // Interfaz de "Mi carpeta". La lógica de sincronización está en engine.js.
-import { ask } from '../ui.js';
+import { ask, icon } from '../ui.js';
 import { Api, ApiError, Project, folderSelection, folderTree, ignored, keyOf, underAny } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,14 +8,15 @@ const STALE_LOCK = 24 * 3600_000;
 const NEEDS_ME = new Set(['changed', 'new', 'moved', 'missing', 'error']);
 const EVENT_KINDS = ['asset_created', 'version_created', 'locked', 'unlocked', 'moved', 'deleted', 'folder_created', 'folder_deleted', 'folder_renamed'];
 
+// Cada estado tiene texto, icono y tono: verde al día, naranja por subir, rojo error.
 const STATUS = {
-  ok: 'Al día',
-  locked: 'Bloqueado por ti',
-  changed: 'Cambios sin subir',
-  new: 'Nuevo, sin subir',
-  missing: 'Borrado en tu PC: falta confirmar',
-  moved: 'Renombrado o movido',
-  error: 'Error',
+  ok: ['Al día', 'circle-check', 'pos'],
+  locked: ['Bloqueado por ti', 'lock', 'pos'],
+  changed: ['Cambios sin subir', 'upload', 'warn'],
+  new: ['Nuevo, sin subir', 'plus', 'warn'],
+  missing: ['Borrado en tu PC: falta confirmar', 'trash-2', 'warn'],
+  moved: ['Renombrado o movido', 'folder', 'warn'],
+  error: ['Error', 'circle-alert', 'neg'],
 };
 
 function formatBytes(n) {
@@ -151,8 +152,10 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+const ACTION_ICON = { upload: 'upload', lock: 'lock', unlock: 'lock-open', delete: 'trash-2', move: 'folder', request: 'hand', restore: 'download', takeover: 'lock' };
+
 function actionButton(label, action, pid, key, primary = false) {
-  return el('button', { class: primary ? 'btn primary' : 'btn', type: 'button', 'data-action': action, 'data-project': pid, 'data-key': key }, label);
+  return el('button', { class: primary ? 'btn primary' : 'btn', type: 'button', 'data-action': action, 'data-project': pid, 'data-key': key }, ACTION_ICON[action] && icon(ACTION_ICON[action]), label);
 }
 
 function rowActions(pid, row) {
@@ -189,17 +192,18 @@ function statusCell(row) {
       const left = Math.ceil((p.total - p.done) / speed);
       rate = ` · ${formatBytes(speed)}/s · ${left < 60 ? `${left} s` : `${Math.ceil(left / 60)} min`}`;
     }
-    return el('td', {}, `${p.action} ${Math.floor((100 * p.done) / p.total)} %${rate}`, el('progress', { max: p.total, value: p.done }));
+    return el('td', {}, el('span', { class: 'state busy-state' }, icon({ Subiendo: 'upload', Descargando: 'download' }[p.action] || 'search'), `${p.action} ${Math.floor((100 * p.done) / p.total)} %${rate}`), el('progress', { max: p.total, value: p.done }));
   }
-  let text = STATUS[row.status] || '';
+  let [text, mark, tone] = STATUS[row.status] || ['', null, ''];
   if (row.status === 'error') text = `Error: ${row.error}`;
   const lock = row.asset?.lock;
+  if (lock && !row.lockedByMe && row.status === 'ok') [mark, tone] = ['lock', 'other'];
   let owner = lock && !row.lockedByMe ? `Bloqueado por ${lock.display_name}${lock.user_id === ui.me.id ? ` en ${lock.client_name}` : ''}` : null;
   if (row.lockedByMe && row.status !== 'locked') owner = 'Bloqueado por ti';
   if (row.status === 'changed' && !lock) owner = 'Sin bloquear: bloquéalo para que nadie suba encima.';
   if (row.status === 'moved') owner = `Antes: ${row.from.asset.path}. Muévelo en el servidor para conservar su historial.`;
   if (row.outside) owner = `${owner ? `${owner}. ` : ''}Su carpeta no se sincroniza en esta PC: se quitará cuando lo subas y liberes.`;
-  return el('td', { class: row.status === 'error' ? 'sync-error' : '' }, text, owner && el('span', { class: 'sub' }, owner));
+  return el('td', { class: row.status === 'error' ? 'sync-error' : '' }, el('span', { class: `state ${tone}` }, mark && icon(mark), text), owner && el('span', { class: 'sub' }, owner));
 }
 
 // pendingCounts cuenta lo que hay en la PC y no en 3D-Vault: lo que se sube o

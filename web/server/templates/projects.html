@@ -7,28 +7,26 @@
 </div>
 
 {{with .Data.Restored}}<p class="notice ok" role="status">Proyecto recuperado: {{.}}.</p>{{end}}
-<div class="panel table-panel new-project-list">
-  {{if .Data.Projects}}
-  <div class="table-wrap">
-    <table class="stack-table">
-      <thead><tr><th>Proyecto</th><th class="n">Archivos</th><th class="n">Bloqueados</th><th class="n">Tamaño actual</th><th class="n">Última subida</th></tr></thead>
-      <tbody>
-      {{range .Data.Projects}}
-        <tr>
-          <td><a class="name" href="/projects/{{.ID}}">{{.Name}}</a>{{if .Description}}<span class="sub">{{.Description}}</span>{{end}}</td>
-          <td class="n" data-label="Archivos:">{{.Assets}}</td>
-          <td class="n" data-label="Bloqueados:">{{.Locked}}</td>
-          <td class="n" data-label="Tamaño:">{{formatBytes .TotalBytes}}</td>
-          <td class="n" data-label="Última subida:">{{if .LastUpload}}{{when .LastUpload}}{{else}}—{{end}}</td>
-        </tr>
-      {{end}}
-      </tbody>
-    </table>
-  </div>
-  {{else}}
-  <p class="empty">Todavía no hay proyectos. Crea el primero aquí abajo.</p>
+{{if .Data.Projects}}
+<ul class="project-cards">
+  {{range .Data.Projects}}
+  <li>
+    <a class="project-card" href="/projects/{{.ID}}">
+      <span class="project-card-head">{{icon "folder"}}<span class="name">{{.Name}}</span></span>
+      {{if .Description}}<span class="sub">{{.Description}}</span>{{end}}
+      <span class="project-card-facts">
+        <span title="Archivos">{{icon "file"}}{{.Assets}}</span>
+        <span title="Bloqueados"{{if .Locked}} class="has-locks"{{end}}>{{icon "lock"}}{{.Locked}}</span>
+        <span title="Tamaño">{{icon "hard-drive"}}{{formatBytes .TotalBytes}}</span>
+      </span>
+      <span class="sub">{{if .LastUpload}}Última subida {{when .LastUpload}}{{else}}Sin subidas todavía{{end}}</span>
+    </a>
+  </li>
   {{end}}
-</div>
+</ul>
+{{else}}
+<div class="panel"><p class="empty">Todavía no hay proyectos. Crea el primero aquí abajo.</p></div>
+{{end}}
 
 {{if .Data.Deleted}}
 <div class="ledger-head">
@@ -45,7 +43,7 @@
           <td><span class="name">{{.Name}}</span>{{if .Description}}<span class="sub">{{.Description}}</span>{{end}}</td>
           <td data-label="Borrado por:">{{.DeletedBy}}</td>
           <td class="n">{{with .DeletedAt}}{{when .}}{{end}}</td>
-          <td class="row-actions"><form method="post" action="/projects/{{.ID}}/recuperar"><button class="btn" type="submit">Recuperar</button></form></td>
+          <td class="row-actions"><form method="post" action="/projects/{{.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar</button></form></td>
         </tr>
       {{end}}
       </tbody>
@@ -68,7 +66,7 @@
       <label for="description">Descripción</label>
       <input class="input" id="description" name="description" maxlength="300" value="{{.Data.FormDescription}}">
     </div>
-    <div class="wide form-foot"><button class="btn primary" type="submit">Crear proyecto</button></div>
+    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear proyecto</button></div>
   </form>
 </section>
 {{end}}
