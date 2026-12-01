@@ -1,0 +1,68 @@
+{{define "content"}}
+<div class="title-row">
+  <div>
+    <h1>Equipos</h1>
+    <p class="sub">Desde qué equipos se bajan los archivos. Marca cada uno como de la empresa o personal.</p>
+  </div>
+</div>
+
+<div class="panel table-panel">
+  {{if .Data.Devices}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Equipo</th><th>Personas</th><th class="n">Descargas</th><th>Último uso</th><th>Tipo</th></tr></thead>
+      <tbody>
+      {{range .Data.Devices}}
+        <tr>
+          <td><a class="name" href="/admin/devices?equipo={{.ClientID}}">{{.Name}}</a><span class="sub">IP {{.LastIP}}</span></td>
+          <td data-label="Personas">{{.People}}</td>
+          <td class="n" data-label="Descargas">{{.Downloads}} · {{formatBytes .Bytes}}</td>
+          <td data-label="Último uso">{{when .LastSeen}}</td>
+          <td data-label="Tipo">
+            <form class="inline-form" method="post" action="/admin/devices">
+              <input type="hidden" name="client_id" value="{{.ClientID}}">
+              <select class="input" name="kind" aria-label="Tipo de {{.Name}}">
+                <option value=""{{if eq .Kind ""}} selected{{end}}>Sin marcar</option>
+                <option value="empresa"{{if eq .Kind "empresa"}} selected{{end}}>De la empresa</option>
+                <option value="personal"{{if eq .Kind "personal"}} selected{{end}}>Personal</option>
+              </select>
+              <button class="btn" type="submit">Guardar</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty">Todavía nadie bajó archivos.</p>
+  {{end}}
+</div>
+
+{{if .Data.Devices}}
+<div class="title-row">
+  <div>
+    <h2>{{if .Data.Filter}}Descargas en {{.Data.FilterOf}}{{else}}Últimas descargas{{end}}</h2>
+    {{if .Data.Filter}}<p class="sub"><a href="/admin/devices">Ver todos los equipos</a></p>{{end}}
+  </div>
+</div>
+<div class="panel table-panel">
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Archivo</th><th>Persona</th><th>Equipo</th><th class="n">Tamaño</th><th>Cuándo</th></tr></thead>
+      <tbody>
+      {{range .Data.Downloads}}
+        <tr>
+          <td><span class="name path">{{.What}}</span></td>
+          <td data-label="Persona">{{.Person}}</td>
+          <td data-label="Equipo">{{.DeviceName}} {{if eq .Kind "personal"}}<span class="pill warn">Personal</span>{{else if eq .Kind "empresa"}}<span class="pill pos">Empresa</span>{{end}}<span class="sub">IP {{.IP}}</span></td>
+          <td class="n" data-label="Tamaño">{{formatBytes .Bytes}}</td>
+          <td data-label="Cuándo">{{when .At}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{end}}

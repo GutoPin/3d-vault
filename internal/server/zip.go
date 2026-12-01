@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -53,7 +54,7 @@ func (s *Server) webProjectZip(w http.ResponseWriter, r *http.Request) {
 
 	entries := make([]zipEntry, len(assets))
 	for i, a := range assets {
-		entries[i] = zipEntry{name: a.Path, versionID: a.HeadVersionID}
+		entries[i] = zipEntry{name: a.Path, versionID: a.HeadVersionID, size: a.SizeBytes}
 	}
 	s.writeZip(w, r, project.Name+".zip", entries)
 }
@@ -61,10 +62,16 @@ func (s *Server) webProjectZip(w http.ResponseWriter, r *http.Request) {
 type zipEntry struct {
 	name      string
 	versionID int64
+	size      int64
 }
 
 // writeZip envía un .zip con una versión por entrada.
 func (s *Server) writeZip(w http.ResponseWriter, r *http.Request, filename string, entries []zipEntry) {
+	var total int64
+	for _, e := range entries {
+		total += e.size
+	}
+	s.recordDownload(w, r, fmt.Sprintf("%s (%s)", filename, plural(len(entries), "archivo", "archivos")), total)
 	// Sin Content-Length: si se corta, el navegador no puede darlo por bueno.
 	h := w.Header()
 	h.Set("Content-Type", "application/zip")

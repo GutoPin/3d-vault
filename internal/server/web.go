@@ -48,7 +48,7 @@ func loadPages() (*pageSet, error) {
 		"plural":        plural,
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
-	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash"} {
+	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices"} {
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(web.Files,
 			"server/templates/layout.html", "server/templates/"+name+".html")
 		if err != nil {
@@ -236,6 +236,8 @@ func (s *Server) webRoutes(r chi.Router) {
 			r.Get("/admin/storage", s.webStorage)
 			r.Get("/admin/locks", s.webLocks)
 			r.Post("/admin/locks/{id}/unlock", s.webForceUnlock)
+			r.Get("/admin/devices", s.webDevices)
+			r.Post("/admin/devices", s.webSetDeviceKind)
 		})
 	})
 }

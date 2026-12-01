@@ -45,7 +45,7 @@ func (s *Server) webLinkedZip(w http.ResponseWriter, r *http.Request) {
 	}
 	entries := make([]zipEntry, len(files))
 	for i, f := range files {
-		entries[i] = zipEntry{name: f.Folder + "/" + f.Asset.Path, versionID: f.Asset.HeadVersionID}
+		entries[i] = zipEntry{name: f.Folder + "/" + f.Asset.Path, versionID: f.Asset.HeadVersionID, size: f.Asset.SizeBytes}
 	}
 	name := strings.TrimSuffix(path.Base(files[0].Asset.Path), path.Ext(files[0].Asset.Path))
 	s.writeZip(w, r, name+" con enlaces.zip", entries)

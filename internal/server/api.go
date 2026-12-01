@@ -748,6 +748,7 @@ func (s *Server) streamVersion(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, err)
 		return
 	}
+	s.recordDownload(w, r, fmt.Sprintf("%s v%d", file.Path, file.Version.Number), file.Version.SizeBytes)
 	s.sendVersion(w, r, file, "application/octet-stream", "attachment")
 }
 

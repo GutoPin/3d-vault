@@ -43,6 +43,7 @@
     {{if .User.IsAdmin}}<div class="group-label">Administración</div>
     <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>Usuarios</a>
     <a class="nav-item" href="/admin/locks"{{if eq .Active "locks"}} aria-current="page"{{end}}>Bloqueos</a>
+    <a class="nav-item" href="/admin/devices"{{if eq .Active "devices"}} aria-current="page"{{end}}>Equipos</a>
     <a class="nav-item" href="/admin/storage"{{if eq .Active "storage"}} aria-current="page"{{end}}>Espacio</a>{{end}}
     <div class="bottom user-row">
       <a class="who" href="/account"{{if eq .Active "account"}} aria-current="page"{{end}}>{{.User.DisplayName}}<span>Mi cuenta</span></a>
