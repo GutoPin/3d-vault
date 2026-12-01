@@ -172,7 +172,7 @@ func (s *Sessions) sign(userID, expires int64, passwordHash string) string {
 const (
 	maxFailsUserIP = 20
 	maxFailsIP     = 60
-	limiterWindow  = 20 * time.Minute
+	limiterWindow  = 2 * time.Minute
 	limiterMaxKeys = 10_000
 )
 

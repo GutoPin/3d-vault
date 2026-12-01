@@ -159,7 +159,7 @@ La app de Windows que se baja de la web ya viene configurada con `https://TU_DOM
 sudo docker compose exec -it server 3dvault-server create-admin --username TU_USUARIO --name "Tu nombre"
 ```
 
-La contraseña no tiene mínimo de caracteres. Tras 20 intentos fallidos, esa cuenta queda en espera 20 minutos desde esa conexión. Luego entra a `https://TU_DOMINIO`.
+La contraseña no tiene mínimo de caracteres. Tras 20 intentos fallidos, esa cuenta queda en espera 2 minutos desde esa conexión. Luego entra a `https://TU_DOMINIO`.
 
 ## 9. Si ya tenías 3D-Vault con archivos
 
