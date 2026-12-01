@@ -19,7 +19,7 @@
           <td class="n" data-label="Versión:">v{{.HeadVersion}}</td>
           <td class="n" data-label="Tamaño:">{{formatBytes .SizeBytes}}</td>
           <td class="n">{{when .DeletedAt}}</td>
-          <td class="row-actions">{{if .Free}}<form method="post" action="/projects/{{$.Data.Project.ID}}/papelera/{{.ID}}/recuperar"><button class="btn" type="submit">Recuperar</button></form>{{else}}<span class="sub" title="Muévelo o bórralo antes de recuperar este">Hay otro archivo en esa ruta</span>{{end}}</td>
+          <td class="row-actions">{{if .Free}}<form method="post" action="/projects/{{$.Data.Project.ID}}/papelera/{{.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar</button></form>{{else}}<span class="sub" title="Muévelo o bórralo antes de recuperar este">Hay otro archivo en esa ruta</span>{{end}}</td>
         </tr>
       {{end}}
       </tbody>

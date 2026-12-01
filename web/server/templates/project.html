@@ -17,7 +17,7 @@
 {{if .Data.Project.Archived}}
 <div class="notice warn deleted-banner" role="status">
   <span>Este proyecto está borrado{{with .Data.Project.DeletedBy}} por {{.}}{{end}}{{with .Data.Project.DeletedAt}}, {{when .}}{{end}}. Puedes ver y descargar sus archivos, pero no cambiarlos.</span>
-  <form method="post" action="/projects/{{.Data.Project.ID}}/recuperar"><button class="btn" type="submit">Recuperar proyecto</button></form>
+  <form method="post" action="/projects/{{.Data.Project.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar proyecto</button></form>
 </div>
 {{else}}
 <div class="panel confirm-pop" id="borrar-proyecto" popover>
@@ -27,7 +27,7 @@
   <p>No se pierde nada: se puede recuperar en <strong>Todos los proyectos → Proyectos borrados</strong>.</p>
   <form class="form-foot" method="post" action="/projects/{{.Data.Project.ID}}/borrar">
     <button class="btn ghost" type="button" popovertarget="borrar-proyecto" popovertargetaction="hide">Cancelar</button>
-    <button class="btn danger" type="submit">Borrar proyecto</button>
+    <button class="btn danger" type="submit">{{icon "trash-2"}}Borrar proyecto</button>
   </form>
 </div>
 {{end}}

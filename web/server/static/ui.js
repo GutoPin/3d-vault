@@ -55,7 +55,8 @@ export function ask(message, { ok = 'Sí, seguir', danger = false } = {}) {
   return new Promise((resolve) => {
     const box = document.createElement('dialog');
     box.className = 'panel ask-dialog';
-    box.innerHTML = `<form method="dialog"><p></p><div class="form-foot"><button class="btn ghost" value="">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok"></button></div></form>`;
+    box.setAttribute('aria-labelledby', 'ask-text');
+    box.innerHTML = `<form method="dialog"><p id="ask-text"></p><div class="form-foot"><button class="btn ghost" value="">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok"></button></div></form>`;
     box.querySelector('p').textContent = message;
     box.querySelector('[value=ok]').textContent = ok;
     box.addEventListener('close', () => {
@@ -64,11 +65,19 @@ export function ask(message, { ok = 'Sí, seguir', danger = false } = {}) {
     });
     document.body.append(box);
     box.showModal();
-    box.querySelector('[value=ok]').focus();
+    // En lo peligroso el foco queda en Cancelar: un Enter sin leer no borra nada.
+    box.querySelector(danger ? '[value=""]' : '[value=ok]').focus();
   });
 }
 
-document.querySelectorAll('.toasts .toast').forEach(arm);
+// Un aviso que ya viene en la página no lo anuncia el lector de pantalla: se
+// vuelve a insertar en la región viva para que lo lea.
+document.querySelectorAll('.toasts .toast').forEach((t) => {
+  const box = t.parentNode;
+  t.remove();
+  setTimeout(() => box.append(t), 100);
+  arm(t);
+});
 
 // Formularios: data-confirm pregunta antes de enviar, y el botón queda ocupado
 // hasta que llega la página siguiente, para que nadie haga clic dos veces sin

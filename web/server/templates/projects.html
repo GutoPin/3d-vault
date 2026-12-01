@@ -15,9 +15,9 @@
       <span class="project-card-head">{{icon "folder"}}<span class="name">{{.Name}}</span></span>
       {{if .Description}}<span class="sub">{{.Description}}</span>{{end}}
       <span class="project-card-facts">
-        <span title="Archivos">{{icon "file"}}{{.Assets}}</span>
-        <span title="Bloqueados"{{if .Locked}} class="has-locks"{{end}}>{{icon "lock"}}{{.Locked}}</span>
-        <span title="Tamaño">{{icon "hard-drive"}}{{formatBytes .TotalBytes}}</span>
+        <span title="Archivos">{{icon "file"}}{{.Assets}}<span class="visually-hidden"> archivos</span></span>
+        <span title="Bloqueados"{{if .Locked}} class="has-locks"{{end}}>{{icon "lock"}}{{.Locked}}<span class="visually-hidden"> bloqueados</span></span>
+        <span title="Tamaño">{{icon "hard-drive"}}<span class="visually-hidden">Tamaño </span>{{formatBytes .TotalBytes}}</span>
       </span>
       <span class="sub">{{if .LastUpload}}Última subida {{when .LastUpload}}{{else}}Sin subidas todavía{{end}}</span>
     </a>

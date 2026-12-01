@@ -454,7 +454,11 @@ async function syncOnce(manual) {
       await engine.sync({ confirmFirst });
       render();
     }
-    if (manual) notice('Todo sincronizado.', true);
+    if (manual) {
+      // «Al día» solo si de verdad no queda nada que pida algo de ti.
+      const left = ui.projects.filter((p) => ui.selected.has(p.id)).flatMap((p) => ui.engines.get(p.id)?.rows ?? []).filter((r) => NEEDS_ME.has(r.status)).length;
+      notice(left ? `Sincronizado. ${left} archivo(s) esperan que hagas algo: míralos abajo.` : 'Todo sincronizado.', !left);
+    }
   } catch (err) {
     fail(err);
   } finally {
