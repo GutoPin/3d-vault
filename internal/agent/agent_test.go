@@ -1,0 +1,298 @@
+package agent
+
+import (
+	"bytes"
+	"crypto/rand"
+	"log/slog"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"3d-vault/internal/auth"
+	"3d-vault/internal/db"
+	"3d-vault/internal/drive/drivetest"
+	"3d-vault/internal/events"
+	"3d-vault/internal/rules"
+	"3d-vault/internal/server"
+	"3d-vault/internal/vault"
+)
+
+const password = "contraseña-larga"
+
+type testServer struct {
+	url     string
+	svc     *vault.Service
+	project vault.Project
+	admin   vault.User
+}
+
+func newServer(t *testing.T) *testServer {
+	t.Helper()
+	ctx := t.Context()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "vault.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	fake := drivetest.New()
+	t.Cleanup(fake.Close)
+	svc := vault.New(vault.Config{
+		DB: database, Drive: fake.Client(), Folder: "carpeta-3dvault", Hub: events.NewHub(),
+		MaxFileSize: 1 << 30, Argon: auth.Params{Memory: 1024, Time: 1, Threads: 1},
+	})
+	handler, err := server.New(server.Config{
+		Service: svc, Sessions: auth.NewSessions([]byte("secreto-de-prueba-suficientemente-largo"), time.Hour),
+		Limiter: auth.NewLimiter(), Logger: slog.New(slog.DiscardHandler), InsecureCookies: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	admin, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: "juan", DisplayName: "Juan", Password: password, IsAdmin: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateUser(ctx, admin.ID, vault.NewUserInput{Username: "ana", DisplayName: "Ana", Password: password}); err != nil {
+		t.Fatal(err)
+	}
+	project, err := svc.CreateProject(ctx, rules.Actor{UserID: admin.ID, IsAdmin: true}, "Mina", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &testServer{url: srv.URL, svc: svc, project: project, admin: admin}
+}
+
+// pc es una PC con su motor, conectada y con el proyecto elegido.
+type pc struct {
+	t    *testing.T
+	e    *Engine
+	root string
+}
+
+func newPC(t *testing.T, s *testServer, user string) *pc {
+	t.Helper()
+	ctx := t.Context()
+	store, err := OpenStore(ctx, filepath.Join(t.TempDir(), "agente.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	e := NewEngine(Options{Store: store, StableFor: time.Nanosecond, FreeSpace: func(string) (uint64, error) { return 1 << 40, nil }})
+	if err := e.Connect(ctx, s.url, user, password); err != nil {
+		t.Fatalf("Connect %s: %v", user, err)
+	}
+	root := filepath.Join(t.TempDir(), "3D-Vault")
+	if err := e.SetRoot(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.RefreshProjects(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetProjectSelection(ctx, []int64{s.project.ID}); err != nil {
+		t.Fatal(err)
+	}
+	p := &pc{t: t, e: e, root: root}
+	p.sync()
+	return p
+}
+
+func (p *pc) path(rel string) string { return filepath.Join(p.root, "Mina", filepath.FromSlash(rel)) }
+
+func (p *pc) sync() {
+	p.t.Helper()
+	if err := p.e.SyncNow(p.t.Context()); err != nil {
+		p.t.Fatalf("SyncNow: %v", err)
+	}
+}
+
+func (p *pc) write(rel string, data []byte) {
+	p.t.Helper()
+	target := p.path(rel)
+	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+		p.t.Fatal(err)
+	}
+	_ = os.Chmod(target, 0o644) // los archivos sin bloquear quedan de solo lectura
+	if err := os.WriteFile(target, data, 0o644); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *pc) read(rel string) []byte {
+	p.t.Helper()
+	data, err := os.ReadFile(p.path(rel))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return data
+}
+
+func (p *pc) file(rel string) FileView {
+	p.t.Helper()
+	files, err := p.e.Files(p.t.Context())
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.Path == rel {
+			return f
+		}
+	}
+	p.t.Fatalf("%s no aparece en la lista de archivos", rel)
+	return FileView{}
+}
+
+func random(n int) []byte {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return b
+}
+
+// Dos PCs contra el servidor real con el Drive falso: lo que una sube le llega a la
+// otra, y nada local se pierde ni se propaga sin que el usuario lo pida.
+func TestTwoPCs(t *testing.T) {
+	ctx := t.Context()
+	s := newServer(t)
+	a := newPC(t, s, "juan")
+	b := newPC(t, s, "ana")
+	const model = "modelos/camion.blend"
+
+	v1 := random(300_000)
+	a.write(model, v1)
+	a.sync()
+	news := a.e.NewFiles()
+	if len(news) != 1 || news[0].Path != model {
+		t.Fatalf("archivos nuevos = %+v", news)
+	}
+	added, err := a.e.AddNew(ctx, s.project.ID, model, "Primera versión")
+	if err != nil {
+		t.Fatalf("AddNew: %v", err)
+	}
+	id := added.Asset.ID
+
+	t.Run("la otra PC lo recibe", func(t *testing.T) {
+		b.sync()
+		if !bytes.Equal(b.read(model), v1) {
+			t.Fatal("B no tiene el mismo contenido")
+		}
+	})
+
+	t.Run("una carpeta vacía creada en la web aparece en las PCs", func(t *testing.T) {
+		if _, _, err := s.svc.CreateFolder(ctx, rules.Actor{UserID: s.admin.ID, IsAdmin: true}, s.project.ID, "texturas"); err != nil {
+			t.Fatal(err)
+		}
+		b.sync()
+		if info, err := os.Stat(b.path("texturas")); err != nil || !info.IsDir() {
+			t.Fatalf("falta la carpeta texturas en B: %v", err)
+		}
+	})
+
+	v2 := random(310_000)
+	t.Run("bloquear, cambiar y subir", func(t *testing.T) {
+		if _, err := b.e.Lock(ctx, id, false); err != nil {
+			t.Fatalf("Lock: %v", err)
+		}
+		b.write(model, v2)
+		b.sync()
+		if got := b.file(model).Status; got != StatusChanged {
+			t.Fatalf("estado = %q, quiero %q", got, StatusChanged)
+		}
+		res, err := b.e.Upload(ctx, id, "Ruedas", true)
+		if err != nil {
+			t.Fatalf("Upload: %v", err)
+		}
+		if res.Version.Number != 2 {
+			t.Fatalf("versión = %d", res.Version.Number)
+		}
+		a.sync()
+		if !bytes.Equal(a.read(model), v2) {
+			t.Fatal("A no recibió la v2")
+		}
+	})
+
+	t.Run("un cambio sin subir no se pisa: queda como copia de conflicto", func(t *testing.T) {
+		mine := random(1000)
+		a.write(model, mine)
+		v3 := random(320_000)
+		if _, err := b.e.Lock(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+		b.write(model, v3)
+		if _, err := b.e.Upload(ctx, id, "Chasis", true); err != nil {
+			t.Fatal(err)
+		}
+		a.sync()
+		if !bytes.Equal(a.read(model), v3) {
+			t.Fatal("A no recibió la v3")
+		}
+		copies, _ := filepath.Glob(a.path("modelos/camion.conflicto-*.blend"))
+		if len(copies) != 1 {
+			t.Fatalf("copias de conflicto = %v", copies)
+		}
+		if data, _ := os.ReadFile(copies[0]); !bytes.Equal(data, mine) {
+			t.Fatal("la copia de conflicto no tiene el trabajo de A")
+		}
+	})
+
+	t.Run("un borrado local queda pendiente y no llega al servidor", func(t *testing.T) {
+		if err := os.Remove(b.path(model)); err != nil {
+			t.Fatal(err)
+		}
+		b.sync()
+		if got := b.file(model).Status; got != StatusMissing {
+			t.Fatalf("estado = %q, quiero %q", got, StatusMissing)
+		}
+		a.sync()
+		if _, err := os.Stat(a.path(model)); err != nil {
+			t.Fatal("el borrado de B llegó a A sin confirmarlo")
+		}
+		if err := b.e.RecoverMissing(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if b.file(model).Status != StatusSynced {
+			t.Fatal("Recuperar no lo volvió a bajar")
+		}
+	})
+
+	t.Run("cambiar a una carpeta nueva cuando la anterior ya no existe baja todo sin marcar borrados", func(t *testing.T) {
+		if err := os.RemoveAll(a.root); err != nil {
+			t.Fatal(err)
+		}
+		a.root = filepath.Join(t.TempDir(), "Otra")
+		if err := a.e.SetRoot(ctx, a.root); err != nil {
+			t.Fatal(err)
+		}
+		a.sync()
+		if got := a.file(model).Status; got != StatusSynced {
+			t.Fatalf("estado = %q, quiero %q", got, StatusSynced)
+		}
+		if len(a.read(model)) == 0 {
+			t.Fatal("no se bajó el archivo")
+		}
+	})
+
+	t.Run("cambiar a una carpeta nueva mueve lo que había", func(t *testing.T) {
+		old := a.root
+		a.root = filepath.Join(t.TempDir(), "Movida")
+		if err := a.e.SetRoot(ctx, a.root); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(old); err == nil {
+			t.Fatal("la carpeta anterior sigue ahí")
+		}
+		a.sync()
+		if got := a.file(model).Status; got != StatusSynced {
+			t.Fatalf("estado = %q", got)
+		}
+	})
+
+	if st := a.e.CurrentStatus(ctx); st.State == StateError {
+		t.Fatalf("estado de A: %+v", st)
+	}
+	if st := b.e.CurrentStatus(ctx); strings.Contains(st.Message, "problema") {
+		t.Fatalf("estado de B: %+v", st)
+	}
+}

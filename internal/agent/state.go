@@ -339,6 +339,16 @@ func (s *Store) DeleteFile(ctx context.Context, assetID int64) error {
 	return nil
 }
 
+// ForgetFiles borra todos los registros de archivos. Se usa cuando la carpeta que
+// describen ya no existe: sin ellos, lo que haya en la carpeta nueva se compara con
+// el servidor como en la primera sincronización.
+func (s *Store) ForgetFiles(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM files`); err != nil {
+		return fmt.Errorf("borrar registros: %w", err)
+	}
+	return nil
+}
+
 // AddConflict registra una copia apartada.
 func (s *Store) AddConflict(ctx context.Context, c Conflict) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO conflicts(project_id, path, copy_path, reason, created_at) VALUES (?, ?, ?, ?, ?)`,

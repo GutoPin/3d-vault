@@ -575,6 +575,10 @@ func (e *Engine) SetRoot(ctx context.Context, root string) error {
 			if err := os.Rename(cfg.Root, root); err != nil {
 				return fmt.Errorf("mover la carpeta (entre discos distintos hay que moverla a mano): %w", err)
 			}
+		} else if err := e.store.ForgetFiles(ctx); err != nil {
+			// La carpeta anterior ya no está: sus registros harían que todo pareciera
+			// borrado en esta PC.
+			return err
 		}
 	}
 	if err := os.MkdirAll(root, 0o750); err != nil {

@@ -647,6 +647,15 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 		}
 	}
 
+	// Las carpetas creadas en la web llegan aunque estén vacías.
+	for _, f := range snap.Folders {
+		if target, err := localPath(dir, f.Path); err == nil {
+			if err := os.MkdirAll(target, 0o750); err != nil {
+				report(f.Path, err)
+			}
+		}
+	}
+
 	if err := e.scanNewFiles(ctx, dir, p); err != nil {
 		problems = append(problems, "No se pudo revisar la carpeta: "+err.Error())
 	}
