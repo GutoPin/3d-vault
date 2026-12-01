@@ -338,7 +338,7 @@ class THREEDVAULT_OT_unlock(bpy.types.Operator):
 class THREEDVAULT_OT_upload(bpy.types.Operator):
     bl_idname = "three_d_vault.upload"
     bl_label = "Guardar y subir"
-    bl_description = "Guardar el archivo y subirlo como versión nueva. Solo viaja lo que cambió"
+    bl_description = "Guardar el archivo y subirlo como versión nueva"
 
     comment: StringProperty(name="¿Qué cambió?", default="")
     release: BoolProperty(name="Liberar el bloqueo al terminar", default=True)
@@ -517,11 +517,11 @@ class THREEDVAULT_OT_fix_textures(bpy.types.Operator):
 class THREEDVAULT_OT_uncompress(bpy.types.Operator):
     bl_idname = "three_d_vault.save_uncompressed"
     bl_label = "Guardar sin comprimir"
-    bl_description = "Guardar sin la opción Comprimir: así cada versión sube y ocupa solo lo que cambió"
+    bl_description = "Guardar sin la opción Comprimir de Blender"
 
     def execute(self, _context):
         bpy.ops.wm.save_mainfile(compress=False)
-        STATE["notice"] = "Guardado sin comprimir. Las próximas versiones subirán mucho menos."
+        STATE["notice"] = "Guardado sin comprimir."
         return {"FINISHED"}
 
 
@@ -761,11 +761,6 @@ class THREEDVAULT_PT_panel(bpy.types.Panel):
             if absolute_libs:
                 wrapped(tip, f"{len(absolute_libs)} archivo(s) enlazado(s) con ruta absoluta: en otras PCs no se encontrarán.", "ERROR")
             tip.operator("three_d_vault.fix_textures", icon="TEXTURE")
-
-        if st.get("compressed") and (not asset or st.get("locked_by_me")):
-            tip = layout.box()
-            wrapped(tip, "Este archivo está comprimido: cada cambio de geometría sube casi el archivo entero. Sin comprimir, solo lo que cambió.", "INFO")
-            tip.operator("three_d_vault.save_uncompressed", icon="FILE_TICK")
 
         row = layout.row(align=True)
         row.operator("three_d_vault.refresh", icon="FILE_REFRESH")

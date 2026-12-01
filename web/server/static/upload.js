@@ -208,7 +208,7 @@ function projectUpload(ds) {
       const dialog = el('dialog', { class: 'panel' },
         el('h2', {}, 'Agregar al proyecto'),
         list,
-        el('p', { class: 'sub' }, `En total, hasta ${fmtBytes(bytes)}. Solo viaja lo que el servidor no tenga.`),
+        el('p', { class: 'sub' }, `En total, hasta ${fmtBytes(bytes)}. Lo que el servidor ya tiene igual no se vuelve a subir.`),
         el('div', { class: 'form-foot' },
           el('button', { class: 'btn', type: 'button', value: 'no' }, 'Cancelar'),
           el('button', { class: 'btn primary', type: 'button', value: 'si' }, 'Subir')));

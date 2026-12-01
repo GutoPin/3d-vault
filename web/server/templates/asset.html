@@ -152,7 +152,7 @@
 <section class="settings-row">
   <div>
     <h2>Subir nueva versión</h2>
-    <p>Desde cualquier navegador, sin carpeta conectada. Solo viaja lo que cambió. Si lo editas a diario, mejor usa Mi repositorio 3D.</p>
+    <p>Desde cualquier navegador, sin carpeta conectada. Si lo editas a diario, mejor usa Mi repositorio 3D.</p>
   </div>
   <form class="panel form-grid" id="web-upload" data-asset="{{$asset.ID}}" data-base="{{$asset.HeadVersion}}" data-project="{{.Data.Project.ID}}" data-lock-client="{{with $asset.Lock}}{{.ClientID}}{{end}}">
     <div class="field wide"><label for="file">Archivo {{$asset.Ext}}</label><input class="input file-input" id="file" name="file" type="file" accept="{{$asset.Ext}}" required></div>
