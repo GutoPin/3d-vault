@@ -804,6 +804,13 @@ func TestDriveFileIsVerifiedBeforeUse(t *testing.T) {
 	t.Run("incompleto", func(t *testing.T) {
 		wantRule(t, commit(other(testFolder, map[string]string{"sha256": good.SHA256}, data[:1000])), rules.CodeContentMismatch)
 	})
+	t.Run("Google no da el SHA-256 y el contenido es otro", func(t *testing.T) {
+		c := other(testFolder, map[string]string{"sha256": good.SHA256}, randomBytes(t, 64<<10))
+		e.drive.Mu.Lock()
+		e.drive.Files[c.DriveFileID].SHA256Checksum = ""
+		e.drive.Mu.Unlock()
+		wantRule(t, commit(c), rules.CodeContentMismatch)
+	})
 	t.Run("en la papelera", func(t *testing.T) {
 		c := other(testFolder, map[string]string{"sha256": good.SHA256}, data)
 		e.drive.Mu.Lock()
@@ -833,7 +840,11 @@ func TestDriveFileIsVerifiedBeforeUse(t *testing.T) {
 		wantRule(t, commit(c), rules.CodeContentMismatch)
 	})
 
-	// Los intentos malos no deben envenenar al bueno.
+	// Los intentos malos no deben envenenar al bueno. Sin el SHA-256 de Google,
+	// el servidor lo calcula leyendo el archivo.
+	e.drive.Mu.Lock()
+	e.drive.Files[good.DriveFileID].SHA256Checksum = ""
+	e.drive.Mu.Unlock()
 	if err := commit(good); err != nil {
 		t.Fatalf("el archivo correcto debería funcionar: %v", err)
 	}

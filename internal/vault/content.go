@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -104,7 +105,14 @@ func (s *Service) ensureBlob(ctx context.Context, c Content) error {
 	if f.Trashed || !slices.Contains(f.Parents, s.folder) || f.AppProperties["sha256"] != c.SHA256 {
 		return &rules.Error{Code: rules.CodeContentMismatch, Message: "El archivo de Drive no es una subida de 3D-Vault para este contenido."}
 	}
-	if f.Size != c.Size || f.SHA256Checksum != c.SHA256 {
+	sum := f.SHA256Checksum
+	if sum == "" && f.Size == c.Size {
+		// Google no siempre lo da: se calcula leyendo el archivo, más lento.
+		if sum, err = s.hashDriveFile(ctx, f.ID); err != nil {
+			return fmt.Errorf("comprobar el archivo en Drive: %w", err)
+		}
+	}
+	if f.Size != c.Size || sum != c.SHA256 {
 		return &rules.Error{Code: rules.CodeContentMismatch, Message: "El archivo llegó incompleto o distinto a Drive. Vuelve a subirlo."}
 	}
 
@@ -195,3 +203,17 @@ func (s *Service) DriveQuota(ctx context.Context) (drive.Quota, error) {
 
 // DriveOrigin es adonde suben los navegadores el contenido.
 func (s *Service) DriveOrigin() string { return s.drive.Origin() }
+
+// hashDriveFile calcula el SHA-256 de un archivo de Drive leyéndolo entero.
+func (s *Service) hashDriveFile(ctx context.Context, id string) (string, error) {
+	res, err := s.drive.Open(ctx, id, "")
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, res.Body); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
