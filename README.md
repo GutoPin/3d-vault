@@ -9,11 +9,11 @@ Sistema interno y autohospedado para guardar archivos 3D con historial de versio
 
 **Fases 1 a 3 listas para el piloto; falta probar el despliegue con Docker y HTTPS en el VPS.**
 
-- **Fase 2, cambio de plan:** los modeladores sincronizan desde la web, en la página **Mi carpeta** (`/sync`) de Edge o Chrome. No se instala nada, así que Windows no tiene un `.exe` que bloquear. Probado de punta a punta con dos navegadores (`make e2e`).
+- **Fase 2, cambio de plan:** los modeladores sincronizan desde la web, en la página **Mi repositorio 3D** (`/sync`) de Edge o Chrome. No se instala nada, así que Windows no tiene un `.exe` que bloquear. Probado de punta a punta con dos navegadores (`make e2e`).
 - **Fase 3:** `purge`, `gc` y la página Espacio para administrar el disco; visor 3D y miniaturas de `.blend`.
 - **Facilidades:** instalar como aplicación que se abre al iniciar Windows, arrastrar y soltar, Subir todo, avisos de escritorio, detección de renombrados y subida desde cualquier navegador.
 - **Colaboración y administración:** pedir que liberen un archivo, Mi cuenta, Actividad, búsqueda global, descargar proyectos como `.zip`, miniaturas por versión, copias de seguridad automáticas, aviso de disco, página de bloqueos y modo oscuro.
-- **Fase 4:** complemento de Blender (pestaña 3D-Vault, tecla N) para bloquear, guardar y subir, y actualizar sin salir de Blender. Se descarga desde Mi carpeta.
+- **Fase 4:** complemento de Blender (pestaña 3D-Vault, tecla N) para bloquear, guardar y subir, y actualizar sin salir de Blender. Se descarga desde Mi repositorio 3D.
 
 Guías: [`docs/3D-Vault-guia-modeladores.pdf`](docs/3D-Vault-guia-modeladores.pdf) (PDF paso a paso para repartir; se regenera con `make guia-pdf`), [`docs/GUIA_USUARIO.md`](docs/GUIA_USUARIO.md) para modeladores y [`docs/ADMIN.md`](docs/ADMIN.md) para el administrador. El detalle y los resultados están en `docs/DECISIONES.md`.
 

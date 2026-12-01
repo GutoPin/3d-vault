@@ -22,7 +22,7 @@
   </div>
 </div>
 
-{{if .Data.Requested}}<p class="notice ok" role="status">Listo: {{with $asset.Lock}}{{.DisplayName}}{{end}} recibirá un aviso en Mi carpeta de que necesitas este archivo.</p>{{end}}
+{{if .Data.Requested}}<p class="notice ok" role="status">Listo: {{with $asset.Lock}}{{.DisplayName}}{{end}} recibirá un aviso en Mi repositorio 3D de que necesitas este archivo.</p>{{end}}
 <section class="facts" aria-label="Estado del archivo">
   <div class="fact"><div class="label">Última versión</div><div class="value lead">v{{$asset.HeadVersion}}</div></div>
   <div class="fact"><div class="label">Tamaño</div><div class="value">{{formatBytes $asset.SizeBytes}}</div></div>
@@ -152,7 +152,7 @@
 <section class="settings-row">
   <div>
     <h2>Subir nueva versión</h2>
-    <p>Desde cualquier navegador, sin carpeta conectada. Solo viaja lo que cambió. Si lo editas a diario, mejor usa Mi carpeta.</p>
+    <p>Desde cualquier navegador, sin carpeta conectada. Solo viaja lo que cambió. Si lo editas a diario, mejor usa Mi repositorio 3D.</p>
   </div>
   <form class="panel form-grid" id="web-upload" data-asset="{{$asset.ID}}" data-base="{{$asset.HeadVersion}}" data-project="{{.Data.Project.ID}}" data-lock-client="{{with $asset.Lock}}{{.ClientID}}{{end}}">
     <div class="field wide"><label for="file">Archivo {{$asset.Ext}}</label><input class="input file-input" id="file" name="file" type="file" accept="{{$asset.Ext}}" required></div>

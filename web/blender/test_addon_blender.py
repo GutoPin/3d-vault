@@ -168,7 +168,7 @@ def run(data):
     lock = st["status"]["lock"]
     assert lock["client_id"] == "pc-guto", lock
     assert "[three_d_vault.unlock]" in draw_panels() and "Bloqueado por ti" in draw_panels(), draw_panels()
-    step("Bloquear desde Blender usa la identidad de Mi carpeta (misma PC)")
+    step("Bloquear desde Blender usa la identidad de Mi repositorio 3D (misma PC)")
 
     assert st["status"]["compressed"], "Blender 5 guarda comprimido por defecto"
     bpy.ops.mesh.primitive_monkey_add(location=(0, 4, 0))
@@ -255,7 +255,7 @@ def run(data):
     other.upload(other_path, other.status(other_path), "Otro cambio de Ana", True)
     addon.check_remote()
     assert st["notice"] == f"Ana subió la v{head + 1} de este archivo. Pulsa Actualizar para tenerla.", st["notice"]
-    step(f"Aviso en Blender sin Mi carpeta: «{st['notice']}»")
+    step(f"Aviso en Blender sin Mi repositorio 3D: «{st['notice']}»")
     bpy.ops.three_d_vault.update()
 
     # Una textura fuera del proyecto: se copia, queda con ruta relativa y se sube.
@@ -286,7 +286,7 @@ def run(data):
     vault.own_version = lambda: "0.9.0"
     st["addon_update"] = None
     addon.refresh()
-    assert st["addon_update"] == "1.2.0", st["addon_update"]
+    assert st["addon_update"] == "1.2.1", st["addon_update"]
     assert "[three_d_vault.get_addon]" in draw_panels()
     step("Avisa cuando el servidor tiene una versión más nueva del complemento")
 
@@ -369,7 +369,7 @@ def run_links(data, guto, other):
     assert "Lo usan 1 archivo(s):" in draw_panels()
     step("El maestro sabe que lo usa escenas/escena_01.blend")
 
-    # Ana agrega una pieza al maestro. Sin Mi carpeta abierta, la escena de Guto
+    # Ana agrega una pieza al maestro. Sin Mi repositorio 3D abierto, la escena de Guto
     # lo ve como desactualizado y lo baja y recarga sin cerrar la escena.
     ana_master = os.path.join(data, "ana", "Camiones", "maestros", "camion_maestro.blend")
     os.makedirs(os.path.dirname(ana_master), exist_ok=True)
@@ -387,7 +387,7 @@ def run_links(data, guto, other):
     assert len(camion.objects) == 2, [o.name for o in camion.objects]
     step(f"Actualizar un enlazado sin cerrar la escena: {st['notice']}")
 
-    # Si Mi carpeta lo baja por su cuenta, Blender avisa para recargar.
+    # Si Mi repositorio 3D lo baja por su cuenta, Blender avisa para recargar.
     os.utime(grua, (time.time() + 5, time.time() + 5))
     addon.check_libraries()
     assert grua in st["libs_changed"] and "Recargar para ver los cambios" in draw_panels(), st["libs_changed"]

@@ -1,4 +1,4 @@
-// Interfaz de "Mi carpeta". La lógica de sincronización está en engine.js.
+// Interfaz de "Mi repositorio 3D". La lógica de sincronización está en engine.js.
 import { ask, icon } from '../ui.js';
 import { Api, ApiError, Project, folderSelection, folderTree, ignored, keyOf, underAny } from './engine.js';
 
@@ -278,7 +278,7 @@ function render() {
   if (!ui.selected.size) box.append(el('p', { class: 'empty' }, 'Marca arriba los proyectos que quieres tener en esta PC.'));
   const state = ui.paused ? 'Sincronización en pausa.' : ui.running ? 'Sincronizando…' : 'Sincronización automática activa.';
   $('sync-summary').textContent = pending ? `${state} ${pending} archivo(s) esperan que hagas algo.` : state;
-  document.title = `${pending ? `(${pending}) ` : ''}Mi carpeta · 3D-Vault`;
+  document.title = `${pending ? `(${pending}) ` : ''}Mi repositorio 3D · 3D-Vault`;
   publishPending(summary);
 
   // Aviso arriba: lo que cambió en esta PC y falta llevar a 3D-Vault.

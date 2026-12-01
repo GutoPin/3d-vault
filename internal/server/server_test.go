@@ -981,7 +981,7 @@ func TestWebProjectsAndTree(t *testing.T) {
 	wantPage(t, resp, body, http.StatusOK, "Todavía no hay proyectos", "0 proyectos")
 
 	resp, body = b.get("/sync")
-	wantPage(t, resp, body, http.StatusOK, "<h1>Mi carpeta</h1>", `src="/static/sync/app.js"`)
+	wantPage(t, resp, body, http.StatusOK, "<h1>Mi repositorio 3D</h1>", `src="/static/sync/app.js"`)
 
 	resp, body = b.post("/projects", url.Values{"name": {"Mina Norte"}, "description": {"Camiones"}}, nil)
 	if resp.StatusCode != http.StatusSeeOther {

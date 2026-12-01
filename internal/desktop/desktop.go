@@ -64,7 +64,7 @@ func New(o Options) http.Handler {
 		"connect": h.connect, "root": h.root, "projects": h.projects, "refresh": h.refresh,
 		"sync": h.sync, "pause": h.pause, "lock": h.lock, "unlock": h.unlock, "upload": h.upload,
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
-		"autostart": h.autostart, "quit": h.quit,
+		"autostart": h.autostart, "quit": h.quit, "blender": h.blender,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -285,6 +285,11 @@ func (h *handler) dismiss(ctx context.Context, req request) (any, error) {
 
 func (h *handler) autostart(_ context.Context, req request) (any, error) {
 	return nil, agent.SetAutostart(req.Enabled)
+}
+
+func (h *handler) blender(ctx context.Context, _ request) (any, error) {
+	code, err := h.Engine.BlenderCode(ctx)
+	return map[string]string{"code": code}, err
 }
 
 func (h *handler) quit(context.Context, request) (any, error) {

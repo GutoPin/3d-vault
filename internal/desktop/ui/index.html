@@ -70,6 +70,11 @@
         <div class="form-foot"><button class="btn" type="submit">Cambiar carpeta</button></div>
       </form>
       <div class="panel settings">
+        <h2>Blender</h2>
+        <p class="hint">1. Descarga el complemento desde la web (Mi repositorio 3D → Conectar Blender) e instálalo en Blender. 2. Genera aquí el código y pégalo en las preferencias del complemento. Así Blender y esta app son la misma PC: lo que bloqueas aquí lo puedes guardar y subir desde Blender.</p>
+        <div class="code-row"><input class="input" id="blender-code" readonly aria-label="Código de conexión de Blender" placeholder="Pulsa Generar código"><button class="btn" type="button" data-act="blender"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>Generar código</button></div>
+      </div>
+      <div class="panel settings">
         <label class="check" id="autostart-row" hidden><input type="checkbox" id="autostart"> Abrir 3D-Vault al encender la PC (recomendado: así recibe los cambios aunque no abras la ventana)</label>
         <label class="check"><input type="checkbox" id="paused"> Pausar la sincronización</label>
         <p class="hint" id="server-line"></p>

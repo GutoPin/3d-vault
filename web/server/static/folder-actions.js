@@ -105,7 +105,7 @@ export async function newFolder(project, parent = '') {
   const done = await dialog({
     title: 'Nueva carpeta',
     field: { label: 'Nombre', input, hint: parent ? `Dentro de ${parent}. Puedes escribir varias, separadas por «/».` : 'En la raíz del proyecto. Puedes escribir varias, por ejemplo ASSETS/Vehículos.' },
-    body: el('p', { class: 'sub' }, 'Aparece al momento en la web y, en unos segundos, en la carpeta de 3D-Vault de cada PC con Mi carpeta abierta.'),
+    body: el('p', { class: 'sub' }, 'Aparece al momento en la web y, en unos segundos, en la carpeta de 3D-Vault de cada PC con Mi repositorio 3D abierto.'),
     submit: 'Crear',
     onSubmit: () => {
       const typed = input.value.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
@@ -124,8 +124,8 @@ export async function renameFolder(project, path) {
   const parent = parentOf(path);
   const what = info.files
     ? (info.files === 1
-      ? 'Su archivo se mueve con ella, con todo su historial. Mi carpeta lo cambia de lugar en cada PC, sin volver a descargarlo.'
-      : `Sus ${info.files} archivos se mueven con ella, con todo su historial. Mi carpeta los cambia de lugar en cada PC, sin volver a descargarlos.`)
+      ? 'Su archivo se mueve con ella, con todo su historial. Mi repositorio 3D lo cambia de lugar en cada PC, sin volver a descargarlo.'
+      : `Sus ${info.files} archivos se mueven con ella, con todo su historial. Mi repositorio 3D los cambia de lugar en cada PC, sin volver a descargarlos.`)
     : 'La carpeta está vacía.';
   const done = await dialog({
     title: `Renombrar ${nameOf(path)}`,
@@ -148,7 +148,7 @@ export async function deleteFolder(project, path) {
   path = path.replace(/\/+$/, '');
   const info = await call('GET', `/api/projects/${project}/folders/info?path=${encodeURIComponent(path)}`);
   const body = info.files
-    ? [el('p', {}, `${info.files === 1 ? 'Se mandará 1 archivo' : `Se mandarán ${info.files} archivos`} (${fmtBytes(info.bytes)}) a la `, el('a', { href: `/projects/${project}/papelera` }, 'Papelera del proyecto'), '. Desde ahí se pueden recuperar con todo su historial. Mi carpeta los quita de cada PC, salvo los que tengan cambios sin subir.')]
+    ? [el('p', {}, `${info.files === 1 ? 'Se mandará 1 archivo' : `Se mandarán ${info.files} archivos`} (${fmtBytes(info.bytes)}) a la `, el('a', { href: `/projects/${project}/papelera` }, 'Papelera del proyecto'), '. Desde ahí se pueden recuperar con todo su historial. Mi repositorio 3D los quita de cada PC, salvo los que tengan cambios sin subir.')]
     : [el('p', {}, 'La carpeta está vacía. Se quita de la web y de cada PC.')];
   const done = await dialog({
     title: `Borrar ${nameOf(path)}`,

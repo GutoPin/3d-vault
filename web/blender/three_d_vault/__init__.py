@@ -150,7 +150,7 @@ def remember_libraries():
 
 
 def check_libraries():
-    """Cada pocos segundos: si Mi carpeta bajó una versión nueva de un .blend
+    """Cada pocos segundos: si Mi repositorio 3D bajó una versión nueva de un .blend
     enlazado, avisa para recargarlo. Solo mira fechas en el disco."""
     changed = set()
     for absolute, mtime in STATE["lib_mtimes"].items():
@@ -413,7 +413,7 @@ class THREEDVAULT_OT_update(bpy.types.Operator):
 class THREEDVAULT_OT_request(bpy.types.Operator):
     bl_idname = "three_d_vault.request_unlock"
     bl_label = "Pedir que lo libere"
-    bl_description = "Avisar a quien tiene el archivo de que lo necesitas. Le llega en Mi carpeta"
+    bl_description = "Avisar a quien tiene el archivo de que lo necesitas. Le llega en Mi repositorio 3D"
 
     def execute(self, _context):
         st = STATE["status"]
@@ -679,7 +679,7 @@ class THREEDVAULT_PT_panel(bpy.types.Panel):
     def draw(self, _context):
         layout = self.layout
         if not prefs().code.strip():
-            wrapped(layout, "Conecta Blender: en la web, abre Mi carpeta → Conectar Blender, copia el código y pégalo en las preferencias de este complemento.", "INFO")
+            wrapped(layout, "Conecta Blender: en la web, abre Mi repositorio 3D → Conectar Blender, copia el código y pégalo en las preferencias de este complemento.", "INFO")
             layout.operator("preferences.addon_show", text="Abrir preferencias").module = __package__
             return
         if not bpy.data.filepath:
@@ -885,14 +885,14 @@ class THREEDVAULT_Preferences(bpy.types.AddonPreferences):
 
     code: StringProperty(
         name="Código de conexión",
-        description="Cópialo de la web: Mi carpeta → Conectar Blender",
+        description="Cópialo de la web: Mi repositorio 3D → Conectar Blender",
         subtype="PASSWORD",
         update=lambda _self, _context: _vault.update(code=None, obj=None),
     )
 
     def draw(self, _context):
         layout = self.layout
-        wrapped(layout, "1. En la web de 3D-Vault, abre Mi carpeta y pulsa Conectar Blender.", width=90)
+        wrapped(layout, "1. En la web de 3D-Vault, abre Mi repositorio 3D y pulsa Conectar Blender.", width=90)
         wrapped(layout, "2. Copia el código y pégalo aquí. Blender no guarda tu contraseña.", width=90)
         layout.prop(self, "code")
         row = layout.row()

@@ -2,6 +2,8 @@ package agent
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"crypto/rand"
 	"log/slog"
 	"net/http/httptest"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"3d-vault/internal/auth"
+	"3d-vault/internal/client"
 	"3d-vault/internal/db"
 	"3d-vault/internal/drive/drivetest"
 	"3d-vault/internal/events"
@@ -294,6 +297,29 @@ func TestTwoPCs(t *testing.T) {
 	if st := b.e.CurrentStatus(ctx); strings.Contains(st.Message, "problema") {
 		t.Fatalf("estado de B: %+v", st)
 	}
+
+	t.Run("el código de Blender lleva la identidad de la app y un token que funciona", func(t *testing.T) {
+		code, err := a.e.BlenderCode(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(code, "3DV1:"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct{ S, T, C, N string }
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _ := a.e.Config(ctx)
+		if got.S != cfg.Server || got.C != cfg.ClientID || got.N != cfg.ClientName || got.T == "" || got.T == cfg.Token {
+			t.Fatalf("código = %+v", got)
+		}
+		blender := client.New(client.Config{Server: got.S, Token: got.T, ClientID: got.C, ClientName: got.N})
+		if _, err := blender.Projects(ctx); err != nil {
+			t.Fatalf("el token de Blender no funciona: %v", err)
+		}
+	})
 
 	t.Run("una cuenta desactivada deja de sincronizar y se le pide entrar de nuevo", func(t *testing.T) {
 		if err := s.svc.SetActive(ctx, s.admin.ID, s.ana.ID, false); err != nil {

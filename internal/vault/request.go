@@ -10,7 +10,7 @@ import (
 )
 
 // EventUnlockRequested avisa a quien tiene un archivo de que otra persona lo
-// necesita. No cambia nada: Mi carpeta lo muestra como aviso.
+// necesita. No cambia nada: Mi repositorio 3D lo muestra como aviso.
 const EventUnlockRequested = "unlock_requested"
 
 const (

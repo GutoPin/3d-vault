@@ -7,7 +7,7 @@
   </div>
 </div>
 
-{{if $d.PasswordChanged}}<p class="notice ok" role="status">Contraseña cambiada. Los códigos de conexión de Blender dejaron de valer: genera uno nuevo en <a href="/sync"><b>Mi carpeta</b></a> y pégalo en Blender.</p>{{end}}
+{{if $d.PasswordChanged}}<p class="notice ok" role="status">Contraseña cambiada. Los códigos de conexión de Blender dejaron de valer: genera uno nuevo en <a href="/sync"><b>Mi repositorio 3D</b></a> y pégalo en Blender.</p>{{end}}
 
 <div class="ledger-head">
   <h2>Mis bloqueos</h2>
@@ -43,7 +43,7 @@
 
 <div class="ledger-head">
   <h2>Mis conexiones</h2>
-  <p>Cada código de Blender que generas en Mi carpeta aparece aquí como «Blender · nombre de la PC». Revoca los de PC que ya no uses.</p>
+  <p>Cada código de Blender que generas en Mi repositorio 3D aparece aquí como «Blender · nombre de la PC». Revoca los de PC que ya no uses.</p>
 </div>
 <div class="panel table-panel">
   {{if $d.Tokens}}
@@ -65,7 +65,7 @@
     </table>
   </div>
   {{else}}
-  <p class="empty">No tienes conexiones. Para conectar Blender, genera un código en Mi carpeta.</p>
+  <p class="empty">No tienes conexiones. Para conectar Blender, genera un código en Mi repositorio 3D.</p>
   {{end}}
 </div>
 

@@ -216,6 +216,17 @@ func (c *Client) Login(ctx context.Context, username, password, tokenName string
 	return resp.Token, resp.User, nil
 }
 
+// CreateToken crea otro token del mismo usuario, por ejemplo para Blender.
+func (c *Client) CreateToken(ctx context.Context, name string) (string, error) {
+	var resp struct {
+		Token string `json:"token"`
+	}
+	if err := c.doJSON(ctx, jsonTimeout, http.MethodPost, "/api/tokens", map[string]string{"name": name}, &resp); err != nil {
+		return "", err
+	}
+	return resp.Token, nil
+}
+
 // Projects lista los proyectos.
 func (c *Client) Projects(ctx context.Context) ([]vault.Project, error) {
 	var resp struct {

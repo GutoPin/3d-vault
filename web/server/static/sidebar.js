@@ -1,7 +1,7 @@
 // Árbol de carpetas y archivos de cada proyecto en el menú lateral, como el
 // explorador de un editor de código. Se carga al desplegar un proyecto, desde la
-// misma foto que usa Mi carpeta (/api/projects/{id}/snapshot), y permite crear y
-// borrar carpetas. Mi carpeta las crea o borra también en el disco de cada PC.
+// misma foto que usa Mi repositorio 3D (/api/projects/{id}/snapshot), y permite crear y
+// borrar carpetas. Mi repositorio 3D las crea o borra también en el disco de cada PC.
 //
 // Qué está desplegado se recuerda en este navegador (localStorage).
 import { toast } from './ui.js';
@@ -287,7 +287,7 @@ document.querySelector('.sidebar')?.addEventListener('click', async (e) => {
   }
 });
 
-// Lo que cambian otros (o Mi carpeta en otra PC) aparece al volver a la pestaña
+// Lo que cambian otros (o Mi repositorio 3D en otra PC) aparece al volver a la pestaña
 // y cada medio minuto.
 const refresh = (minAge) => {
   if (document.hidden) return;
@@ -302,9 +302,9 @@ setInterval(() => refresh(REFRESH_MS - 1000), REFRESH_MS);
 document.addEventListener('3dvault:folders', (e) => trees.get(String(e.detail.project))?.load());
 export { trees };
 
-// Cambios sin subir: Mi carpeta deja un resumen en este navegador. Aquí se
+// Cambios sin subir: Mi repositorio 3D deja un resumen en este navegador. Aquí se
 // avisa en el menú y en la página del proyecto, para que un borrado o un archivo
-// nuevo en la PC no pase desapercibido. Si Mi carpeta no corre hace rato, el
+// nuevo en la PC no pase desapercibido. Si Mi repositorio 3D no corre hace rato, el
 // resumen ya no vale y no se muestra.
 const PENDING_MAX_AGE = 30 * 60 * 1000;
 
@@ -327,7 +327,7 @@ function describe(c) {
 }
 
 function showPending() {
-  if (location.pathname === '/sync') return; // Mi carpeta tiene su propio aviso
+  if (location.pathname === '/sync') return; // Mi repositorio 3D tiene su propio aviso
   const pending = readPending();
   const total = Object.values(pending).reduce((s, c) => s + c.total, 0);
   const nav = document.querySelector('.sidebar a.nav-item[href="/sync"]');
@@ -342,7 +342,7 @@ function showPending() {
   if (here && main) {
     main.prepend(el('p', { class: 'notice warn', id: 'pending-here', role: 'status' },
       `En tu PC hay cambios de este proyecto que aún no están en 3D-Vault: ${describe(here)}. Los demás no los ven hasta que los subas. `,
-      el('a', { href: '/sync' }, 'Ir a Mi carpeta y pulsar Subir cambios')));
+      el('a', { href: '/sync' }, 'Ir a Mi repositorio 3D y pulsar Subir cambios')));
   }
 }
 showPending();

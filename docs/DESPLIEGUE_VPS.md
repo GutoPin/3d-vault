@@ -94,9 +94,9 @@ La contraseña debe tener al menos 10 caracteres. Luego entra a `https://TU_DOMI
 
 Desde tu laptop, en Edge o Chrome:
 
-1. Entra a `https://TU_DOMINIO/sync` (**Mi carpeta**) y elige una carpeta de prueba.
+1. Entra a `https://TU_DOMINIO/sync` (**Mi repositorio 3D**) y elige una carpeta de prueba.
 2. Marca el proyecto, copia un `.blend` dentro de su carpeta, pulsa **Sincronizar ahora** y luego **Agregar…**.
-3. En otra ventana de incógnito, entra con otra cuenta, abre Mi carpeta con otra carpeta y comprueba que el archivo baja solo.
+3. En otra ventana de incógnito, entra con otra cuenta, abre Mi repositorio 3D con otra carpeta y comprueba que el archivo baja solo.
 
 Luego verifica los datos en el VPS:
 
@@ -144,7 +144,7 @@ No hay nada que instalar: todo se hace en Edge o Chrome, así que Windows no tie
 Úsenlo como **piloto** las primeras semanas, sin que sea la única copia de su trabajo:
 
 - **Siempre hay que bloquear antes de editar.** Si dos editan a la vez sin bloquear, no se pierde nada (queda una copia `*.conflicto-*`), pero hay que unir los cambios a mano.
-- **La actualización automática funciona con la pestaña de Mi carpeta abierta.** Con la pestaña cerrada, los archivos siguen ahí y se ponen al día al volver a abrirla.
+- **La actualización automática funciona con la pestaña de Mi repositorio 3D abierta.** Con la pestaña cerrada, los archivos siguen ahí y se ponen al día al volver a abrirla.
 - **Que cada uno cambie su contraseña** al entrar la primera vez, en **Mi cuenta** (su nombre, abajo a la izquierda). Si alguien la olvida, la cambias tú en **Usuarios**.
 
 ## Para actualizar más adelante

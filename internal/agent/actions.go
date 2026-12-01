@@ -3,7 +3,9 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -629,3 +631,26 @@ func (e *Engine) DismissConflict(ctx context.Context, id int64) error {
 // BackgroundFlag es el argumento con el que el inicio de sesión arranca la app:
 // sincroniza sin abrir la ventana.
 const BackgroundFlag = "-segundo-plano"
+
+// BlenderCode genera el código de conexión del complemento de Blender. Lleva un
+// token propio («Blender · PC», revocable en Mi cuenta) y la identidad de esta
+// app: lo que bloquea la app cuenta como bloqueado por esta PC también en Blender.
+func (e *Engine) BlenderCode(ctx context.Context) (string, error) {
+	cfg, err := e.store.LoadConfig(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !cfg.Connected() {
+		return "", errors.New("esta PC no está conectada")
+	}
+	token, err := e.newClient(cfg).CreateToken(ctx, "Blender · "+cfg.ClientName)
+	if err != nil {
+		e.forgetSessionIf(ctx, err)
+		return "", err
+	}
+	raw, err := json.Marshal(map[string]string{"s": cfg.Server, "t": token, "c": cfg.ClientID, "n": cfg.ClientName})
+	if err != nil {
+		return "", err
+	}
+	return "3DV1:" + base64.RawURLEncoding.EncodeToString(raw), nil
+}

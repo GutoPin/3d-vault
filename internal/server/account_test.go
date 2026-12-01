@@ -39,7 +39,7 @@ func TestWebChangeOwnPassword(t *testing.T) {
 	}
 	// Sigue dentro en este navegador, y la página avisa de Blender.
 	resp, body = b.get("/account?hecho=contrasena")
-	wantPage(t, resp, body, http.StatusOK, "Contraseña cambiada", "Mi carpeta")
+	wantPage(t, resp, body, http.StatusOK, "Contraseña cambiada", "Mi repositorio 3D")
 	// Las demás sesiones y los tokens dejan de valer.
 	if resp, _ := elsewhere.get("/account"); resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("la otra sesión debería terminar: %d", resp.StatusCode)

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// La app de escritorio solo se baja con sesión, y Mi carpeta la ofrece solo si
+// La app de escritorio solo se baja con sesión, y Mi repositorio 3D la ofrece solo si
 // el servidor la tiene.
 func TestDesktopAppDownload(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "3D-Vault.exe")
@@ -29,7 +29,7 @@ func TestDesktopAppDownload(t *testing.T) {
 		t.Fatalf("con sesión: %d %q %q", resp.StatusCode, body, resp.Header.Get("Content-Disposition"))
 	}
 	if _, page := b.get("/sync"); !strings.Contains(page, `href="/descargar"`) {
-		t.Fatal("Mi carpeta no ofrece la app")
+		t.Fatal("Mi repositorio 3D no ofrece la app")
 	}
 
 	without := newEnv(t).newBrowser()

@@ -28,11 +28,11 @@ Guía para probarlo a mano antes de dárselo al equipo. Cada prueba dice qué ha
 
 | Paso | Debe pasar |
 |---|---|
-| PC A: **Mi carpeta → Elegir carpeta** → `3D-Vault-A` → aceptar los dos permisos | Aparece "Proyectos en esta PC" |
+| PC A: **Mi repositorio 3D → Elegir carpeta** → `3D-Vault-A` → aceptar los dos permisos | Aparece "Proyectos en esta PC" |
 | Marcar `Camiones` | Se crea `3D-Vault-A\Camiones`. La tabla dice que el proyecto no tiene archivos |
 | Abrir `3D-Vault-archivos-prueba\proyecto-camiones`, seleccionar `modelos`, `exportados` y `render`, y **arrastrarlas sobre la tabla** | Se copian a `3D-Vault-A\Camiones` y se abre el diálogo "Agregar lo que arrastraste (6)" |
 | Aceptar con el comentario propuesto | "Listo: 6 archivo(s) subidos." Aparecen 6 archivos **Al día**, sin `camion.blend1` ni `~bloqueo.tmp` |
-| PC B (InPrivate, usuario `ana`): Mi carpeta → `3D-Vault-B` → marcar `Camiones` | Pregunta "Se descargarán 6 archivo(s)" con el tamaño total. Al aceptar, los 6 quedan Al día en `3D-Vault-B\Camiones` |
+| PC B (InPrivate, usuario `ana`): Mi repositorio 3D → `3D-Vault-B` → marcar `Camiones` | Pregunta "Se descargarán 6 archivo(s)" con el tamaño total. Al aceptar, los 6 quedan Al día en `3D-Vault-B\Camiones` |
 
 ## 1b. Elegir carpetas (sincronización selectiva)
 
@@ -85,7 +85,7 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 |---|---|
 | PC B: renombrar en el Explorador `rueda.stl` → `rueda_trasera.stl` | **Renombrado o movido**, con "Antes: exportados/rueda.stl" |
 | **Mover en el servidor** | La ficha conserva el historial. En PC A, `rueda.stl` desaparece y aparece `rueda_trasera.stl` |
-| PC B: borrar `render\camion_render.png` | En segundos: **Borrado en tu PC: falta confirmar**, aviso arriba y número junto a Mi carpeta en el menú. En el servidor y en PC A sigue estando |
+| PC B: borrar `render\camion_render.png` | En segundos: **Borrado en tu PC: falta confirmar**, aviso arriba y número junto a Mi repositorio 3D en el menú. En el servidor y en PC A sigue estando |
 | **Descargar** | Vuelve a la carpeta |
 | **Subir cambios** | El diálogo dice qué se borra. Desaparece para todos, las carpetas lo quitan si no tenía cambios y queda en la Papelera |
 
@@ -100,24 +100,24 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 | **Instalar** (o menú ⋯ → Aplicaciones → Instalar) | Se abre en su ventana. En `edge://apps`, clic derecho → Iniciar automáticamente al iniciar sesión |
 | **Activar avisos**, minimizar la ventana y subir una versión desde la otra PC | Aviso de Windows: "… actualizado a vN por …" |
 | Abrir `/sync` en otra pestaña de la misma ventana | "Ya está abierta en otra pestaña" |
-| Ficha de un archivo → **Subir nueva versión**, en Firefox si lo tienes | Sube sin carpeta conectada. Mi carpeta baja la versión nueva |
+| Ficha de un archivo → **Subir nueva versión**, en Firefox si lo tienes | Sube sin carpeta conectada. Mi repositorio 3D baja la versión nueva |
 | Proyecto → **Agregar archivos**, con carpeta `pruebas` | Aparecen como `pruebas/…` |
 
 ## 7. Complemento de Blender
 
 | Paso | Debe pasar |
 |---|---|
-| PC A: Mi carpeta → Comodidades → Conectar Blender → **Descarga el complemento** | Se baja `3dvault-blender.zip` |
+| PC A: Mi repositorio 3D → Comodidades → Conectar Blender → **Descarga el complemento** | Se baja `3dvault-blender.zip` |
 | Blender: Editar → Preferencias → Complementos → ⌄ → **Instalar desde el disco** → el `.zip` | Aparece "3D-Vault" activado |
-| Mi carpeta: **Generar código** → **Copiar** → pegar en "Código de conexión" → **Probar conexión** | "Conectado como …". Si dice que no tiene permiso: Preferencias → Sistema → Red → Permitir acceso en línea |
+| Mi repositorio 3D: **Generar código** → **Copiar** → pegar en "Código de conexión" → **Probar conexión** | "Conectado como …". Si dice que no tiene permiso: Preferencias → Sistema → Red → Permitir acceso en línea |
 | Abrir `3D-Vault-A\Camiones\modelos\camion.blend`, tecla **N** → pestaña **3D-Vault** | "Camiones", la ruta, "Al día · v2" y el estado del bloqueo |
 | Si en PC B hay una versión más nueva o el archivo está bloqueado por B | Al abrirlo, una ventana avisa |
-| **Bloquear**, mover un objeto, **Guardar y subir** | Pide el comentario, guarda y sube. Mi carpeta de PC A lo muestra como suyo (misma PC) y PC B recibe la versión |
+| **Bloquear**, mover un objeto, **Guardar y subir** | Pide el comentario, guarda y sube. Mi repositorio 3D de PC A lo muestra como suyo (misma PC) y PC B recibe la versión |
 | Guardar (Ctrl+S) sin tener el bloqueo | Aviso: "guardaste sin bloquear" |
 | Con una versión más nueva en el servidor: **Actualizar a vN** | Baja la versión y la abre. Si tenías cambios propios, antes guarda la copia `*.conflicto-*` |
 | Archivo comprimido (ábrelo desde `para-versiones` copiado al proyecto) | Sugiere **Guardar sin comprimir** |
 | Desplegar **Versiones** y pulsar el botón de ventana de una anterior | Se abre otra ventana de Blender con esa versión; tu archivo no cambia |
-| Con el archivo bloqueado por otro: **Pedir que lo libere** | Le llega el aviso en su Mi carpeta |
+| Con el archivo bloqueado por otro: **Pedir que lo libere** | Le llega el aviso en su Mi repositorio 3D |
 | Con el archivo abierto en Blender, subir una versión desde la otra PC y esperar un minuto | Ventana en Blender: "… subió la vN de este archivo" |
 | Bloquear, añadir a un material una imagen de Descargas y guardar | Aviso de imágenes que no viajarán bien; **Arreglar rutas** las copia a `texturas/`, deja la ruta relativa y las sube |
 
@@ -133,8 +133,8 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 | Subir la escena y abrir su ficha en la web | **Archivos enlazados**: el maestro **En 3D-Vault**, el de Descargas **Fuera de 3D-Vault**. En la lista, "1 enlace roto" y la pestaña **Con enlaces rotos** |
 | Ficha del maestro | **Lo usan**: la escena |
 | **Descargar con todo lo que usa (.zip)** y abrir la escena descomprimida | Se ve el camión enlazado |
-| PC B cambia el maestro y lo sube, con la escena abierta en PC A y Mi carpeta abierta | En A, en unos segundos: **Cambió en el disco** → **Recargar para ver los cambios** muestra el cambio sin cerrar la escena |
-| Lo mismo con Mi carpeta cerrada en A | **Tienes la v1 · hay v2 de …** → **Actualizar y recargar** |
+| PC B cambia el maestro y lo sube, con la escena abierta en PC A y Mi repositorio 3D abierto | En A, en unos segundos: **Cambió en el disco** → **Recargar para ver los cambios** muestra el cambio sin cerrar la escena |
+| Lo mismo con Mi repositorio 3D cerrado en A | **Tienes la v1 · hay v2 de …** → **Actualizar y recargar** |
 | Menú de la izquierda: flecha junto a `Camiones` | Se despliegan sus carpetas y archivos; el archivo abierto queda marcado |
 | Ícono de carpeta con + sobre `Camiones` → `ASSETS` → Enter | `ASSETS` aparece "vacía" en el menú y en la tabla, y en segundos en la carpeta de PC A y PC B |
 | PC B: crear en el Explorador `Camiones\RENDERS` | Aparece en la web como carpeta vacía |
@@ -173,16 +173,16 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 |---|---|---|
 | No se puede elegir Documentos o el Escritorio | El navegador no deja dar acceso a carpetas del sistema | Elige una carpeta dentro |
 | "Abre esta página en Microsoft Edge o Google Chrome" | Firefox y Safari no tienen acceso a carpetas | Usa Edge, o la subida desde la ficha |
-| Desde otra PC de la red (`http://192.168.x.x:8080`) no aparece Mi carpeta | Sin HTTPS, el navegador solo permite carpetas en `localhost` | Para probar con compañeros hace falta HTTPS: el VPS con dominio |
+| Desde otra PC de la red (`http://192.168.x.x:8080`) no aparece Mi repositorio 3D | Sin HTTPS, el navegador solo permite carpetas en `localhost` | Para probar con compañeros hace falta HTTPS: el VPS con dominio |
 | `http://localhost:8080` no abre desde Windows | WSL no reenvía el puerto | Reinicia WSL (`wsl --shutdown`) o revisa `localhostForwarding` en `.wslconfig` |
 | Pide permiso cada vez que abres la página | Es lo normal del navegador | **Permitir siempre** si lo ofrece, o instalarla como aplicación |
-| "Bloqueado por ti en Navegador" en Mi carpeta | Bloqueaste desde la **ficha** web, que cuenta como otra PC | **Traer el bloqueo a esta PC**. Para el día a día, bloquea desde Mi carpeta o Blender |
+| "Bloqueado por ti en Navegador" en Mi repositorio 3D | Bloqueaste desde la **ficha** web, que cuenta como otra PC | **Traer el bloqueo a esta PC**. Para el día a día, bloquea desde Mi repositorio 3D o Blender |
 | La sincronización se detiene tras un rato sin usar Edge | Las pestañas inactivas de Edge "se duermen" | Instálala como aplicación, o en `edge://settings/system` añade el sitio a "Nunca poner en suspensión" |
 | Un archivo en "Error: … caracteres no permitidos / nombre reservado" | Nombres que Windows o el servidor rechazan: terminados en punto o espacio, `CON`, `NUL`… | Renómbralo |
 | Dos archivos que solo difieren en mayúsculas | El servidor los trata como el mismo | Renombra uno |
 | "Un archivo está en uso" | Otro programa lo tiene abierto mientras se reemplaza | Se reintenta solo |
 | Se corta la subida (cerraste la pestaña) | — | Al volver a subir, solo envía los trozos que faltaban |
-| "Tu sesión terminó" | Venció `SESSION_HOURS` | Entrar de nuevo; vuelve a Mi carpeta |
+| "Tu sesión terminó" | Venció `SESSION_HOURS` | Entrar de nuevo; vuelve a Mi repositorio 3D |
 | Blender: "La conexión ya no es válida" | Se cambió la contraseña de ese usuario (revoca los tokens) | Generar un código nuevo |
 | El visor pide "Cargar de todos modos" | El modelo pasa de 200 MB | Es un aviso, no un error |
 | Un `.gltf` muestra error "la geometría está en un archivo .bin aparte" | El visor no pide archivos aparte | Exporta como `.glb` |

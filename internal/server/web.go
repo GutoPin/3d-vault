@@ -284,14 +284,14 @@ func webActor(r *http.Request) rules.Actor {
 	return rules.Actor{UserID: user.ID, IsAdmin: user.IsAdmin, ClientID: webClientID, ClientName: webClientName}
 }
 
-// webSync es la página "Mi carpeta": la sincronización la hace el navegador
+// webSync es la página "Mi repositorio 3D": la sincronización la hace el navegador
 // con la API, así que la plantilla solo trae el esqueleto.
 func (s *Server) webSync(w http.ResponseWriter, r *http.Request) {
 	f, _, app := s.desktopApp()
 	if app {
 		_ = f.Close()
 	}
-	s.render(w, r, http.StatusOK, "sync", pageData{Title: "Mi carpeta", Active: "sync", Data: app})
+	s.render(w, r, http.StatusOK, "sync", pageData{Title: "Mi repositorio 3D", Active: "sync", Data: app})
 }
 
 type loginData struct {

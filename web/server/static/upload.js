@@ -42,7 +42,7 @@ function el(tag, attrs = {}, ...children) {
 // ---------- ficha de un archivo: una versión nueva ----------
 
 function assetUpload(ds) {
-  // Si el bloqueo es de Mi carpeta en este navegador, se sube como esa PC. Si no,
+  // Si el bloqueo es de Mi repositorio 3D en este navegador, se sube como esa PC. Si no,
   // como la web, igual que los botones Bloquear y Liberar de esta página.
   const clientId = stored('3dvault-client-id');
   const api = new Api(clientId && clientId === ds.lockClient ? clientId : '', stored('3dvault-client-name'));

@@ -23,7 +23,7 @@
 <div class="panel confirm-pop" id="borrar-proyecto" popover>
   <h2>¿Borrar «{{.Data.Project.Name}}»?</h2>
   <p>{{.Data.Summary}}</p>
-  <p>Desaparece del menú y de Mi carpeta en cada PC, y nadie podrá cambiar sus archivos. Las copias que ya están en las PCs no se tocan.</p>
+  <p>Desaparece del menú y de Mi repositorio 3D en cada PC, y nadie podrá cambiar sus archivos. Las copias que ya están en las PCs no se tocan.</p>
   <p>No se pierde nada: se puede recuperar en <strong>Todos los proyectos → Proyectos borrados</strong>.</p>
   <form class="form-foot" method="post" action="/projects/{{.Data.Project.ID}}/borrar">
     <button class="btn ghost" type="button" popovertarget="borrar-proyecto" popovertargetaction="hide">Cancelar</button>

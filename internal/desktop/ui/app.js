@@ -387,6 +387,12 @@ const ACTIONS = {
     }
   },
   move: (b) => run(b, () => post('move', { AssetID: Number(b.dataset.id), NewPath: b.dataset.path }), 'Movido también en 3D-Vault.'),
+  blender: (b) => run(b, async () => {
+    const { code } = await post('blender');
+    $('blender-code').value = code;
+    $('blender-code').select();
+    await navigator.clipboard?.writeText(code).catch(() => {});
+  }, 'Código copiado. Pégalo en las preferencias del complemento de Blender.'),
   quit: async (b) => {
     if (await ask('¿Cerrar 3D-Vault? Dejará de recibir y subir cambios hasta que la vuelvas a abrir.', { ok: 'Cerrar', danger: true })) {
       await post('quit').catch(() => {});

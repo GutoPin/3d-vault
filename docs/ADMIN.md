@@ -5,8 +5,8 @@ Para quien instala y mantiene el servidor. La guía de los modeladores está en 
 ## Cómo funciona
 
 - **Servidor** (`3dvault-server`): un solo programa en Docker, detrás de Caddy, que pone HTTPS automático. Guarda todo en el volumen `data`: la base de datos y los trozos de los archivos.
-- **Modeladores:** usan la web en Edge o Chrome. La página **Mi carpeta** sincroniza una carpeta de su PC con el servidor. No se instala nada en las PCs.
-- **HTTPS es obligatorio:** el navegador solo permite trabajar con carpetas locales en páginas seguras. Sin dominio con HTTPS, Mi carpeta no funciona.
+- **Modeladores:** usan la web en Edge o Chrome. La página **Mi repositorio 3D** sincroniza una carpeta de su PC con el servidor. No se instala nada en las PCs.
+- **HTTPS es obligatorio:** el navegador solo permite trabajar con carpetas locales en páginas seguras. Sin dominio con HTTPS, Mi repositorio 3D no funciona.
 - `3dvault-cli` es una herramienta de comandos para pruebas y para el administrador. Los modeladores no la necesitan.
 
 ## Instalar
@@ -41,9 +41,9 @@ Por un canal privado:
 
 ## Complemento de Blender
 
-El servidor lo entrega en `/blender/3dvault.zip`, siempre en la versión que corresponde al servidor. Tras actualizar el servidor, que cada uno lo vuelva a instalar desde Mi carpeta si cambió.
+El servidor lo entrega en `/blender/3dvault.zip`, siempre en la versión que corresponde al servidor. Tras actualizar el servidor, que cada uno lo vuelva a instalar desde Mi repositorio 3D si cambió.
 
-- Se conecta con un **código** que genera Mi carpeta: lleva la dirección del servidor, un token de API y la identidad de esa PC. Por eso un bloqueo hecho en Blender vale también en Mi carpeta. Blender no guarda contraseñas.
+- Se conecta con un **código** que genera Mi repositorio 3D: lleva la dirección del servidor, un token de API y la identidad de esa PC. Por eso un bloqueo hecho en Blender vale también en Mi repositorio 3D. Blender no guarda contraseñas.
 - Cada código es un token. Para cortar el acceso de una PC, cambia la contraseña de esa persona: revoca sus tokens.
 - Necesita *Permitir acceso en línea* (Preferencias → Sistema → Red) y Blender 4.2 o posterior.
 - Para subir, exige tener el bloqueo: así nunca reemplaza una versión de otro.
@@ -126,7 +126,7 @@ No hay nada que actualizar en las PCs: los modeladores reciben la versión nueva
 |---|---|
 | "Abre esta página en Microsoft Edge o Google Chrome" | Usa Firefox o Safari, que no permiten carpetas locales |
 | No aparece el botón para elegir carpeta | La página no está en HTTPS |
-| "Ya está abierta en otra pestaña" | Hay otra pestaña de Mi carpeta abierta en ese navegador |
+| "Ya está abierta en otra pestaña" | Hay otra pestaña de Mi repositorio 3D abierta en ese navegador |
 | Un archivo queda en "Error" | El mensaje lo explica. Si dice que el archivo está en uso, se reintenta solo |
 | Archivos `*.conflicto-*` en una PC | Alguien editó sin bloquear. La copia es su trabajo: decidan qué conservar y borren la copia |
 | Alguien no puede subir: "Bloqueado por X" | X tiene el bloqueo. Que lo libere, o fuerza el desbloqueo |

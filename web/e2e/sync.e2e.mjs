@@ -1,4 +1,4 @@
-// Prueba de punta a punta de "Mi carpeta": dos navegadores (dos PCs) contra un
+// Prueba de punta a punta de "Mi repositorio 3D": dos navegadores (dos PCs) contra un
 // servidor real, cada uno con su carpeta (OPFS, la misma API que una carpeta local).
 //
 // Uso: make e2e. Requiere bin/3dvault-server y bin/drivefake (un Google Drive

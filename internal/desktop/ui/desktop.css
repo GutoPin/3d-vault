@@ -71,3 +71,5 @@ main.login { display: grid; place-items: center; min-height: 100svh; padding: 24
   main#main { padding: 20px 16px 40px; }
   .change-list > li { flex-wrap: wrap; }
 }
+.code-row { display: flex; gap: 8px; } .code-row .input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
+.settings h2 { font-size: var(--fs-section); font-weight: 600; }

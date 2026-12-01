@@ -127,16 +127,16 @@ CODE_PREFIX = "3DV1:"
 
 
 def parse_code(code):
-    """Lee el código de conexión que genera Mi carpeta."""
+    """Lee el código de conexión que genera Mi repositorio 3D."""
     code = code.strip()
     if not code.startswith(CODE_PREFIX):
-        raise VaultError("El código no es de 3D-Vault. Cópialo de nuevo desde Mi carpeta.")
+        raise VaultError("El código no es de 3D-Vault. Cópialo de nuevo desde Mi repositorio 3D.")
     try:
         raw = code[len(CODE_PREFIX):]
         data = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
         return {"server": data["s"].rstrip("/"), "token": data["t"], "client_id": data["c"], "client_name": data["n"]}
     except (ValueError, KeyError) as err:
-        raise VaultError("El código está incompleto. Cópialo de nuevo desde Mi carpeta.") from err
+        raise VaultError("El código está incompleto. Cópialo de nuevo desde Mi repositorio 3D.") from err
 
 
 def _ssl_context():
@@ -195,7 +195,7 @@ class Api:
         except ValueError:
             info = {}
         if err.code == 401:
-            return VaultError("La conexión ya no es válida. Genera un código nuevo en Mi carpeta.", 401, info)
+            return VaultError("La conexión ya no es válida. Genera un código nuevo en Mi repositorio 3D.", 401, info)
         return VaultError(info.get("message") or f"Error {err.code} del servidor.", err.code, info)
 
     def download(self, version_id, offset=0):
@@ -271,7 +271,7 @@ def conflict_name(path, username):
 
 
 class Vault:
-    """Operaciones sobre un archivo local, con la misma identidad que Mi carpeta."""
+    """Operaciones sobre un archivo local, con la misma identidad que Mi repositorio 3D."""
 
     def __init__(self, api):
         self.api = api

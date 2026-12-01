@@ -177,7 +177,7 @@ const sameFile = (rec, file) => rec && rec.size === file.size && rec.mtime === f
 
 // pushFile sube un archivo a Google Drive, salvo que el servidor ya tenga ese
 // contenido, y confirma la versión (o crea el archivo si no hay assetId). La
-// usan Mi carpeta y la subida desde la ficha o el proyecto, en cualquier navegador.
+// usan Mi repositorio 3D y la subida desde la ficha o el proyecto, en cualquier navegador.
 export async function pushFile(api, file, { scan: doScan, assetId, baseVersion, projectId, path, comment, releaseLock, progress = () => {} }) {
   const { sha256, size } = doScan ? await doScan() : await scan(file, (n) => progress('Analizando', n, file.size));
   const content = { sha256, size_bytes: size };
