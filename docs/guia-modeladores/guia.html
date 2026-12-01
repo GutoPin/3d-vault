@@ -41,7 +41,7 @@
 <section class="cover">
   <div>
     <h1>3D-Vault<br>cómo se usa</h1>
-    <p class="lead">Guía para modeladores. Pasos cortos, en orden. Si haces lo de la página 2 una sola vez y sigues las <b>4 reglas</b> de abajo, no vas a perder trabajo.</p>
+    <p class="lead">Guía para modeladores. Pasos cortos, en orden. Si instalas la app una vez (página 2) y sigues las <b>4 reglas</b> de abajo, no vas a perder trabajo.</p>
   </div>
   <div>
     <h3>Las 4 reglas</h3>
@@ -49,178 +49,158 @@
       <li><b>Bloquea antes de editar.</b> Siempre.</li>
       <li><b>Sube con un comentario que diga qué cambiaste.</b></li>
       <li><b>Libera cuando termines.</b> Si no, nadie más puede trabajar ese archivo.</li>
-      <li><b>No toques lo que está bloqueado por otro.</b> Pídele que lo libere.</li>
+      <li><b>No borres carpetas en el Explorador para ganar espacio.</b> Desmarca el proyecto en <b>Proyectos</b>.</li>
     </ol>
   </div>
   <div class="small">
-    <p><b>Qué es:</b> un lugar en el servidor de la empresa donde están todos los archivos de cada proyecto, con todas sus versiones. Una carpeta de tu PC se mantiene igual que el servidor. Cuando subes un cambio, solo viaja lo que cambió.</p>
-    <p><b>Qué necesitas:</b> Microsoft Edge o Google Chrome. La dirección de 3D-Vault, tu usuario y tu contraseña (te los da el administrador). Blender 4.2 o más nuevo.</p>
-    <p><b>No hay que instalar ningún programa.</b> Todo es desde el navegador y desde Blender.</p>
+    <p><b>Qué es:</b> el lugar de la empresa donde están todos los archivos de cada proyecto, con todas sus versiones. La app <b>3D-Vault</b> mantiene una carpeta de tu PC igual que el servidor: lo que sube un compañero te llega solo.</p>
+    <p><b>Qué necesitas:</b> una PC con Windows 10 u 11 (en Mac, la web con Chrome). La dirección de 3D-Vault, tu usuario y tu contraseña (te los da el administrador). Blender 4.2 o más nuevo.</p>
   </div>
 </section>
 
 <section class="page">
   <h2>1. La primera vez (solo una vez)</h2>
 
-  <h3>1.1 Crear tu carpeta</h3>
+  <h3>1.1 Entrar a la web y cambiar tu contraseña</h3>
   <ol>
-    <li>Abre el Explorador de Windows.</li>
-    <li>Crea una carpeta nueva, por ejemplo <b>D:\3D-Vault</b> o <b>Documentos\3D-Vault</b>.</li>
-    <li>No uses Documentos ni el Escritorio directamente: tiene que ser una carpeta <b>dentro</b>.</li>
-  </ol>
-
-  <h3>1.2 Entrar y cambiar tu contraseña</h3>
-  <ol>
-    <li>Abre Edge. Escribe la dirección de 3D-Vault.</li>
+    <li>Abre Edge o Chrome. Escribe la dirección de 3D-Vault.</li>
     <li>Escribe tu usuario y contraseña. <span class="btn">Entrar</span>.</li>
     <li>Abajo a la izquierda, pulsa <b>tu nombre</b> (dice "Mi cuenta").</li>
-    <li>En <b>Cambiar mi contraseña</b>: la actual, la nueva dos veces (mínimo 10 letras). <span class="btn">Cambiar contraseña</span>.</li>
+    <li>En <b>Cambiar mi contraseña</b>: la actual y la nueva dos veces (mínimo 10 letras).</li>
   </ol>
 
-  <h3>1.3 Conectar tu carpeta</h3>
+  <h3>1.2 Bajar e instalar la app</h3>
   <ol>
-    <li>En el menú de la izquierda: <b>Mi repositorio 3D</b>.</li>
-    <li><span class="btn">Elegir carpeta</span> → elige la carpeta del paso 1.1.</li>
-    <li>El navegador pregunta dos veces. Acepta las dos: <b>Ver archivos</b> y <b>Guardar cambios</b>.</li>
-    <li>Marca los proyectos en los que trabajas.</li>
-    <li>Aparece <b>¿qué carpetas quieres en esta PC?</b> Desmarca las que no necesitas (por ejemplo, las escenas de otra persona). Abajo dice cuánto ocupará. <span class="btn">Guardar</span>.</li>
-    <li>Espera a que todo diga <b>Al día</b>.</li>
+    <li>En el menú de la izquierda: <b>Mi repositorio 3D</b> → <span class="btn">Descargar 3D-Vault</span>. Solo se baja con la sesión iniciada.</li>
+    <li>Abre <code>3D-Vault.exe</code> desde Descargas.</li>
+    <li>Se instala sola en tu usuario, sin pedir permisos de administrador. Crea el acceso directo <b>3D-Vault</b> en el Escritorio y en el menú Inicio, y se abre sola al encender la PC.</li>
   </ol>
-  <figure><img src="img/elegir.png" style="width:72%"><figcaption>Mi repositorio 3D, la primera vez.</figcaption></figure>
-  <p>Dentro de tu carpeta aparece una carpeta por proyecto con las carpetas que marcaste.</p>
+  <figure><img src="img/web-mi-repositorio.png" style="width:66%"><figcaption>Mi repositorio 3D, en la web: aquí se bajan la app y el complemento de Blender.</figcaption></figure>
+  <div class="rule"><b>Si Windows avisa</b>El programa es interno y no lleva firma digital, así que Windows puede decir <b>«Windows protegió tu PC»</b>: pulsa <b>Más información → Ejecutar de todas formas</b>. Si no te da esa opción (por ejemplo, lo bloquea el <b>Control inteligente de aplicaciones</b>) o el antivirus lo detiene, <b>no desactives nada</b>: avisa al administrador.</div>
+</section>
 
-  <h3>Si tu disco se llena: elige qué carpetas tener</h3>
+<section class="page">
+  <h3>1.3 Entrar en la app y elegir proyectos</h3>
   <ol>
-    <li>En Mi repositorio 3D, al lado del nombre del proyecto: <span class="btn">Carpetas…</span></li>
-    <li>Desmarca lo que no usas. Ejemplo: deja <b>ASSETS</b> y tus escenas, desmarca las escenas de los demás.</li>
-    <li><span class="btn">Guardar</span>. Lo desmarcado <b>se borra de tu PC</b> y <b>sigue en el servidor</b>: los demás no pierden nada.</li>
+    <li>Se abre la ventana de 3D-Vault. Escribe tu usuario y contraseña → <span class="btn">Entrar</span>.</li>
+    <li>En <b>Proyectos</b>, marca los proyectos en los que trabajas → <span class="btn">Guardar</span>. Se bajan en segundo plano.</li>
   </ol>
-  <figure><img src="img/carpetas.png" style="width:56%"><figcaption>Carpetas: solo se bajan las marcadas. Abajo, cuánto ocupará en tu PC.</figcaption></figure>
+  <figure><img src="img/entrar.png" style="width:62%"><figcaption>La ventana de la app, la primera vez.</figcaption></figure>
+  <figure><img src="img/proyectos.png" style="width:62%"><figcaption>Proyectos: marca los que quieres tener en esta PC.</figcaption></figure>
+  <p>Tus proyectos quedan en <code>C:\Users\TU_USUARIO\3D-Vault</code>, una carpeta por proyecto. Para usar otro disco: <b>Ajustes</b> → <span class="btn">Cambiar carpeta</span>. Lo que ya está se mueve a la nueva.</p>
+</section>
+
+<section class="page">
+  <h3>1.4 Dónde está la app</h3>
   <ul>
-    <li>Lo que suban otros a una carpeta desmarcada <b>no se baja</b> a tu PC.</li>
-    <li>Las carpetas nuevas que cree alguien <b>sí se bajan</b>. Si no las quieres, desmárcalas.</li>
-    <li>Si un archivo de una carpeta desmarcada tiene cambios tuyos sin subir, <b>se queda</b> hasta que lo subas.</li>
-    <li>Para tenerla otra vez: márcala y <span class="btn">Guardar</span>.</li>
-    <li>No borres carpetas a mano en el Explorador para ahorrar espacio: usa <span class="btn">Carpetas…</span>.</li>
-    <li><b>No desmarques la carpeta de los maestros</b> que usan tus escenas: en tu PC dejarían de encontrarlos.</li>
+    <li><b>Junto al reloj de Windows</b> hay un cubo. Su color dice cómo va todo: <b>verde</b> al día, <b>azul</b> subiendo o bajando, <b>naranja</b> cambios sin subir, <b>rojo</b> hay un problema, <b>gris</b> en pausa o sin conectar.</li>
+    <li><b>Clic</b> en el cubo abre la ventana. <b>Clic derecho</b>: Abrir 3D-Vault, Abrir la carpeta, Cerrar 3D-Vault.</li>
+    <li><b>Cerrar la ventana no detiene nada</b>: la app sigue recibiendo cambios. Solo para si eliges <b>Cerrar 3D-Vault</b>.</li>
   </ul>
-
-  <h3>1.4 Que se sincronice solo</h3>
-  <ol>
-    <li>En Mi repositorio 3D, baja hasta <b>Comodidades</b> → <span class="btn">Instalar</span>.<br>Si no hay botón: menú <b>⋯</b> de Edge → <b>Aplicaciones</b> → <b>Instalar este sitio como aplicación</b>.</li>
-    <li>En la barra de direcciones de Edge escribe <code>edge://apps</code>.</li>
-    <li>Clic derecho sobre <b>3D-Vault</b> → marca <b>Iniciar automáticamente al iniciar sesión</b>.</li>
-    <li>De vuelta en Mi repositorio 3D → <span class="btn">Activar avisos</span> → Permitir.</li>
-  </ol>
-  <p>Desde ahora, al prender la PC se abre 3D-Vault solo. <b>Déjalo abierto</b> (minimizado está bien). Cada vez que abra te puede pedir <span class="btn">Permitir y sincronizar</span>: púlsalo.</p>
+  <figure><img src="img/inicio.png" style="width:66%"><figcaption>Inicio: el estado en grande y lo último que pasó.</figcaption></figure>
+  <table>
+    <tr><th style="width:22%">Pantalla</th><th>Para qué</th></tr>
+    <tr><td><b>Inicio</b></td><td>Estado, <span class="btn">Sincronizar ahora</span>, <span class="btn">Pausar</span>, <span class="btn">Abrir carpeta</span></td></tr>
+    <tr><td><b>Cambios</b></td><td>Lo que hay en tu PC y no en 3D-Vault. Marcas, comentas y subes</td></tr>
+    <tr><td><b>Archivos</b></td><td>Todos los archivos, quién los edita. Bloquear y liberar</td></tr>
+    <tr><td><b>Proyectos</b></td><td>Qué proyectos tener en esta PC</td></tr>
+    <tr><td><b>Ajustes</b></td><td>La carpeta, el código de Blender, abrir al encender la PC, pausar y cerrar</td></tr>
+  </table>
 </section>
 
 <section class="page">
   <h3>1.5 Conectar Blender</h3>
   <ol>
-    <li>En Mi repositorio 3D → Comodidades → Conectar Blender → <b>Descarga el complemento</b>. Baja un archivo <code>3dvault-blender.zip</code>. <b>No lo descomprimas.</b></li>
+    <li>En la web, <b>Mi repositorio 3D</b> → <span class="btn">Complemento de Blender</span>. Baja un <code>.zip</code>. <b>No lo descomprimas.</b></li>
     <li>Abre Blender → <b>Editar → Preferencias → Complementos</b> (<i>Edit → Preferences → Add-ons</i>).</li>
-    <li>Arriba a la derecha, la flecha <b>⌄</b> → <b>Instalar desde disco…</b> (<i>Install from Disk…</i>) → elige <code>3dvault-blender.zip</code>.</li>
+    <li>Arriba a la derecha, la flecha <b>⌄</b> → <b>Instalar desde disco…</b> (<i>Install from Disk…</i>) → elige el <code>.zip</code>.</li>
     <li>En <b>Preferencias → Sistema → Red</b>, marca <b>Permitir acceso en línea</b> (<i>System → Network → Allow Online Access</i>).</li>
-    <li>Vuelve a Mi repositorio 3D → <span class="btn">Generar código</span> → <span class="btn">Copiar</span>.</li>
+    <li>En la app: <b>Ajustes → Blender</b> → <span class="btn">Generar código</span>. Se copia solo.</li>
     <li>En Blender, en las preferencias del complemento 3D-Vault, pega el código en <b>Código de conexión</b> → <span class="btn">Probar conexión</span>. Debe decir <b>Conectado como</b> tu nombre.</li>
   </ol>
-  <figure><img src="img/blender.png" style="width:50%"><figcaption>Conectar Blender, en Mi repositorio 3D. El código empieza con 3DV1.</figcaption></figure>
-  <p>El panel está en la vista 3D: tecla <span class="key">N</span> → pestaña <b>3D-Vault</b>.</p>
-
-  <h3>1.6 Guardar sin comprimir</h3>
-  <p>Con <b>Comprimir</b> activado, cada cambio de geometría sube el archivo casi entero. Sin comprimir, solo lo que cambió.</p>
-  <ol>
-    <li>Blender → <b>Editar → Preferencias → Guardar y cargar</b> → desmarca <b>Comprimir archivo</b> (<i>Save &amp; Load → Compress File</i>).</li>
-    <li>En archivos que ya existen, el panel 3D-Vault te avisa: pulsa <span class="btn">Guardar sin comprimir</span>.</li>
-  </ol>
+  <figure><img src="img/ajustes.png" style="width:62%"><figcaption>Ajustes: la carpeta, el código de Blender, pausar y cerrar.</figcaption></figure>
+  <p>Con el código de la app, Blender y la app son <b>la misma PC</b>: lo que bloqueas en una lo subes desde la otra. El panel está en la vista 3D: tecla <span class="key">N</span> → pestaña <b>3D-Vault</b>.</p>
 </section>
 
 <section class="page">
   <h2>2. Editar un archivo (todos los días)</h2>
 
-  <h3>Desde Blender (lo normal)</h3>
+  <h3>Desde la app</h3>
+  <ol>
+    <li><b>Archivos</b> → busca el archivo → <span class="btn">Bloquear para editar</span>. Ahora dice <b>Lo editas tú</b>.</li>
+    <li>Ábrelo en Blender. Si ya estaba abierto: <b>Archivo → Revertir</b> (<i>File → Revert</i>).</li>
+    <li>Trabaja. Guarda con <span class="key">Ctrl</span> + <span class="key">S</span> las veces que quieras.</li>
+    <li><b>Cambios</b>: el archivo aparece como <b>Cambiado</b>, marcado.</li>
+    <li>En <b>¿Qué cambiaste?</b> escribe lo que hiciste. Deja marcado <b>Liberar los bloqueos al terminar</b> si ya acabaste.</li>
+    <li><span class="btn">Subir 1 archivo</span>. Espera el aviso de que se subió.</li>
+  </ol>
+  <figure><img src="img/archivos.png" style="width:60%"><figcaption>Archivos: un archivo que editas tú.</figcaption></figure>
+  <figure><img src="img/cambios.png" style="width:60%"><figcaption>Cambios: marca qué subir, escribe qué cambiaste y sube.</figcaption></figure>
+  <p>Si olvidaste bloquear y nadie más lo tenía, al subir la app lo bloquea un momento y lo libera. Si otro lo tiene, o subió una versión más nueva, no te deja: avísale.</p>
+</section>
+
+<section class="page">
+  <h3>Desde Blender</h3>
   <ol>
     <li>Abre el archivo <b>desde tu carpeta de 3D-Vault</b> (no una copia en otro lado).</li>
     <li>Tecla <span class="key">N</span> → pestaña <b>3D-Vault</b>.</li>
     <li>Si dice <b>Tienes la v3 · hay v5</b> → <span class="btn">Actualizar a v5</span>.</li>
     <li><span class="btn">Bloquear</span>. Ahora dice <b>Bloqueado por ti</b>.</li>
-    <li>Trabaja. Guarda con <span class="key">Ctrl</span> + <span class="key">S</span> las veces que quieras.</li>
-    <li>Cuando quieras que los demás lo tengan: <span class="btn">Guardar y subir</span>.</li>
-    <li>Escribe qué cambiaste. Deja marcado <b>Liberar el bloqueo al terminar</b> si ya acabaste. <span class="btn">Subir</span>.</li>
-    <li>Espera el mensaje <b>Subido como v6</b>.</li>
+    <li>Trabaja y guarda.</li>
+    <li><span class="btn">Guardar y subir</span> → qué cambiaste → <span class="btn">Subir</span>. Espera <b>Subido como v6</b>.</li>
   </ol>
-
-  <h3>Desde Mi repositorio 3D (sin el panel de Blender)</h3>
-  <ol>
-    <li>En la fila del archivo: <span class="btn">Bloquear</span>.</li>
-    <li>Ábrelo en Blender. Si ya estaba abierto: <b>Archivo → Revertir</b> (<i>File → Revert</i>).</li>
-    <li>Trabaja y guarda. La fila pasa a <b>Cambios sin subir</b>.</li>
-    <li><span class="btn">Subir…</span> → qué cambiaste → <span class="btn">Subir</span>.</li>
-  </ol>
-  <figure><img src="img/tabla.png" style="width:74%"><figcaption>Mi repositorio 3D: un archivo bloqueado por otra persona, uno tuyo con cambios para subir y uno nuevo.</figcaption></figure>
-  <figure><img src="img/dialogo.png" style="width:40%"><figcaption>Al subir: qué cambió y si liberas.</figcaption></figure>
-
   <div class="rule"><b>Comentarios que sirven</b>"Cabina con más detalle y faros nuevos". "Corregí escala de las ruedas". No sirven: "cambios", "v2", "asdf".</div>
-</section>
 
-<section class="page">
   <h2>3. Archivos nuevos</h2>
   <ol>
     <li>Guarda o copia el archivo <b>dentro de la carpeta del proyecto</b> (la subcarpeta que quieras).</li>
-    <li>En Mi repositorio 3D aparece como <b>Nuevo, sin subir</b> → <span class="btn">Agregar…</span> → comentario → <span class="btn">Subir</span>.</li>
+    <li>En la app, <b>Cambios</b>: aparece como <b>Nuevo</b> → márcalo → comentario → <span class="btn">Subir</span>.</li>
   </ol>
-  <p><b>Más rápido:</b> arrastra archivos o carpetas desde el Explorador y suéltalos sobre la tabla del proyecto en Mi repositorio 3D. Se copian y se suben con un solo comentario.</p>
-  <p><b>Varios a la vez:</b> el botón <span class="btn">Subir todo (N)</span>, al lado del nombre del proyecto.</p>
   <p><b>Desde Blender:</b> guarda el archivo nuevo dentro de la carpeta del proyecto → panel 3D-Vault → <span class="btn">Agregar a 3D-Vault</span>.</p>
   <p>Los respaldos de Blender (<code>.blend1</code>, <code>.blend2</code>) y los temporales <b>no se suben</b>. Está bien.</p>
-
   <div class="rule"><b>Variantes ≠ versiones</b>Versión = la historia de un mismo archivo (v1, v2, v3…). Si quieres un modelo bajo y uno alto en detalle al mismo tiempo, son <b>dos archivos</b>: <code>camion_bajo.blend</code> y <code>camion_alto.blend</code>.</div>
 
   <h3>Texturas</h3>
-  <p>Si usas una imagen que está fuera de la carpeta del proyecto (por ejemplo en Descargas), los demás la ven <b>rosa</b>.</p>
-  <ol>
-    <li>El panel 3D-Vault lo avisa: <b>… imagen(es) no viajarán bien</b>.</li>
-    <li>Pulsa <span class="btn">Arreglar rutas</span>. Las copia a la carpeta <code>texturas</code> del proyecto y las sube.</li>
-    <li>Después sube el <code>.blend</code> (<span class="btn">Guardar y subir</span>).</li>
-  </ol>
-
-  <h2>4. Si el archivo lo tiene otra persona</h2>
-  <ol>
-    <li>Dice <b>Bloqueado por Ana</b>. Puedes abrirlo para mirar. <b>No lo edites.</b></li>
-    <li>Si lo necesitas: <span class="btn">Pedir que lo libere</span> (en Mi repositorio 3D, en la web o en Blender). A Ana le llega un aviso.</li>
-    <li>Cuando Ana lo libera, te llega su versión sola. Ahí lo bloqueas tú.</li>
-  </ol>
-  <p>Si el bloqueo es tuyo pero de otra PC tuya: <span class="btn">Traer el bloqueo a esta PC</span>. Los cambios sin subir de la otra PC se quedan allá.</p>
+  <p>Si usas una imagen que está fuera de la carpeta del proyecto (por ejemplo en Descargas), los demás la ven <b>rosa</b>. El panel 3D-Vault lo avisa: pulsa <span class="btn">Arreglar rutas</span>, que las copia a la carpeta <code>texturas</code> del proyecto y las sube. Después sube el <code>.blend</code>.</p>
 </section>
 
 <section class="page">
+  <h2>4. Si el archivo lo tiene otra persona</h2>
+  <ol>
+    <li>Dice <b>Lo edita Ana</b>. En tu PC queda de solo lectura: puedes abrirlo para mirar, <b>no lo edites</b>.</li>
+    <li>Si lo necesitas: <span class="btn">Pedir que lo libere</span> en la web o en Blender. A Ana le llega un aviso.</li>
+    <li>Cuando Ana lo libera y sube, te llega su versión sola. Ahí lo bloqueas tú.</li>
+  </ol>
+  <p>Si dice <b>Lo editas en otra PC</b> (es tuyo, pero de otra PC): <span class="btn">Traer aquí</span>. En la otra PC queda de solo lectura.</p>
+
   <h2>5. Versiones anteriores</h2>
   <ol>
-    <li>Pulsa el nombre del archivo (en Mi repositorio 3D o en el proyecto). Se abre su <b>ficha</b>.</li>
-    <li>En <b>Historial</b>: cada versión con quién, cuándo, el comentario y su miniatura. Pulsa la miniatura para verla grande.</li>
+    <li>En la web, pulsa el nombre del archivo. Se abre su <b>ficha</b>.</li>
+    <li>En <b>Historial</b>: cada versión con quién, cuándo, el comentario y su miniatura.</li>
     <li><b>Descargar</b>: baja esa versión. <b>Restaurar</b>: crea una versión nueva igual a esa (no borra nada).</li>
   </ol>
-  <figure><img src="img/historial.png" style="width:92%"><figcaption>Historial de un archivo. "Cambió respecto a la anterior": cuánto viajó al subirla.</figcaption></figure>
-  <p><b>En Blender:</b> panel 3D-Vault → despliega <b>Versiones</b> → el botón de ventana de una versión la abre <b>aparte</b>, en otra ventana de Blender, para comparar. Tu archivo no cambia.</p>
+  <figure><img src="img/historial.png" style="width:88%"><figcaption>Historial de un archivo en la web.</figcaption></figure>
+  <p><b>En Blender:</b> panel 3D-Vault → despliega <b>Versiones</b> → el botón de ventana de una versión la abre <b>aparte</b>, para comparar. Tu archivo no cambia.</p>
   <p><b>Modelos .glb, .fbx, .obj, .stl:</b> la ficha los muestra en 3D. Arrastra para girar, rueda para acercar.</p>
+</section>
 
+<section class="page">
   <h2>6. Renombrar, mover, borrar</h2>
   <table>
     <tr><th style="width:38%">Quiero…</th><th>Hago…</th></tr>
-    <tr><td>Cambiar el nombre o la carpeta</td><td>Hazlo en el Explorador. Mi repositorio 3D muestra <b>Renombrado o movido</b> → <span class="btn">Mover en el servidor</span>. Conserva todas las versiones.</td></tr>
-    <tr><td>Recuperar algo que borré de mi carpeta</td><td>Dice <b>No está en tu carpeta</b> → <span class="btn">Descargar</span>.</td></tr>
-    <tr><td>Borrarlo para todos</td><td>Bórralo de tu carpeta → <span class="btn">Borrar del servidor</span>. El administrador puede recuperarlo un tiempo.</td></tr>
+    <tr><td>Cambiar el nombre o la carpeta</td><td>Hazlo en el Explorador. En <b>Cambios</b> aparece <b>Renombrado o movido</b> → <span class="btn">Mover también en 3D-Vault</span>. Conserva todas las versiones.</td></tr>
+    <tr><td>Recuperar algo que borré de mi carpeta</td><td>En <b>Cambios</b> dice <b>Borrado en esta PC</b> → <span class="btn">Recuperar</span>.</td></tr>
+    <tr><td>Borrarlo para todos</td><td>Bórralo de tu carpeta → en <b>Cambios</b>, <span class="btn">Borrar en 3D-Vault</span>. Queda en la <b>Papelera</b> del proyecto, en la web.</td></tr>
   </table>
-  <p>Borrar de tu carpeta <b>no</b> lo borra del servidor.</p>
+  <p>Borrar de tu carpeta <b>no</b> lo borra del servidor: la app espera a que lo confirmes.</p>
 
-  <h2>7. Buscar y mirar</h2>
+  <h2>7. Buscar y mirar (en la web)</h2>
   <ul>
     <li><b>Buscar archivos</b> (arriba a la izquierda): busca en todos los proyectos. Da igual mayúsculas y acentos.</li>
     <li><b>Actividad</b>: quién subió, bloqueó o movió qué, y cuándo.</li>
     <li><b>Mi cuenta</b>: tus bloqueos de todos los proyectos (puedes liberarlos ahí) y tus conexiones de Blender.</li>
     <li>En un proyecto: <span class="btn">Descargar todo (.zip)</span> baja la última versión de todo, con carpetas.</li>
-    <li>En Mi repositorio 3D: el buscador y <b>Solo lo que necesita algo de mí</b> para ver solo lo pendiente.</li>
+    <li>En la app, <b>Archivos</b> tiene su propio buscador.</li>
   </ul>
 </section>
 
@@ -229,22 +209,22 @@
   <table>
     <tr><th style="width:30%">Dice</th><th style="width:35%">Significa</th><th>Haces</th></tr>
     <tr><td><b>Al día</b></td><td>Tienes la última versión</td><td>Nada</td></tr>
-    <tr><td><b>Bloqueado por ti</b></td><td>Lo estás editando tú</td><td>Trabaja, sube, libera</td></tr>
-    <tr><td><b>Bloqueado por Ana</b></td><td>Lo edita Ana</td><td>No lo edites. <span class="btn">Pedir que lo libere</span></td></tr>
-    <tr><td><b>Cambios sin subir</b></td><td>Guardaste y el servidor no lo tiene</td><td><span class="btn">Subir…</span></td></tr>
-    <tr><td><b>Sin bloquear</b> (debajo de Cambios sin subir)</td><td>Lo editaste sin bloquear</td><td><span class="btn">Bloquear</span> y luego sube</td></tr>
-    <tr><td><b>Nuevo, sin subir</b></td><td>Solo está en tu PC</td><td><span class="btn">Agregar…</span></td></tr>
-    <tr><td><b>Renombrado o movido</b></td><td>Le cambiaste nombre o carpeta</td><td><span class="btn">Mover en el servidor</span></td></tr>
-    <tr><td><b>No está en tu carpeta</b></td><td>Lo borraste o moviste</td><td><span class="btn">Descargar</span></td></tr>
-    <tr><td><b>Descargando / Subiendo 40&nbsp;%</b></td><td>Está trabajando</td><td>Espera. No cierres la ventana</td></tr>
-    <tr><td><b>Error: …</b></td><td>El mensaje dice qué pasó</td><td>Lee el mensaje. Si sigue, avisa</td></tr>
+    <tr><td><b>Lo editas tú</b></td><td>Lo bloqueaste en esta PC</td><td>Trabaja, sube, libera</td></tr>
+    <tr><td><b>Lo editas en otra PC</b></td><td>Es tuyo, en otra PC</td><td><span class="btn">Traer aquí</span></td></tr>
+    <tr><td><b>Lo edita Ana</b></td><td>Lo tiene Ana</td><td>No lo edites. <span class="btn">Pedir que lo libere</span> (web o Blender)</td></tr>
+    <tr><td><b>Bajando…</b></td><td>Llega una versión nueva</td><td>Espera</td></tr>
+    <tr><td><b>Nuevo</b></td><td>Solo está en tu PC</td><td>Súbelo en <b>Cambios</b></td></tr>
+    <tr><td><b>Cambiado</b></td><td>Guardaste y el servidor no lo tiene</td><td>Súbelo en <b>Cambios</b></td></tr>
+    <tr><td><b>Borrado en esta PC</b></td><td>Lo borraste o moviste</td><td><span class="btn">Recuperar</span> o <span class="btn">Borrar en 3D-Vault</span></td></tr>
+    <tr><td><b>Renombrado o movido</b></td><td>Le cambiaste nombre o carpeta</td><td><span class="btn">Mover también en 3D-Vault</span></td></tr>
+    <tr><td>Cubo <b>rojo</b> / aviso en <b>Inicio</b></td><td>Algo falló</td><td>Lee el mensaje. Si sigue, avisa</td></tr>
   </table>
 
   <h2>9. Si algo choca</h2>
   <p>Si cambiaste un archivo <b>sin bloquearlo</b> y otra persona subió una versión antes, 3D-Vault <b>no borra tu trabajo</b>:</p>
   <ol>
-    <li>Guarda tu copia junto al original con un nombre como <code>camion.conflicto-juan-20261106-1043.blend</code>.</li>
-    <li>Pone la versión del servidor en <code>camion.blend</code>.</li>
+    <li>Guarda tu copia junto al original con un nombre como <code>camion.conflicto-20261106-1043.blend</code>.</li>
+    <li>Pone la versión del servidor en <code>camion.blend</code>. <b>Inicio</b> lo avisa: <span class="btn">Entendido</span> cuando lo veas.</li>
     <li>Habla con la otra persona y decidan qué cambios quedan. Luego borren la copia.</li>
   </ol>
   <div class="rule no"><b>Para que no pase</b>Bloquea antes de editar. Siempre.</div>
@@ -254,25 +234,22 @@
   <h2>10. Problemas y qué hacer</h2>
   <table>
     <tr><th style="width:40%">Pasa esto</th><th>Haz esto</th></tr>
-    <tr><td>"Abre esta página en Microsoft Edge o Google Chrome"</td><td>Estás en Firefox o Safari. Abre la misma dirección en Edge.</td></tr>
-    <tr><td>No me deja elegir Documentos o el Escritorio</td><td>Elige una carpeta <b>dentro</b> de ellos (paso 1.1).</td></tr>
-    <tr><td>Pide permiso cada vez que abro</td><td><span class="btn">Permitir y sincronizar</span>. Si ofrece <b>Permitir siempre</b>, elígelo.</td></tr>
-    <tr><td>"Ya está abierta en otra pestaña"</td><td>Cierra la otra pestaña o ventana de 3D-Vault.</td></tr>
-    <tr><td>"Tu sesión terminó"</td><td>Entra otra vez con tu usuario y contraseña.</td></tr>
-    <tr><td>La laptop se queda sin espacio</td><td><span class="btn">Carpetas…</span> en Mi repositorio 3D y desmarca lo que no uses.</td></tr>
-    <tr><td>Me falta una carpeta que tiene un compañero</td><td>La desmarcaste. <span class="btn">Carpetas…</span> → márcala → <span class="btn">Guardar</span>.</td></tr>
-    <tr><td>Dejó de sincronizar al rato</td><td>Edge "durmió" la pestaña. Usa la aplicación instalada (paso 1.4).</td></tr>
-    <tr><td>"Bloqueado por … desde …" al subir</td><td>No era tuyo el bloqueo. Pide que lo liberen.</td></tr>
-    <tr><td>"Bloqueado por ti en Navegador"</td><td>Lo bloqueaste desde la ficha web. <span class="btn">Traer el bloqueo a esta PC</span>.</td></tr>
-    <tr><td>Un archivo en "Error: … nombre reservado / caracteres no permitidos"</td><td>Renómbralo. Sin puntos ni espacios al final, sin <code>&lt; &gt; : " | ? *</code>.</td></tr>
-    <tr><td>Blender: "no tiene permiso para conectarse"</td><td>Preferencias → Sistema → Red → <b>Permitir acceso en línea</b> (<i>Allow Online Access</i>).</td></tr>
-    <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo (paso 1.5).</td></tr>
+    <tr><td>«Windows protegió tu PC» al abrir el <code>.exe</code></td><td><b>Más información → Ejecutar de todas formas</b>. Si no aparece esa opción, avisa al administrador.</td></tr>
+    <tr><td>La app me pide entrar de nuevo</td><td>Cambiaste la contraseña o desactivaron la cuenta. Entra otra vez. Tus archivos siguen en tu carpeta.</td></tr>
+    <tr><td>Cerré la ventana, ¿sigue sincronizando?</td><td>Sí. Mira el cubo junto al reloj.</td></tr>
+    <tr><td>El cubo está rojo</td><td>Abre la ventana: <b>Inicio</b> dice qué pasa. Si es la red, se reintenta sola.</td></tr>
+    <tr><td>La PC se queda sin espacio</td><td><b>Proyectos</b> → desmarca los que no uses. Siguen en el servidor.</td></tr>
+    <tr><td>Actualizar la app</td><td>Baja el <code>3D-Vault.exe</code> nuevo de Mi repositorio 3D y ábrelo. Reemplaza al anterior.</td></tr>
+    <tr><td>"Bloqueado por …" al subir</td><td>No era tuyo el bloqueo. Pide que lo liberen.</td></tr>
+    <tr><td>Blender: "no tiene permiso para conectarse"</td><td>Preferencias → Sistema → Red → <b>Permitir acceso en línea</b>.</td></tr>
+    <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo en la app (paso 1.5).</td></tr>
     <tr><td>Blender: "Este archivo no está en la carpeta de un proyecto"</td><td>Abriste una copia de otro lado. Abre el de tu carpeta de 3D-Vault.</td></tr>
-    <tr><td>Blender: "Bloquea el archivo antes de subirlo"</td><td><span class="btn">Bloquear</span> y vuelve a subir.</td></tr>
     <tr><td>Texturas rosas</td><td>Quien subió el archivo pulsa <span class="btn">Arreglar rutas</span> y sube de nuevo.</td></tr>
-    <tr><td>Se cortó la subida (cerré, se fue internet)</td><td>Vuelve a subir. Solo manda lo que faltaba.</td></tr>
     <tr><td>Nada de lo anterior</td><td>Avisa al administrador con el mensaje exacto (una foto de la pantalla sirve).</td></tr>
   </table>
+
+  <h3>Sin la app (Mac u otra PC)</h3>
+  <p>En Mac, o donde no puedas instalar la app, usa la web en Chrome o Edge: <b>Mi repositorio 3D</b> → <span class="btn">Elegir carpeta</span> (una carpeta propia, no Documentos ni el Escritorio directamente) → acepta <b>Ver archivos</b> y <b>Guardar cambios</b> → marca los proyectos. <b>Deja la pestaña abierta</b>: solo sincroniza mientras está abierta. No uses la app y la pestaña con la misma carpeta.</p>
 </section>
 
 <section class="page">
@@ -281,34 +258,34 @@
     <div>
       <h3>Empezar a editar</h3>
       <ol>
-        <li>Abre el archivo de tu carpeta.</li>
-        <li><span class="key">N</span> → 3D-Vault.</li>
-        <li>Si hay versión nueva: <span class="btn">Actualizar</span>.</li>
-        <li><span class="btn">Bloquear</span>.</li>
+        <li>App → <b>Archivos</b>.</li>
+        <li><span class="btn">Bloquear para editar</span>.</li>
+        <li>Ábrelo en Blender desde tu carpeta.</li>
       </ol>
       <h3>Terminar</h3>
       <ol>
-        <li><span class="btn">Guardar y subir</span>.</li>
+        <li>Guarda en Blender.</li>
+        <li>App → <b>Cambios</b>.</li>
         <li>Qué cambiaste.</li>
         <li>Marcado: Liberar al terminar.</li>
-        <li>Espera "Subido como vN".</li>
+        <li><span class="btn">Subir</span>.</li>
       </ol>
     </div>
     <div>
       <h3>Archivo nuevo</h3>
       <ol>
         <li>Guárdalo en la carpeta del proyecto.</li>
-        <li>Mi repositorio 3D → <span class="btn">Agregar…</span><br>o arrástralo a la tabla.</li>
+        <li>App → <b>Cambios</b> → márcalo → <span class="btn">Subir</span>.</li>
       </ol>
       <h3>Lo tiene otro</h3>
       <ol>
         <li>No lo edites.</li>
-        <li><span class="btn">Pedir que lo libere</span>.</li>
+        <li><span class="btn">Pedir que lo libere</span> (web o Blender).</li>
       </ol>
       <h3>Al final del día</h3>
       <ol>
-        <li>Mi cuenta → <b>Mis bloqueos</b>.</li>
-        <li>Sube o libera lo que ya no estés editando.</li>
+        <li>App → <b>Archivos</b>: libera lo que ya no edites.</li>
+        <li>O en la web, Mi cuenta → <b>Mis bloqueos</b>.</li>
       </ol>
     </div>
   </div>
@@ -317,7 +294,7 @@
     <li><b>Bloquea antes de editar.</b></li>
     <li><b>Sube con un comentario que diga qué cambiaste.</b></li>
     <li><b>Libera cuando termines.</b></li>
-    <li><b>No toques lo que está bloqueado por otro.</b></li>
+    <li><b>No borres carpetas en el Explorador para ganar espacio.</b></li>
   </ol>
 </section>
 

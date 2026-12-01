@@ -6,6 +6,8 @@
   </div>
 </div>
 
+<p class="notice" role="note">En Windows, la carpeta de tu PC la mantiene al día la <strong>app 3D-Vault</strong>: bájala en <a href="/sync">Mi repositorio 3D</a> → <strong>Descargar 3D-Vault</strong>. El código para conectar Blender se genera en la app, en <strong>Ajustes → Blender</strong>. Donde esta guía dice «Mi repositorio 3D», en la app es lo mismo: <strong>Proyectos</strong> para elegir qué tener, <strong>Cambios</strong> para subir y confirmar borrados.</p>
+
 <nav class="tabs" aria-label="Temas de la guía">
   {{range .Data.Tabs}}<a href="{{.Href}}"{{if .Selected}} aria-selected="true"{{end}}>{{.Label}}</a>{{end}}
 </nav>
@@ -137,7 +139,7 @@
 <article class="guide">
   <section>
     <h2>Cómo funcionan las carpetas</h2>
-    <p>Cada proyecto es una carpeta. Lo que hay dentro es <strong>igual en la web y en la carpeta de 3D-Vault de cada PC</strong>: si cambias algo en un lado, Mi repositorio 3D lo repite en el otro en unos segundos. Para eso, Mi repositorio 3D tiene que estar abierta en esa PC. La única excepción son las carpetas que cada uno decide no tener en su PC (abajo).</p>
+    <p>Cada proyecto es una carpeta. Lo que hay dentro es <strong>igual en la web y en la carpeta de 3D-Vault de cada PC</strong>: si cambias algo en un lado, la app 3D-Vault (o Mi repositorio 3D en el navegador) lo repite en el otro en unos segundos. Para eso tiene que estar en marcha en esa PC. La única excepción son las carpetas que cada uno decide no tener en su PC (abajo).</p>
     <pre class="guide-tree">Web: Mina Toquepala            Tu PC: 3D-Vault\Mina Toquepala
 ├── ASSETS/                    ├── ASSETS\
 │   └── camion.blend    ⇄      │   └── camion.blend
@@ -148,7 +150,7 @@
 
   <section>
     <h2>Elegir qué carpetas tener en tu PC</h2>
-    <p>Si tu disco se llena, no necesitas todo el proyecto. En <a href="/sync">Mi repositorio 3D</a>, junto al nombre del proyecto, pulsa <span class="btn-like">Carpetas…</span>, desmarca lo que no usas y pulsa <strong>Guardar</strong>. Al lado de cada carpeta ves lo que pesa, y abajo cuánto quedará en tu PC.</p>
+    <p>La app 3D-Vault baja los proyectos enteros: si tu disco se llena, desmarca en <strong>Proyectos</strong> los que no uses. Elegir carpetas dentro de un proyecto solo se puede en el navegador: en <a href="/sync">Mi repositorio 3D</a>, junto al nombre del proyecto, pulsa <span class="btn-like">Carpetas…</span>, desmarca lo que no usas y pulsa <strong>Guardar</strong>. Al lado de cada carpeta ves lo que pesa, y abajo cuánto quedará en tu PC.</p>
     <pre class="guide-tree">Servidor: PROYECTO CISTERNA       Tu PC (Bill)
 ├── ASSETS/                ✔      ├── ASSETS\
 ├── ESCENAS ANIMACION/     ▣      ├── ESCENAS ANIMACION\
