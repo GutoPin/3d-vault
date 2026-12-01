@@ -27,6 +27,7 @@ type testServer struct {
 	svc     *vault.Service
 	project vault.Project
 	admin   vault.User
+	ana     vault.User
 }
 
 func newServer(t *testing.T) *testServer {
@@ -56,14 +57,15 @@ func newServer(t *testing.T) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.CreateUser(ctx, admin.ID, vault.NewUserInput{Username: "ana", DisplayName: "Ana", Password: password}); err != nil {
+	ana, err := svc.CreateUser(ctx, admin.ID, vault.NewUserInput{Username: "ana", DisplayName: "Ana", Password: password})
+	if err != nil {
 		t.Fatal(err)
 	}
 	project, err := svc.CreateProject(ctx, rules.Actor{UserID: admin.ID, IsAdmin: true}, "Mina", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &testServer{url: srv.URL, svc: svc, project: project, admin: admin}
+	return &testServer{url: srv.URL, svc: svc, project: project, admin: admin, ana: ana}
 }
 
 // pc es una PC con su motor, conectada y con el proyecto elegido.
@@ -289,10 +291,30 @@ func TestTwoPCs(t *testing.T) {
 		}
 	})
 
-	if st := a.e.CurrentStatus(ctx); st.State == StateError {
-		t.Fatalf("estado de A: %+v", st)
-	}
 	if st := b.e.CurrentStatus(ctx); strings.Contains(st.Message, "problema") {
 		t.Fatalf("estado de B: %+v", st)
+	}
+
+	t.Run("una cuenta desactivada deja de sincronizar y se le pide entrar de nuevo", func(t *testing.T) {
+		if err := s.svc.SetActive(ctx, s.admin.ID, s.ana.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.e.SyncNow(ctx); err == nil {
+			t.Fatal("una cuenta desactivada sigue sincronizando")
+		}
+		cfg, err := b.e.Config(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Connected() {
+			t.Fatal("la app sigue con la sesión: no pedirá entrar de nuevo")
+		}
+		if _, err := os.Stat(b.path(model)); err != nil {
+			t.Fatal("los archivos de la PC no deben tocarse")
+		}
+	})
+
+	if st := a.e.CurrentStatus(ctx); st.State == StateError {
+		t.Fatalf("estado de A: %+v", st)
 	}
 }

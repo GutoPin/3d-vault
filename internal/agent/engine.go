@@ -463,6 +463,7 @@ func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 	}
 	remote, err := e.newClient(cfg).Projects(ctx)
 	if err != nil {
+		e.forgetSessionIf(ctx, err)
 		return nil, err
 	}
 	for _, p := range remote {
@@ -548,11 +549,29 @@ func (e *Engine) SyncNow(ctx context.Context) error {
 	return nil
 }
 
+const sessionExpired = "La sesión ya no es válida: vuelve a entrar con tu usuario."
+
+// forgetSessionIf olvida el token si el servidor lo rechazó (cuenta desactivada o
+// token revocado). Sin token, la app deja de sincronizar y pide entrar de nuevo.
+func (e *Engine) forgetSessionIf(ctx context.Context, err error) {
+	if !client.IsUnauthorized(err) {
+		return
+	}
+	cfg, loadErr := e.store.LoadConfig(ctx)
+	if loadErr != nil || cfg.Token == "" {
+		return
+	}
+	cfg.Token = ""
+	if saveErr := e.store.SaveConfig(ctx, cfg); saveErr != nil {
+		e.log.WarnContext(ctx, "no se pudo olvidar la sesión", slog.Any("error", saveErr))
+	}
+}
+
 // describeProblem convierte un error en un mensaje para el panel.
 func describeProblem(err error) string {
 	switch {
 	case client.IsUnauthorized(err):
-		return "La sesión ya no es válida. Vuelve a conectar esta PC en Ajustes."
+		return sessionExpired
 	case errors.Is(err, context.Canceled):
 		return "Operación cancelada."
 	}
@@ -601,6 +620,7 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 	}
 	snap, err := c.Snapshot(ctx, p.ID)
 	if err != nil {
+		e.forgetSessionIf(ctx, err)
 		return []string{describeProblem(err)}
 	}
 	if err := os.MkdirAll(filepath.Join(dir, tmpDirName), 0o750); err != nil {

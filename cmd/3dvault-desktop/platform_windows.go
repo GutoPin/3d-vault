@@ -40,13 +40,13 @@ func install(dataDir string) (done bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("buscar el programa: %w", err)
 	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
 	target := filepath.Join(installDir(), "3D-Vault.exe")
-	if strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) {
+	self, errSelf := os.Stat(exe)
+	installed, errInstalled := os.Stat(target)
+	if errSelf == nil && errInstalled == nil && os.SameFile(self, installed) {
 		return false, nil
 	}
+	firstTime := errInstalled != nil
 
 	// La copia en marcha tiene el .exe abierto y Windows no deja reemplazarlo.
 	quitRunning(dataDir)
@@ -67,7 +67,11 @@ func install(dataDir string) (done bool, err error) {
 	// detiene la instalación por eso.
 	shortcutErr := createShortcuts(target, icon)
 
-	cmd := exec.Command(target, "-recien-instalada")
+	// Al actualizar no se toca el inicio automático: la persona pudo haberlo apagado.
+	cmd := exec.Command(target)
+	if firstTime {
+		cmd = exec.Command(target, "-recien-instalada")
+	}
 	if err := cmd.Start(); err != nil {
 		return false, fmt.Errorf("abrir 3D-Vault instalado: %w", err)
 	}

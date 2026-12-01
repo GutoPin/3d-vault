@@ -163,6 +163,20 @@ const run = async () => {
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
   await a.page.waitForSelector('[data-act=lock]');
 
+  // A cambia el archivo sin bloquearlo: al subir, la app lo bloquea y lo libera sola.
+  const v3 = randomBytes(3 << 20);
+  chmodSync(a.file('modelos/camion.blend'), 0o644);
+  writeFileSync(a.file('modelos/camion.blend'), v3);
+  await syncUntil(a, 'A ve su cambio', async () => (await a.page.locator('#count-cambios').textContent()) === '1');
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#cambios');
+  await a.page.click('#pick-all');
+  await a.page.fill('#comment', 'Chasis');
+  await a.page.click('#commit-btn');
+  await toast(a.page, /1 archivo subido/);
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
+  await a.page.waitForSelector('[data-act=lock]');
+  await syncUntil(b, 'B recibe la v3', () => readFileSync(b.file('modelos/camion.blend')).equals(v3));
+
   // Un borrado en A queda pendiente y se recupera desde Cambios.
   const { rmSync } = await import('node:fs');
   rmSync(a.file('modelos/camion.blend'));
@@ -171,7 +185,7 @@ const run = async () => {
   await shot(a.page, 'cambios-borrado');
   await a.page.click('[data-act=recover]');
   await toast(a.page, /Recuperado/);
-  assert.ok(readFileSync(a.file('modelos/camion.blend')).equals(v2));
+  assert.ok(readFileSync(a.file('modelos/camion.blend')).equals(v3));
 
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#inicio');
   await shot(a.page, 'inicio');

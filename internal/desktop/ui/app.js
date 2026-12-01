@@ -70,7 +70,6 @@ addEventListener('hashchange', showTab);
 // ---------- estado ----------
 
 let state = null;
-let relogin = false;
 // Cada lista se vuelve a dibujar solo si cambió: así no se pierde la casilla
 // marcada ni el foco mientras alguien usa la ventana.
 const drawn = {};
@@ -97,11 +96,14 @@ async function refresh() {
 
 function render() {
   const s = state;
-  const login = !s.Connected || relogin;
+  const login = !s.Connected;
   $('login').hidden = !login;
   $('app').hidden = login;
   if (login) {
     if (!$('server').value) $('server').value = s.Server || s.DefaultServer || '';
+    const why = s.Status.Errors?.[0] || '';
+    $('login-why').hidden = !why;
+    $('login-why').textContent = why;
     return;
   }
   $('who').textContent = s.DisplayName;
@@ -353,7 +355,6 @@ $('login-form').addEventListener('submit', async (e) => {
   const ok = await run(e.submitter, () => post('connect', { Server: $('server').value.trim(), Username: $('username').value, Password: $('password').value }));
   $('password').value = '';
   if (ok) {
-    relogin = false;
     toast(`Hola, ${state.DisplayName}.`);
     location.hash = (state.Projects || []).some((p) => p.Selected) ? '#inicio' : '#proyectos';
     render();
@@ -386,7 +387,6 @@ const ACTIONS = {
     }
   },
   move: (b) => run(b, () => post('move', { AssetID: Number(b.dataset.id), NewPath: b.dataset.path }), 'Movido también en 3D-Vault.'),
-  relogin: () => { relogin = true; render(); },
   quit: async (b) => {
     if (await ask('¿Cerrar 3D-Vault? Dejará de recibir y subir cambios hasta que la vuelvas a abrir.', { ok: 'Cerrar', danger: true })) {
       await post('quit').catch(() => {});

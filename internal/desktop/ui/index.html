@@ -73,7 +73,7 @@
         <label class="check" id="autostart-row" hidden><input type="checkbox" id="autostart"> Abrir 3D-Vault al encender la PC (recomendado: así recibe los cambios aunque no abras la ventana)</label>
         <label class="check"><input type="checkbox" id="paused"> Pausar la sincronización</label>
         <p class="hint" id="server-line"></p>
-        <div class="form-foot gap"><button class="btn" type="button" data-act="relogin">Entrar con otra cuenta</button><button class="btn danger" type="button" data-act="quit">Cerrar 3D-Vault</button></div>
+        <div class="form-foot gap"><button class="btn danger" type="button" data-act="quit">Cerrar 3D-Vault</button></div>
       </div>
     </section>
   </main>
@@ -83,6 +83,7 @@
   <form class="panel" id="login-form">
     <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cube-face" d="M12 12.5 20 8v8.8l-8 4.7z"/><path class="cube-edge" d="M12 2.8 20 8v8.8l-8 4.7-8-4.7V8zM4 8l8 4.5L20 8M12 12.5v9"/></svg>3D-Vault</span>
     <p class="sub">Entra con tu usuario de 3D-Vault.</p>
+    <p class="notice" id="login-why" role="status" hidden></p>
     <div class="field"><label for="username">Usuario</label><input class="input" id="username" autocomplete="username" required></div>
     <div class="field"><label for="password">Contraseña</label><input class="input" id="password" type="password" autocomplete="current-password" required></div>
     <details><summary>Servidor</summary><div class="field"><label for="server">Dirección</label><input class="input" id="server" placeholder="https://..."></div></details>
