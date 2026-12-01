@@ -808,8 +808,9 @@ func TestSecurityHeaders(t *testing.T) {
 	resp := e.do(apiCall{method: http.MethodGet, path: "/login"})
 	wantStatus(t, resp, http.StatusOK)
 	h := resp.Header
-	if !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'self'") {
-		t.Errorf("CSP = %q", h.Get("Content-Security-Policy"))
+	// El navegador sube directamente a Drive.
+	if csp := h.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "connect-src 'self' data: blob: "+e.drive.URL+";") {
+		t.Errorf("CSP = %q", csp)
 	}
 	if h.Get("X-Content-Type-Options") != "nosniff" || h.Get("X-Frame-Options") != "DENY" {
 		t.Errorf("cabeceras = %v", h)

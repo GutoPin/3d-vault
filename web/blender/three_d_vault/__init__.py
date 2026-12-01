@@ -373,10 +373,8 @@ class THREEDVAULT_OT_upload(bpy.types.Operator):
         def done(r):
             if r["no_changes"]:
                 STATE["notice"] = "No hay cambios: el servidor ya tenía este archivo."
-            elif r["version"] > 1:
-                STATE["notice"] = f"Subido como v{r['version']}. Se reutilizó el {max(0, r['reused']):.0f} % del archivo."
             else:
-                STATE["notice"] = "Subido como v1."
+                STATE["notice"] = f"Subido como v{r['version']}."
             refresh()
 
         run_job("Subiendo", lambda: get_vault().upload(path, st, comment, release, progress), done)

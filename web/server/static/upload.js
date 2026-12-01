@@ -1,5 +1,5 @@
 // Subir desde la ficha de un archivo o desde un proyecto, en cualquier navegador
-// y sin carpeta conectada. Solo envía los trozos que el servidor no tiene.
+// y sin carpeta conectada. Si el servidor ya tiene ese contenido, no se vuelve a subir.
 //
 // En un proyecto se pueden subir archivos sueltos o carpetas enteras, eligiéndolas
 // o arrastrándolas: se conservan las subcarpetas, para que las rutas relativas de

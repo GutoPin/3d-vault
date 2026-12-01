@@ -119,7 +119,7 @@ func New(cfg Config) (http.Handler, error) {
 
 func (s *Server) routes() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer, s.logRequests, securityHeaders)
+	r.Use(middleware.Recoverer, s.logRequests, securityHeaders(s.svc.DriveOrigin()))
 
 	// Sin restricción de IP: lo consulta el propio contenedor.
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -139,17 +139,22 @@ func (s *Server) routes() http.Handler {
 	return r
 }
 
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "same-origin")
-		// blob: y data: en img-src y connect-src: el visor 3D carga así las texturas
-		// y los datos incluidos dentro de un .glb, .gltf o .fbx.
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
-		next.ServeHTTP(w, r)
-	})
+// securityHeaders permite además conectar con upload, adonde el navegador sube
+// directamente el contenido (Google Drive).
+func securityHeaders(upload string) func(http.Handler) http.Handler {
+	csp := "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob: " + upload + "; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("Referrer-Policy", "same-origin")
+			// blob: y data: en img-src y connect-src: el visor 3D carga así las texturas
+			// y los datos incluidos dentro de un .glb, .gltf o .fbx.
+			h.Set("Content-Security-Policy", csp)
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // statusRecorder guarda el código de respuesta. Unwrap permite que

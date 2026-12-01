@@ -92,6 +92,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(path, "/upload/session/") {
+		// Como Google con una sesión creada con Origin: el navegador sube directo.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Expose-Headers", "Range")
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "PUT")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Range")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		s.putSession(w, r, strings.TrimPrefix(path, "/upload/session/"))
 		return
 	}

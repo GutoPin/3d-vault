@@ -192,3 +192,6 @@ func (r *contentReader) Close() error {
 func (s *Service) DriveQuota(ctx context.Context) (drive.Quota, error) {
 	return s.drive.Quota(ctx)
 }
+
+// DriveOrigin es adonde suben los navegadores el contenido.
+func (s *Service) DriveOrigin() string { return s.drive.Origin() }

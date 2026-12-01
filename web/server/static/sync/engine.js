@@ -1,15 +1,16 @@
 // Motor de la sincronización web: compara una carpeta local (File System Access
-// API) con un proyecto del servidor, baja solo los trozos que faltan y sube con
-// comentario. Sin DOM: la interfaz está en app.js.
+// API) con un proyecto del servidor, baja lo que cambió y sube con comentario.
+// El contenido vive en Google Drive: se sube directo a Google y se baja a
+// través del servidor. Sin DOM: la interfaz está en app.js.
 //
 // Reglas de PLAN.md sección 8 que aplica: nunca pisar trabajo local (copia
 // *.conflicto-*), los borrados y movimientos locales no se propagan, y se
 // verifica el SHA-256 antes de reemplazar.
 
-import { hashHex, scan, Sha256 } from './core.js';
+import { scan, Sha256, uploadToDrive } from './core.js';
 
-const PARALLEL = 4;
-const MISSING_BATCH = 2000;
+// Una bajada cortada se reintenta desde donde quedó, hasta estas veces seguidas.
+const DOWNLOAD_RETRIES = 5;
 
 const IGNORE = [/\.blend\d+$/i, /\.blend@$/i, /\.conflicto-/i, /\.tmp$/i, /\.crswap$/i, /^~/, /^\.ds_store$/i, /^thumbs\.db$/i, /^desktop\.ini$/i];
 
@@ -31,8 +32,8 @@ export class Api {
     this.headers = { 'X-Client-Id': clientId, 'X-Client-Name': encodeURIComponent(clientName) };
   }
 
-  async raw(method, url, body) {
-    const headers = { ...this.headers };
+  async raw(method, url, body, extra) {
+    const headers = { ...this.headers, ...extra };
     if (body !== undefined && !(body instanceof Uint8Array)) {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(body);
@@ -174,44 +175,31 @@ function conflictName(name, username, now = new Date()) {
 
 const sameFile = (rec, file) => rec && rec.size === file.size && rec.mtime === file.lastModified;
 
-// pushFile sube un archivo enviando solo los trozos que faltan y confirma la
-// versión (o crea el archivo si no hay assetId). La usan Mi carpeta y la subida
-// desde la ficha o el proyecto, en cualquier navegador.
+// pushFile sube un archivo a Google Drive, salvo que el servidor ya tenga ese
+// contenido, y confirma la versión (o crea el archivo si no hay assetId). La
+// usan Mi carpeta y la subida desde la ficha o el proyecto, en cualquier navegador.
 export async function pushFile(api, file, { scan: doScan, assetId, baseVersion, projectId, path, comment, releaseLock, progress = () => {} }) {
-  const { manifest, offsets } = doScan ? await doScan() : await scan(file, (n) => progress('Analizando', n, file.size));
-  const sizes = new Map(manifest.chunks.map((c) => [c.sha256, c.size]));
-  const unique = [...offsets.keys()];
-  const missing = [];
-  for (let i = 0; i < unique.length; i += MISSING_BATCH) {
-    const res = await api.json('POST', '/api/chunks/missing', { hashes: unique.slice(i, i + MISSING_BATCH) });
-    missing.push(...res.missing);
-  }
-
-  const total = missing.reduce((s, h) => s + sizes.get(h), 0);
-  let sent = 0;
-  let next = 0;
-  const worker = async () => {
-    while (next < missing.length) {
-      const h = missing[next++];
-      const off = offsets.get(h);
-      const data = new Uint8Array(await file.slice(off, off + sizes.get(h)).arrayBuffer());
-      await api.raw('PUT', `/api/chunks/${h}`, data);
-      sent += data.length;
-      progress('Subiendo', sent, total);
+  const { sha256, size } = doScan ? await doScan() : await scan(file, (n) => progress('Analizando', n, file.size));
+  const content = { sha256, size_bytes: size };
+  const up = await api.json('POST', '/api/uploads', { ...content, path });
+  if (!up.exists) {
+    try {
+      const f = await uploadToDrive(up.session_url, file, (n) => progress('Subiendo', n, size));
+      // Por ejemplo, si Blender guardó justo durante la subida.
+      if (f.sha256Checksum && f.sha256Checksum !== sha256) {
+        throw new Error('El archivo cambió mientras se subía. Vuelve a intentarlo cuando deje de cambiar.');
+      }
+      content.drive_file_id = f.id;
+    } finally {
+      progress('Subiendo', size, size);
     }
-  };
-  try {
-    await Promise.all(Array.from({ length: PARALLEL }, worker));
-  } finally {
-    progress('Subiendo', total, total);
   }
-
   const result = assetId
     ? await api.json('POST', `/api/assets/${assetId}/versions`, {
-        base_version: baseVersion, manifest, size_bytes: file.size, comment, release_lock: Boolean(releaseLock),
+        ...content, base_version: baseVersion, comment, release_lock: Boolean(releaseLock),
       })
-    : await api.json('POST', '/api/assets', { project_id: projectId, path, manifest, comment });
-  return { result, sha: manifest.file_sha256, reused: 100 * (1 - total / (file.size || 1)) };
+    : await api.json('POST', '/api/assets', { ...content, project_id: projectId, path, comment });
+  return { result, sha: sha256, uploaded: !up.exists };
 }
 
 // Project sincroniza un proyecto con su carpeta. state guarda, por archivo, la
@@ -380,8 +368,8 @@ export class Project {
     const file = await l.handle.getFile();
     let same = rec ? sameFile(rec, file) : false;
     if (!same) {
-      const { manifest } = await this.scanCached(row.key, file);
-      same = manifest.file_sha256 === asset.file_sha256 || Boolean(rec && manifest.file_sha256 === rec.sha);
+      const { sha256 } = await this.scanCached(row.key, file);
+      same = sha256 === asset.file_sha256 || Boolean(rec && sha256 === rec.sha);
     }
     if (!same) return 0;
     await l.parent.removeEntry(l.name);
@@ -479,8 +467,8 @@ export class Project {
     for (const row of rows.filter((r) => r.status === 'new')) {
       const file = await row.local.handle.getFile();
       if (!missing.some((m) => !m.movedTo && m.asset.size_bytes === file.size)) continue;
-      const { manifest } = await this.scanCached(row.key, file);
-      const from = missing.find((m) => !m.movedTo && m.asset.file_sha256 === manifest.file_sha256);
+      const { sha256 } = await this.scanCached(row.key, file);
+      const from = missing.find((m) => !m.movedTo && m.asset.file_sha256 === sha256);
       if (from) {
         row.status = 'moved';
         row.from = from;
@@ -507,13 +495,13 @@ export class Project {
     const file = await l.handle.getFile();
     let changed = !sameFile(rec, file);
     if (changed) {
-      const { manifest } = await this.scanCached(row.key, file);
-      if (manifest.file_sha256 === asset.file_sha256) {
-        row.rec = await this.record(row.key, asset, file, manifest.file_sha256);
+      const { sha256 } = await this.scanCached(row.key, file);
+      if (sha256 === asset.file_sha256) {
+        row.rec = await this.record(row.key, asset, file, sha256);
         row.status = row.lockedByMe ? 'locked' : 'ok';
         return;
       }
-      if (rec && manifest.file_sha256 === rec.sha) {
+      if (rec && sha256 === rec.sha) {
         rec = row.rec = { ...rec, size: file.size, mtime: file.lastModified };
         await this.state.put(rec);
         changed = false;
@@ -545,25 +533,10 @@ export class Project {
     this.log(`Conflicto en ${asset.path}: tu copia quedó como ${copy} y se bajó la v${asset.head_version}.`);
   }
 
-  // download escribe la última versión. base es el archivo local con la versión
-  // anterior: de él se copian los trozos que no cambiaron.
-  async download(row, base, overwrite = false, reuse = true) {
+  // download escribe la última versión en un solo flujo desde el servidor. base
+  // es el archivo local que se cree tener: si cambió, no se toca.
+  async download(row, base, overwrite = false) {
     const { asset } = row;
-    const m = await this.api.json('GET', `/api/versions/${asset.head_version_id}/manifest`);
-    const have = new Map();
-    if (base && reuse) {
-      // Si purge borró esa versión, no hay de dónde copiar: se baja completo.
-      const old = await this.api.json('GET', `/api/versions/${base.versionId}/manifest`).catch((err) => {
-        if (err.status === 404) return { chunks: [] };
-        throw err;
-      });
-      let off = 0;
-      for (const c of old.chunks) {
-        if (!have.has(c.sha256)) have.set(c.sha256, off);
-        off += c.size;
-      }
-    }
-
     const { dir, name } = await parentOf(this.root, asset.path, true);
     let existed = true;
     const handle = await dir.getFileHandle(name).catch(async () => {
@@ -579,46 +552,39 @@ export class Project {
       }
     }
 
-    const total = m.chunks.reduce((s, c) => s + c.size, 0);
-    let done = 0;
-    let fetched = 0;
-    const get = async (c) => {
-      const off = have.get(c.sha256);
-      if (off !== undefined) return new Uint8Array(await base.file.slice(off, off + c.size).arrayBuffer());
-      const data = new Uint8Array(await (await this.api.raw('GET', `/api/chunks/${c.sha256}`)).arrayBuffer());
-      if ((await hashHex(data)) !== c.sha256) throw new Error('Un trozo llegó dañado. Se reintentará.');
-      fetched += data.length;
-      return data;
-    };
-
+    const total = asset.size_bytes;
     const out = await handle.createWritable();
+    let done = 0;
     try {
       const sha = new Sha256();
-      const pending = [];
-      let next = 0;
-      const fill = () => {
-        while (pending.length < PARALLEL && next < m.chunks.length) {
-          const p = get(m.chunks[next++]);
-          p.catch(() => {});
-          pending.push(p);
+      for (let retries = 0; ; ) {
+        try {
+          const res = await this.api.raw('GET', `/api/versions/${asset.head_version_id}/download`, undefined,
+            done ? { Range: `bytes=${done}-` } : undefined);
+          if (done && res.status !== 206) throw new Error('El servidor no siguió la descarga donde quedó.');
+          const reader = res.body.getReader();
+          for (;;) {
+            const { value, done: end } = await reader.read();
+            if (end) break;
+            sha.update(value);
+            await out.write(value);
+            done += value.length;
+            retries = 0;
+            this.progress({ key: row.key, action: 'Descargando', done, total });
+          }
+          if (done >= total) break;
+          throw new Error('La descarga se cortó.');
+        } catch (err) {
+          if (err instanceof ApiError && err.status < 500) throw err;
+          if (++retries > DOWNLOAD_RETRIES) throw err;
+          await new Promise((r) => setTimeout(r, retries * 1000));
         }
-      };
-      fill();
-      while (pending.length) {
-        const data = await pending.shift();
-        fill();
-        sha.update(data);
-        await out.write(data);
-        done += data.length;
-        this.progress({ key: row.key, action: 'Descargando', done, total });
       }
-      if (sha.hex() !== m.file_sha256) throw new Error('El archivo descargado no coincide con el del servidor.');
+      if (done !== total || sha.hex() !== asset.file_sha256) throw new Error('El archivo descargado no coincide con el del servidor.');
       await out.close();
     } catch (err) {
       await out.abort().catch(() => {});
       if (!existed) await dir.removeEntry(name).catch(() => {});
-      // Si la copia local no era la que se creía, se baja completo.
-      if (have.size && err.message.startsWith('El archivo descargado')) return this.download(row, base, overwrite, false);
       throw err;
     } finally {
       this.progress({ key: row.key, done: total, total });
@@ -626,9 +592,9 @@ export class Project {
 
     const file = await handle.getFile();
     row.local = { path: asset.path, handle, parent: dir, name };
-    row.rec = await this.record(row.key, asset, file, m.file_sha256);
+    row.rec = await this.record(row.key, asset, file, asset.file_sha256);
     this.scans.delete(row.key);
-    return { total, fetched };
+    return { total, fetched: done };
   }
 
   // upload sube un archivo con comentario. Si es nuevo, lo crea en el servidor.
@@ -640,7 +606,7 @@ export class Project {
       progress: (action, done, total) => this.progress({ key: row.key, action, done, total }),
     });
     await this.record(row.key, r.result.asset, file, r.sha);
-    return { noChanges: r.result.no_changes, version: r.result.version.number, reused: r.reused };
+    return { noChanges: r.result.no_changes, version: r.result.version.number, uploaded: r.uploaded };
   }
 
   // move cambia la ruta en el servidor de un archivo que se renombró o movió en

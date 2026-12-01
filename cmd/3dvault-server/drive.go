@@ -26,6 +26,9 @@ func driveFromEnv() (*drive.Client, string, error) {
 		ClientSecret: os.Getenv("GOOGLE_DRIVE_OAUTH_CLIENT_SECRET"),
 		RefreshToken: os.Getenv("GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN"),
 		HTTP:         &http.Client{Timeout: 0},
+		// Solo para las pruebas de extremo a extremo, contra cmd/drivefake.
+		APIBase:  os.Getenv("GOOGLE_DRIVE_API_BASE"),
+		TokenURL: os.Getenv("GOOGLE_DRIVE_TOKEN_URL"),
 	}
 	if c.ClientID == "" || c.ClientSecret == "" {
 		return nil, "", errors.New("faltan GOOGLE_DRIVE_OAUTH_CLIENT_ID y GOOGLE_DRIVE_OAUTH_CLIENT_SECRET")

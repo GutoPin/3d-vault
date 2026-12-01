@@ -1,7 +1,8 @@
 """Núcleo del complemento: protocolo de 3D-Vault sin bpy, para poder probarlo.
 
-Corta archivos con el mismo FastCDC que internal/chunker (Go) y core.js, habla
-con la API del servidor y sube o baja solo los trozos que faltan.
+Habla con la API del servidor. El contenido vive en Google Drive: se sube
+directamente a Google, con una sesión que crea el servidor, y se baja a través
+del servidor en un solo flujo que se reanuda si se corta.
 """
 
 import base64
@@ -16,57 +17,11 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np
-
-MIN_SIZE = 256 << 10
-AVG_SIZE = 1 << 20
-MAX_SIZE = 4 << 20
-MASK_SMALL = (1 << 22) - 1
-MASK_LARGE = (1 << 18) - 1
-READ_BLOCK = 16 << 20
-PARALLEL = 4
-MISSING_BATCH = 2000
-# Las máscaras miran 22 bits, así que el corte depende de los últimos 22 bytes.
-WINDOW = 22
-
-# Los 32 bits bajos de gearTable de Go: bastan, ver core.js.
-GEAR = [
-    0x032474b3, 0xf5924e15, 0x2a9eb669, 0xf107a38c, 0x6f0f57b9, 0x95ec79c7, 0xad42ac0a, 0xa63cec15,
-    0x24a4451d, 0x59683605, 0x3fb11ca1, 0xa6ae15b2, 0xb5a89eac, 0x32f0038e, 0x365c0967, 0xa222fc4a,
-    0x9a1e577a, 0x1fdbf750, 0x57dfcdcc, 0xe30b4281, 0xc77c9056, 0xc4612a62, 0xf8943eb5, 0x8a8ec8d9,
-    0x9fac8074, 0xe0d318df, 0xfd0d8e3a, 0x2669dd25, 0xf4b10285, 0x4b9b6410, 0x57d55810, 0x6ff11b46,
-    0x0dc3003e, 0x89b4009a, 0xb529f22a, 0xa1f77e56, 0x802ee65d, 0x718ff813, 0xf30db464, 0xb80b72d1,
-    0x9a6b31db, 0x1d69ea18, 0x1aa7b8de, 0x054edd20, 0xeb8b1dbf, 0x4f196a56, 0xec7b6b17, 0xa894a6b7,
-    0x7b0d6f91, 0x9de22bc8, 0xef93e0fe, 0xcaed603c, 0x7f63a45e, 0x2bb569d1, 0x6d356b4b, 0x3f3e7a57,
-    0xde3596f1, 0x7cd23c1a, 0x78b3f71f, 0xfb93a3f9, 0xa7c9842f, 0x36e433ae, 0xf58be306, 0xaa233fc6,
-    0x0b7638e8, 0xbd2406d1, 0x74d0f133, 0x4ccb4be7, 0x383594c8, 0xb7af4429, 0x53799dbb, 0x0a494cbc,
-    0xa4cb0d1a, 0x902415a1, 0x8493a9a4, 0xcb448631, 0xb46824b8, 0x0bc94f84, 0xe6b55bb3, 0xf9f6f297,
-    0x807b3758, 0xfbca8b4d, 0x38b0c730, 0x3d623316, 0x9242d5e8, 0x29858e30, 0x2aa67386, 0xbfc420d4,
-    0xa895f7e1, 0x5f6911ce, 0x95cfb7ce, 0x344c5c86, 0x1839a861, 0x9ed3ed56, 0x0beda160, 0x2fe7f4e2,
-    0x5cf6e151, 0xf4af05c8, 0xeb67cc35, 0x0323b28d, 0x5bb0ac2a, 0xbbee77ae, 0x6b3d0a9c, 0xe31dbadb,
-    0x226fb986, 0xbfebabfa, 0x6595bc2d, 0x0aa46b8b, 0x939421ee, 0x9b1415da, 0x4fe73631, 0x1fbe3356,
-    0xa06c622f, 0x5d272579, 0x50d8ec0d, 0x19580a3b, 0x3a185e42, 0x6868732f, 0x629203a2, 0xdefe56d9,
-    0xc78ff9ed, 0x4a499ca7, 0xf9682c70, 0xce993eff, 0x62e0b79a, 0x5712ffe8, 0xbabbd12a, 0x4315954f,
-    0x938ab51a, 0x99907cee, 0x0a3523c8, 0xae518332, 0xb23db7b2, 0x6f672a9d, 0xc4903810, 0xbb5f1c4f,
-    0xfceca7d0, 0xa4572374, 0x9ee9513d, 0x3c1908c9, 0x76a6339d, 0xfbe9c679, 0x9726f938, 0xdb27c959,
-    0x8e4a8c9a, 0x0dfaa499, 0x2ef4ac8b, 0x586259c6, 0x6cb9617d, 0xde2284d2, 0xb3729865, 0xf03e2633,
-    0x8f0855a4, 0xacf3a767, 0xbfd6d14a, 0x343fe757, 0x26352f85, 0xb5b2bd76, 0x9fd4a3fd, 0xc36f3460,
-    0x88cf4d44, 0xf5f25899, 0x7ce3b1e6, 0x561b3caa, 0xee9f0af7, 0xac49a102, 0x23b332e7, 0xbf94ed1e,
-    0xd3046fa0, 0x6b9c2fb9, 0xabebba8e, 0x2747bd58, 0x06c8ec07, 0x828d0628, 0x89ca563d, 0x074d516d,
-    0xb423ee99, 0x6f3120a8, 0xf88860b8, 0xf5118e81, 0x7d1bd268, 0xf5e5e88b, 0x54cd1dda, 0x5d7640f4,
-    0x920833a2, 0xcebcb044, 0xfa93f7bb, 0x4538f3e6, 0xc486d0b4, 0xb28851d3, 0xa9a956b5, 0x137987e5,
-    0xe8ceac2c, 0x2f185cae, 0x735c4c1c, 0xc0570bc7, 0x8f64cbf6, 0x1705dcb9, 0xc950e9f6, 0xed74de02,
-    0x705c7fa5, 0x725a6672, 0x7beb3bc6, 0x1cee565b, 0xb0c33e64, 0x3f21fe28, 0x1643e514, 0x3eb01fa4,
-    0x12306ed0, 0x38fc9686, 0x3f8507bb, 0xd3fbe4d3, 0xffdcb6f6, 0x746ffde9, 0x2d555266, 0x5ae1406e,
-    0x2b5584b3, 0x15d45a60, 0x47d9bc83, 0x1264b23f, 0x7e589ade, 0x54c7815c, 0xb8d67d47, 0xfea0a81c,
-    0x10d25bfd, 0xcf9b6ab3, 0x8d87501d, 0x8dee38dc, 0x0ce1c7d7, 0xf343d8f9, 0x9f03398d, 0x730281ed,
-    0x750a8e59, 0x71adf736, 0xee2b7def, 0xc937a02a, 0x9fc8c4fc, 0xc7a03f43, 0xd1353ef9, 0x8413a867,
-    0xbeda8be8, 0x719842c0, 0xb6d40c1c, 0x2f9738b1, 0x6511929a, 0x8bb226ea, 0x253a3c18, 0x91284c9c,
-    0xa3af373d, 0x9a866ffc, 0xd0662799, 0x729e9830, 0x18381b58, 0xa31dc5ff, 0x2f8701f9, 0x471c65fe
-]
-GEAR_NP = np.array(GEAR, dtype=np.uint32)
+# Lo que se envía por petición a Drive: múltiplo de 256 KiB, como pide Google.
+PIECE = 64 << 20
+READ_BLOCK = 8 << 20
+RETRIES = 5
 
 
 class VaultError(Exception):
@@ -76,92 +31,7 @@ class VaultError(Exception):
         self.body = body or {}
 
 
-# ---------- trozos ----------
-
-def _window_hash(data):
-    """Para cada posición j, suma de GEAR[data[j-k]] << k con k < 32 (mod 2^32).
-
-    Por duplicación: S_2m[j] = S_m[j] + S_m[j-m] << m. Sus 22 bits bajos son los
-    del hash rodante de FastCDC una vez que este lleva 22 bytes o más.
-    """
-    s = GEAR_NP[data]
-    m = 1
-    while m < 32:
-        # El lado derecho se calcula entero antes de sumar: no pisa lo que lee.
-        s[m:] += s[:-m] << np.uint32(m)
-        m *= 2
-    return s
-
-
-def _cut_point(buf, win):
-    n_all = len(buf)
-    if n_all <= MIN_SIZE:
-        return n_all
-    n = min(n_all, MAX_SIZE)
-    # Los primeros bytes tras MIN_SIZE tienen menos historia que la ventana:
-    # se calculan uno a uno, igual que en Go.
-    fp = 0
-    direct_end = min(n, MIN_SIZE + WINDOW)
-    for i in range(MIN_SIZE, direct_end):
-        fp = ((fp << 1) + GEAR[buf[i]]) & 0xFFFFFFFF
-        if fp & (MASK_SMALL if i < AVG_SIZE else MASK_LARGE) == 0:
-            return i + 1
-    lo = direct_end
-    hi = min(n, AVG_SIZE)
-    if lo < hi:
-        hits = np.flatnonzero((win[lo:hi] & MASK_SMALL) == 0)
-        if hits.size:
-            return lo + int(hits[0]) + 1
-    lo = max(lo, AVG_SIZE)
-    if lo < n:
-        hits = np.flatnonzero((win[lo:n] & MASK_LARGE) == 0)
-        if hits.size:
-            return lo + int(hits[0]) + 1
-    return n
-
-
-def chunks(f):
-    """Recorre un archivo abierto en binario y devuelve (offset, bytes) por trozo."""
-    buf = np.empty(0, dtype=np.uint8)
-    win = np.empty(0, dtype=np.uint32)
-    offset = 0
-    eof = False
-    while True:
-        if len(buf) < MAX_SIZE and not eof:
-            raw = f.read(READ_BLOCK)
-            if not raw:
-                eof = True
-                continue
-            new = np.frombuffer(raw, dtype=np.uint8)
-            tail = buf[-WINDOW:]
-            win_new = _window_hash(np.concatenate([tail, new]))[len(tail):]
-            buf = np.concatenate([buf, new])
-            win = np.concatenate([win, win_new])
-            continue
-        if len(buf) == 0:
-            return
-        n = _cut_point(buf, win)
-        yield offset, buf[:n].tobytes()
-        buf, win = buf[n:], win[n:]
-        offset += n
-
-
-def scan(path, progress=None):
-    """Manifiesto de un archivo y posición de cada trozo distinto."""
-    file_hash = hashlib.sha256()
-    manifest = {"file_sha256": "", "chunks": []}
-    offsets = {}
-    with open(path, "rb") as f:
-        for off, data in chunks(f):
-            file_hash.update(data)
-            h = hashlib.sha256(data).hexdigest()
-            manifest["chunks"].append({"sha256": h, "size": len(data)})
-            offsets.setdefault(h, off)
-            if progress:
-                progress("Analizando", off + len(data))
-    manifest["file_sha256"] = file_hash.hexdigest()
-    return manifest, offsets
-
+# ---------- archivos ----------
 
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
@@ -173,12 +43,70 @@ def is_compressed(path):
         return f.read(4) == ZSTD_MAGIC
 
 
-def file_sha256(path):
+def file_sha256(path, progress=None):
     h = hashlib.sha256()
+    done = 0
     with open(path, "rb") as f:
-        for block in iter(lambda: f.read(8 << 20), b""):
+        for block in iter(lambda: f.read(READ_BLOCK), b""):
             h.update(block)
+            done += len(block)
+            if progress:
+                progress(done)
     return h.hexdigest()
+
+
+def _received(headers):
+    """Cuánto tiene ya una sesión de Drive, según la cabecera Range de un 308."""
+    got = headers.get("Range")
+    return int(got.rsplit("-", 1)[1]) + 1 if got else 0
+
+
+def _drive_put(session, data, content_range, ctx, timeout):
+    """Una petición a la sesión de Drive. Devuelve (archivo, recibido): archivo
+    cuando la subida terminó; si no, cuántos bytes tiene Google."""
+    req = urllib.request.Request(session, data=data, method="PUT", headers={"Content-Range": content_range})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as res:
+            return json.loads(res.read()), None
+    except urllib.error.HTTPError as err:
+        if err.code == 308:  # Falta el resto.
+            return None, _received(err.headers)
+        if 400 <= err.code < 500:
+            raise VaultError(f"Google Drive rechazó la subida ({err.code}).", err.code) from err
+        raise
+
+
+def upload_to_drive(session, path, size, progress=None, ctx=None, timeout=300):
+    """Sube el archivo a una sesión resumable creada por el servidor, sin token:
+    la URL basta. Si una pieza falla, pregunta cuánto llegó y sigue desde ahí."""
+    offset, retries = 0, 0
+    with open(path, "rb") as f:
+        while True:
+            try:
+                f.seek(offset)
+                data = f.read(PIECE)
+                rng = f"bytes {offset}-{offset + len(data) - 1}/{size}" if size else "bytes */0"
+                done, got = _drive_put(session, data, rng, ctx, timeout)
+                if done is not None:
+                    if progress:
+                        progress(size)
+                    return done
+                offset, retries = got, 0
+                if progress:
+                    progress(offset)
+                continue
+            except (urllib.error.URLError, TimeoutError, OSError):
+                retries += 1
+                if retries > RETRIES:
+                    raise VaultError("No se pudo subir a Google Drive. Revisa la conexión y prueba otra vez.")
+            time.sleep(retries)
+            try:
+                done, got = _drive_put(session, None, f"bytes */{size}", ctx, timeout)
+                if done is not None:
+                    return done
+                offset = got
+            except (urllib.error.URLError, TimeoutError, OSError):
+                pass  # Se vuelve a intentar desde el último punto conocido.
 
 
 def manifest_version(text):
@@ -230,6 +158,8 @@ class Api:
         }
         self.timeout = timeout
         self.ctx = _ssl_context() if self.server.startswith("https:") else None
+        # Google siempre va por https; en las pruebas, el Drive falso va por http.
+        self.drive_ctx = _ssl_context()
 
     @classmethod
     def from_code(cls, code):
@@ -250,18 +180,30 @@ class Api:
             with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as res:
                 payload = res.read()
         except urllib.error.HTTPError as err:
-            try:
-                info = json.loads(err.read() or b"{}")
-            except ValueError:
-                info = {}
-            if err.code == 401:
-                raise VaultError("La conexión ya no es válida. Genera un código nuevo en Mi carpeta.", 401, info) from err
-            raise VaultError(info.get("message") or f"Error {err.code} del servidor.", err.code, info) from err
+            raise self.error(err) from err
         except (urllib.error.URLError, TimeoutError, OSError) as err:
             raise VaultError(f"No se pudo conectar con {self.server}: {getattr(err, 'reason', err)}") from err
         if raw:
             return payload
         return json.loads(payload) if payload else None
+
+    def error(self, err):
+        """El VaultError de una respuesta de error del servidor."""
+        try:
+            info = json.loads(err.read() or b"{}")
+        except ValueError:
+            info = {}
+        if err.code == 401:
+            return VaultError("La conexión ya no es válida. Genera un código nuevo en Mi carpeta.", 401, info)
+        return VaultError(info.get("message") or f"Error {err.code} del servidor.", err.code, info)
+
+    def download(self, version_id, offset=0):
+        """Abre la descarga de una versión desde el byte offset."""
+        headers = dict(self.headers)
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        req = urllib.request.Request(f"{self.server}/api/versions/{version_id}/download", headers=headers)
+        return urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx)
 
 
 # ---------- archivos del proyecto ----------
@@ -424,115 +366,87 @@ class Vault:
         return self.api.request("DELETE", f"/api/assets/{st['asset']['id']}/lock")
 
     def upload(self, path, st, comment, release, progress=None):
-        """Sube el archivo enviando solo los trozos que faltan."""
+        """Sube el archivo a Drive, salvo que el servidor ya tenga ese contenido,
+        y confirma la versión."""
         if len(comment.strip()) < 3:
             raise VaultError("Escribe un comentario de al menos 3 letras.")
         asset = st["asset"]
         if asset and not st.get("locked_by_me"):
             raise VaultError("Bloquea el archivo antes de subirlo, para no reemplazar el trabajo de otro.")
         size = os.path.getsize(path)
-        manifest, offsets = scan(path, lambda what, n: progress and progress(what, n, size))
-        sizes = {c["sha256"]: c["size"] for c in manifest["chunks"]}
-        unique = list(offsets)
-        missing = []
-        for i in range(0, len(unique), MISSING_BATCH):
-            missing += self.api.request("POST", "/api/chunks/missing", {"hashes": unique[i:i + MISSING_BATCH]})["missing"]
-
-        total = sum(sizes[h] for h in missing)
-        sent = 0
-
-        def put(h):
-            with open(path, "rb") as f:
-                f.seek(offsets[h])
-                data = f.read(sizes[h])
-            self.api.request("PUT", f"/api/chunks/{h}", data, raw=True)
-            return len(data)
-
-        with ThreadPoolExecutor(PARALLEL) as pool:
-            for n in pool.map(put, missing):
-                sent += n
-                if progress:
-                    progress("Subiendo", sent, total)
+        sha = file_sha256(path, lambda n: progress and progress("Analizando", n, size))
+        content = {"sha256": sha, "size_bytes": size}
+        up = self.api.request("POST", "/api/uploads", {**content, "path": st["path"]})
+        if not up["exists"]:
+            f = upload_to_drive(up["session_url"], path, size, lambda n: progress and progress("Subiendo", n, size), self.api.drive_ctx)
+            # Por ejemplo, si Blender guardó justo durante la subida.
+            if f.get("sha256Checksum") and f["sha256Checksum"] != sha:
+                raise VaultError("El archivo cambió mientras se subía. Vuelve a intentarlo.")
+            content["drive_file_id"] = f["id"]
 
         if asset:
             # Con el bloqueo nadie pudo subir encima, así que la base es la última.
             result = self.api.request("POST", f"/api/assets/{asset['id']}/versions", {
-                "base_version": asset["head_version"], "manifest": manifest, "size_bytes": size,
-                "comment": comment.strip(), "release_lock": release,
+                **content, "base_version": asset["head_version"], "comment": comment.strip(), "release_lock": release,
             })
         else:
             result = self.api.request("POST", "/api/assets", {
-                "project_id": st["project"]["id"], "path": st["path"], "manifest": manifest, "comment": comment.strip(),
+                **content, "project_id": st["project"]["id"], "path": st["path"], "comment": comment.strip(),
             })
-        self._sha[path] = (os.stat(path).st_size, os.stat(path).st_mtime_ns, manifest["file_sha256"])
-        reused = 100 * (1 - total / size) if size else 100
-        return {"version": result["version"]["number"], "no_changes": result["no_changes"], "reused": reused}
+        self._sha[path] = (os.stat(path).st_size, os.stat(path).st_mtime_ns, sha)
+        return {"version": result["version"]["number"], "no_changes": result["no_changes"], "uploaded": not up["exists"]}
 
     def update(self, path, st, progress=None):
-        """Baja la última versión en lugar del archivo local, copiando de él los
-        trozos que no cambiaron. Si el local tiene cambios que el servidor no
-        tiene, antes lo guarda como *.conflicto-*. Devuelve la ruta de esa copia."""
+        """Baja la última versión en lugar del archivo local. Si el local tiene
+        cambios que el servidor no tiene, antes lo guarda como *.conflicto-*.
+        Devuelve la ruta de esa copia."""
         asset = st["asset"]
-        new = self.api.request("GET", f"/api/versions/{asset['head_version_id']}/manifest")
-        have = {}
         copy = None
-        if st["state"] == "outdated":
-            old = self.api.request("GET", f"/api/versions/{st['local_version_id']}/manifest")
-            off = 0
-            for c in old["chunks"]:
-                have.setdefault(c["sha256"], off)
-                off += c["size"]
-        elif st["state"] == "modified":
+        if st["state"] == "modified":
             copy = conflict_name(path, self.me()["username"])
             shutil.copy2(path, copy)
-
-        self._write(new, have, path, path, progress)
+        self._write(asset["head_version_id"], asset["file_sha256"], asset["size_bytes"], path, progress)
         return copy
 
     def download_version(self, path, st, version, dest, progress=None):
-        """Baja una versión cualquiera a dest, copiando del archivo local los
-        trozos que ya tiene, para abrirla aparte sin tocar el archivo de trabajo."""
-        new = self.api.request("GET", f"/api/versions/{version['id']}/manifest")
-        have = {}
-        if st.get("local_version_id"):
-            old = self.api.request("GET", f"/api/versions/{st['local_version_id']}/manifest")
-            off = 0
-            for c in old["chunks"]:
-                have.setdefault(c["sha256"], off)
-                off += c["size"]
+        """Baja una versión cualquiera a dest, para abrirla aparte sin tocar el
+        archivo de trabajo."""
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        self._write(new, have, path, dest, progress)
+        self._write(version["id"], version["file_sha256"], version["size_bytes"], dest, progress)
         return dest
 
-    def _write(self, new, have, base_path, dest, progress):
-        """Escribe el archivo de un manifiesto en dest, de forma atómica,
-        tomando de base_path los trozos de have y el resto del servidor."""
-        total = sum(c["size"] for c in new["chunks"])
+    def _write(self, version_id, sha, size, dest, progress):
+        """Baja una versión a dest de forma atómica. Si la conexión se corta,
+        sigue desde donde quedó."""
         tmp = dest + ".descarga.tmp"
         file_hash = hashlib.sha256()
-        done = 0
+        done, retries = 0, 0
         try:
-            with open(base_path, "rb") as base, open(tmp, "wb") as out:
-                def get(c):
-                    off = have.get(c["sha256"])
-                    if off is not None:
-                        base.seek(off)
-                        return base.read(c["size"])
-                    data = self.api.request("GET", f"/api/chunks/{c['sha256']}", raw=True)
-                    if hashlib.sha256(data).hexdigest() != c["sha256"]:
-                        raise VaultError("Un trozo llegó dañado. Inténtalo de nuevo.")
-                    return data
-
-                for c in new["chunks"]:
-                    data = get(c)
-                    file_hash.update(data)
-                    out.write(data)
-                    done += len(data)
-                    if progress:
-                        progress("Descargando", done, total)
+            with open(tmp, "wb") as out:
+                while True:
+                    try:
+                        with self.api.download(version_id, done) as res:
+                            if done and res.status != 206:
+                                raise VaultError("El servidor no siguió la descarga donde quedó.")
+                            for block in iter(lambda: res.read(1 << 20), b""):
+                                file_hash.update(block)
+                                out.write(block)
+                                done += len(block)
+                                retries = 0
+                                if progress:
+                                    progress("Descargando", done, size)
+                        if done >= size:
+                            break
+                    except (urllib.error.URLError, TimeoutError, OSError) as err:
+                        if isinstance(err, urllib.error.HTTPError) and err.code < 500:
+                            raise self.api.error(err) from err
+                    retries += 1
+                    if retries > RETRIES:
+                        raise VaultError("La descarga se cortó varias veces. Revisa la conexión y prueba otra vez.")
+                    time.sleep(retries)
                 out.flush()
                 os.fsync(out.fileno())
-            if file_hash.hexdigest() != new["file_sha256"]:
+            if done != size or file_hash.hexdigest() != sha:
                 raise VaultError("El archivo descargado no coincide con el del servidor.")
             os.replace(tmp, dest)
         finally:

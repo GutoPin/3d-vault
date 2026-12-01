@@ -1,106 +1,16 @@
-// Núcleo de la sincronización en el navegador: corta archivos en trozos con el
-// mismo FastCDC que internal/chunker y calcula SHA-256. Sin DOM, para poder
-// probarlo con Node (web/sync_test.mjs).
+// Núcleo de la sincronización en el navegador: SHA-256 incremental y subida a
+// una sesión resumable de Google Drive. Sin DOM, para poder probarlo con Node
+// (web/sync_test.mjs).
 
-export const MIN_SIZE = 256 << 10;
-export const AVG_SIZE = 1 << 20;
-export const MAX_SIZE = 4 << 20;
-const BUF_SIZE = 2 * MAX_SIZE;
-const MASK_SMALL = (1 << 22) - 1;
-const MASK_LARGE = (1 << 18) - 1;
-
-// ponytail: solo los 32 bits bajos de gearTable de Go. Las máscaras usan los 22
-// bits bajos y en (fp<<1)+g los acarreos solo suben, así que los cortes son los
-// mismos que con 64 bits.
-const GEAR = new Int32Array([
-  0x032474b3, 0xf5924e15, 0x2a9eb669, 0xf107a38c, 0x6f0f57b9, 0x95ec79c7, 0xad42ac0a, 0xa63cec15,
-  0x24a4451d, 0x59683605, 0x3fb11ca1, 0xa6ae15b2, 0xb5a89eac, 0x32f0038e, 0x365c0967, 0xa222fc4a,
-  0x9a1e577a, 0x1fdbf750, 0x57dfcdcc, 0xe30b4281, 0xc77c9056, 0xc4612a62, 0xf8943eb5, 0x8a8ec8d9,
-  0x9fac8074, 0xe0d318df, 0xfd0d8e3a, 0x2669dd25, 0xf4b10285, 0x4b9b6410, 0x57d55810, 0x6ff11b46,
-  0x0dc3003e, 0x89b4009a, 0xb529f22a, 0xa1f77e56, 0x802ee65d, 0x718ff813, 0xf30db464, 0xb80b72d1,
-  0x9a6b31db, 0x1d69ea18, 0x1aa7b8de, 0x054edd20, 0xeb8b1dbf, 0x4f196a56, 0xec7b6b17, 0xa894a6b7,
-  0x7b0d6f91, 0x9de22bc8, 0xef93e0fe, 0xcaed603c, 0x7f63a45e, 0x2bb569d1, 0x6d356b4b, 0x3f3e7a57,
-  0xde3596f1, 0x7cd23c1a, 0x78b3f71f, 0xfb93a3f9, 0xa7c9842f, 0x36e433ae, 0xf58be306, 0xaa233fc6,
-  0x0b7638e8, 0xbd2406d1, 0x74d0f133, 0x4ccb4be7, 0x383594c8, 0xb7af4429, 0x53799dbb, 0x0a494cbc,
-  0xa4cb0d1a, 0x902415a1, 0x8493a9a4, 0xcb448631, 0xb46824b8, 0x0bc94f84, 0xe6b55bb3, 0xf9f6f297,
-  0x807b3758, 0xfbca8b4d, 0x38b0c730, 0x3d623316, 0x9242d5e8, 0x29858e30, 0x2aa67386, 0xbfc420d4,
-  0xa895f7e1, 0x5f6911ce, 0x95cfb7ce, 0x344c5c86, 0x1839a861, 0x9ed3ed56, 0x0beda160, 0x2fe7f4e2,
-  0x5cf6e151, 0xf4af05c8, 0xeb67cc35, 0x0323b28d, 0x5bb0ac2a, 0xbbee77ae, 0x6b3d0a9c, 0xe31dbadb,
-  0x226fb986, 0xbfebabfa, 0x6595bc2d, 0x0aa46b8b, 0x939421ee, 0x9b1415da, 0x4fe73631, 0x1fbe3356,
-  0xa06c622f, 0x5d272579, 0x50d8ec0d, 0x19580a3b, 0x3a185e42, 0x6868732f, 0x629203a2, 0xdefe56d9,
-  0xc78ff9ed, 0x4a499ca7, 0xf9682c70, 0xce993eff, 0x62e0b79a, 0x5712ffe8, 0xbabbd12a, 0x4315954f,
-  0x938ab51a, 0x99907cee, 0x0a3523c8, 0xae518332, 0xb23db7b2, 0x6f672a9d, 0xc4903810, 0xbb5f1c4f,
-  0xfceca7d0, 0xa4572374, 0x9ee9513d, 0x3c1908c9, 0x76a6339d, 0xfbe9c679, 0x9726f938, 0xdb27c959,
-  0x8e4a8c9a, 0x0dfaa499, 0x2ef4ac8b, 0x586259c6, 0x6cb9617d, 0xde2284d2, 0xb3729865, 0xf03e2633,
-  0x8f0855a4, 0xacf3a767, 0xbfd6d14a, 0x343fe757, 0x26352f85, 0xb5b2bd76, 0x9fd4a3fd, 0xc36f3460,
-  0x88cf4d44, 0xf5f25899, 0x7ce3b1e6, 0x561b3caa, 0xee9f0af7, 0xac49a102, 0x23b332e7, 0xbf94ed1e,
-  0xd3046fa0, 0x6b9c2fb9, 0xabebba8e, 0x2747bd58, 0x06c8ec07, 0x828d0628, 0x89ca563d, 0x074d516d,
-  0xb423ee99, 0x6f3120a8, 0xf88860b8, 0xf5118e81, 0x7d1bd268, 0xf5e5e88b, 0x54cd1dda, 0x5d7640f4,
-  0x920833a2, 0xcebcb044, 0xfa93f7bb, 0x4538f3e6, 0xc486d0b4, 0xb28851d3, 0xa9a956b5, 0x137987e5,
-  0xe8ceac2c, 0x2f185cae, 0x735c4c1c, 0xc0570bc7, 0x8f64cbf6, 0x1705dcb9, 0xc950e9f6, 0xed74de02,
-  0x705c7fa5, 0x725a6672, 0x7beb3bc6, 0x1cee565b, 0xb0c33e64, 0x3f21fe28, 0x1643e514, 0x3eb01fa4,
-  0x12306ed0, 0x38fc9686, 0x3f8507bb, 0xd3fbe4d3, 0xffdcb6f6, 0x746ffde9, 0x2d555266, 0x5ae1406e,
-  0x2b5584b3, 0x15d45a60, 0x47d9bc83, 0x1264b23f, 0x7e589ade, 0x54c7815c, 0xb8d67d47, 0xfea0a81c,
-  0x10d25bfd, 0xcf9b6ab3, 0x8d87501d, 0x8dee38dc, 0x0ce1c7d7, 0xf343d8f9, 0x9f03398d, 0x730281ed,
-  0x750a8e59, 0x71adf736, 0xee2b7def, 0xc937a02a, 0x9fc8c4fc, 0xc7a03f43, 0xd1353ef9, 0x8413a867,
-  0xbeda8be8, 0x719842c0, 0xb6d40c1c, 0x2f9738b1, 0x6511929a, 0x8bb226ea, 0x253a3c18, 0x91284c9c,
-  0xa3af373d, 0x9a866ffc, 0xd0662799, 0x729e9830, 0x18381b58, 0xa31dc5ff, 0x2f8701f9, 0x471c65fe
-]);
-
-// cutPoint devuelve la longitud del trozo que empieza en b[start].
-function cutPoint(b, start, end) {
-  const len = end - start;
-  if (len <= MIN_SIZE) return len;
-  const n = Math.min(len, MAX_SIZE);
-  let fp = 0;
-  let i = MIN_SIZE;
-  for (const lim = Math.min(n, AVG_SIZE); i < lim; i++) {
-    fp = ((fp << 1) + GEAR[b[start + i]]) | 0;
-    if ((fp & MASK_SMALL) === 0) return i + 1;
-  }
-  for (; i < n; i++) {
-    fp = ((fp << 1) + GEAR[b[start + i]]) | 0;
-    if ((fp & MASK_LARGE) === 0) return i + 1;
-  }
-  return n;
-}
-
-// chunks recorre un Blob (o File) y devuelve {offset, data} por trozo. Mantiene
-// al menos MAX_SIZE bytes en el búfer, igual que Go, para que los cortes no
-// dependan de cómo se lee.
-export async function* chunks(blob) {
-  let buf = new Uint8Array(0);
-  let start = 0;
-  let pos = 0;
-  let offset = 0;
-  for (;;) {
-    if (buf.length - start < MAX_SIZE && pos < blob.size) {
-      const next = new Uint8Array(await blob.slice(pos, pos + BUF_SIZE).arrayBuffer());
-      pos += next.length;
-      const merged = new Uint8Array(buf.length - start + next.length);
-      merged.set(buf.subarray(start));
-      merged.set(next, buf.length - start);
-      buf = merged;
-      start = 0;
-      continue;
-    }
-    if (start === buf.length) return;
-    const n = cutPoint(buf, start, buf.length);
-    yield { offset, data: buf.subarray(start, start + n) };
-    start += n;
-    offset += n;
-  }
-}
+const READ_SIZE = 8 << 20;
+// PIECE es lo que se envía por petición a Drive: múltiplo de 256 KiB, como pide Google.
+export const PIECE = 64 << 20;
+const RETRIES = 5;
 
 export function toHex(bytes) {
   let s = '';
   for (const b of new Uint8Array(bytes)) s += b.toString(16).padStart(2, '0');
   return s;
-}
-
-// hashHex usa el SHA-256 nativo: sirve para trozos, que caben en memoria.
-export async function hashHex(data) {
-  return toHex(await crypto.subtle.digest('SHA-256', data));
 }
 
 const K = new Int32Array([
@@ -181,19 +91,68 @@ export class Sha256 {
   }
 }
 
-// scan corta un archivo y devuelve su manifiesto y dónde está cada trozo
-// distinto, como client.ScanFile. onProgress recibe los bytes leídos.
+// scan calcula el SHA-256 y el tamaño de un archivo, como client.ScanFile.
+// onProgress recibe los bytes leídos.
 export async function scan(blob, onProgress = () => {}) {
-  const file = new Sha256();
-  const manifest = { file_sha256: '', chunks: [] };
-  const offsets = new Map();
-  for await (const c of chunks(blob)) {
-    file.update(c.data);
-    const sha256 = await hashHex(c.data);
-    manifest.chunks.push({ sha256, size: c.data.length });
-    if (!offsets.has(sha256)) offsets.set(sha256, c.offset);
-    onProgress(c.offset + c.data.length);
+  const h = new Sha256();
+  for (let pos = 0; pos < blob.size; pos += READ_SIZE) {
+    h.update(new Uint8Array(await blob.slice(pos, pos + READ_SIZE).arrayBuffer()));
+    onProgress(Math.min(pos + READ_SIZE, blob.size));
   }
-  manifest.file_sha256 = file.hex();
-  return { manifest, offsets };
+  return { sha256: h.hex(), size: blob.size };
+}
+
+// received lee cuánto tiene ya la sesión de una respuesta 308. Sin cabecera
+// Range, Google no recibió nada.
+function received(res) {
+  const range = res.headers.get('Range');
+  return range ? Number(range.slice(range.lastIndexOf('-') + 1)) + 1 : 0;
+}
+
+// uploadToDrive sube blob a una sesión resumable creada por el servidor, sin
+// token: la URL basta. Si una pieza falla, pregunta cuánto llegó y sigue desde
+// ahí, como drive.Upload. Devuelve el archivo de Drive. onBytes recibe los bytes
+// confirmados.
+export async function uploadToDrive(session, blob, onBytes = () => {}) {
+  const size = blob.size;
+  let offset = 0;
+  for (let retries = 0; ; ) {
+    let res;
+    try {
+      const end = Math.min(offset + PIECE, size);
+      res = await fetch(session, {
+        method: 'PUT',
+        headers: { 'Content-Range': size ? `bytes ${offset}-${end - 1}/${size}` : 'bytes */0' },
+        body: blob.slice(offset, end),
+      });
+      if (res.status === 308) {
+        // Si el navegador no deja leer Range, se da por recibida la pieza entera.
+        offset = res.headers.has('Range') ? received(res) : end;
+        retries = 0;
+        onBytes(offset);
+        continue;
+      }
+    } catch (err) {
+      res = null; // red caída: se pregunta a Google cuánto llegó
+    }
+    if (res && res.ok) {
+      onBytes(size);
+      return res.json();
+    }
+    if (res && res.status >= 400 && res.status < 500) {
+      throw new Error(`Google Drive rechazó la subida (${res.status}).`);
+    }
+    if (++retries > RETRIES) throw new Error('No se pudo subir a Google Drive. Revisa la conexión y prueba otra vez.');
+    await new Promise((r) => setTimeout(r, retries * 1000));
+    try {
+      const st = await fetch(session, { method: 'PUT', headers: { 'Content-Range': `bytes */${size}` } });
+      if (st.ok) {
+        onBytes(size);
+        return st.json();
+      }
+      if (st.status === 308) offset = received(st);
+    } catch {
+      // Se vuelve a intentar desde el último punto conocido.
+    }
+  }
 }

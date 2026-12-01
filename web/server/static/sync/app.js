@@ -577,8 +577,7 @@ const actions = {
     if (!answer) return;
     await run(async () => {
       const r = await engine.upload(row, answer.comment, answer.release);
-      let msg = r.noChanges ? 'No hay cambios: el servidor ya tenía este archivo.' : `Subido como v${r.version}.`;
-      if (!r.noChanges && r.version > 1) msg += ` Se reutilizó el ${Math.max(0, r.reused).toFixed(0)} % del archivo.`;
+      const msg = r.noChanges ? 'No hay cambios: el servidor ya tenía este archivo.' : `Subido como v${r.version}.`;
       notice(msg, true);
       log(`${row.asset?.path ?? row.local.path}: ${msg}`);
     });

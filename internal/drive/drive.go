@@ -63,6 +63,10 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("drive: %d %s", e.Status, e.Body) }
 
+// Origin es adonde suben los navegadores con las sesiones: el servidor lo
+// permite en su política de seguridad (CSP).
+func (c *Client) Origin() string { return c.api() }
+
 func (c *Client) api() string {
 	if c.APIBase != "" {
 		return c.APIBase

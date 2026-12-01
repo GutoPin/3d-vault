@@ -1,7 +1,8 @@
 // Prueba de punta a punta de "Mi carpeta": dos navegadores (dos PCs) contra un
 // servidor real, cada uno con su carpeta (OPFS, la misma API que una carpeta local).
 //
-// Uso: make e2e. Requiere bin/3dvault-server compilado y un Chromium; por
+// Uso: make e2e. Requiere bin/3dvault-server y bin/drivefake (un Google Drive
+// falso) compilados y un Chromium; por
 // defecto el de Playwright (npx playwright install chromium), o CHROME=/ruta.
 import { chromium } from 'playwright-core';
 import { spawn, execFileSync } from 'node:child_process';
@@ -18,7 +19,13 @@ const CHROME = process.env.CHROME || `${PW}/${readdirSync(PW).filter((d) => /^ch
 const PORT = 18080;
 const BASE = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), '3dvault-e2e-'));
-const env = { ...process.env, SECRET_KEY: 'x'.repeat(48), DATA_DIR: data, LISTEN_ADDR: `127.0.0.1:${PORT}`, INSECURE_COOKIES: 'true' };
+const drive = spawn(join(REPO, 'bin/drivefake'), [], { stdio: ['ignore', 'pipe', 'inherit'] });
+const DRIVE = await new Promise((ok) => drive.stdout.once('data', (d) => ok(String(d).trim())));
+const env = {
+  ...process.env, SECRET_KEY: 'x'.repeat(48), DATA_DIR: data, LISTEN_ADDR: `127.0.0.1:${PORT}`, INSECURE_COOKIES: 'true',
+  GOOGLE_DRIVE_OAUTH_CLIENT_ID: 'id', GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: 'secreto', GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN: 'refresh',
+  GOOGLE_DRIVE_FOLDER_ID: 'carpeta-3dvault', GOOGLE_DRIVE_API_BASE: DRIVE, GOOGLE_DRIVE_TOKEN_URL: `${DRIVE}/token`,
+};
 
 execFileSync(BIN, ['create-admin', '--username', 'guto', '--name', 'Guto'], { env, input: 'contraseña-larga-1\n' });
 const server = spawn(BIN, ['serve'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -112,7 +119,7 @@ try {
   });
   await openSync(a);
 
-  // 12 MiB pseudoaleatorios: varios trozos.
+  // 12 MiB pseudoaleatorios.
   await a.evaluate(async () => {
     const b = new Uint8Array(12 << 20);
     for (let i = 0; i < b.length; i += 65536) crypto.getRandomValues(b.subarray(i, i + 65536));
@@ -145,21 +152,18 @@ try {
   });
   await a.click('[data-action=sync-now]');
   await waitRow(a, 'modelos/camion.blend', 'changed');
-  const chunkGets = [];
-  b.on('request', (r) => r.url().includes('/api/chunks/') && r.method() === 'GET' && chunkGets.push(r.url()));
+  const downloads = [];
+  b.on('request', (r) => r.url().endsWith('/download') && downloads.push(r.url()));
   const t0 = Date.now();
   const n2 = await upload(a, 'modelos/camion.blend', 'Cambio en medio');
   assert.match(n2, /Subido como v2/);
-  const reused = Number(/reutilizó el (\d+)/.exec(n2)[1]);
-  // Un cambio de 64 KiB toca uno o dos trozos de hasta 4 MiB en un archivo de 12 MiB.
-  assert.ok(reused >= 50, `reutilizado ${reused}`);
   step(`PC A sube v2: ${n2.trim()}`);
 
   await b.waitForFunction(() => window.row('modelos/camion.blend')?.asset.head_version === 2 && window.row('modelos/camion.blend').status === 'ok', null, { timeout: 60000 });
   const hashA2 = await a.evaluate(() => readHash('modelos/camion.blend'));
   assert.equal(await b.evaluate(() => readHash('modelos/camion.blend')), hashA2);
-  assert.ok(chunkGets.length <= 3, `B bajó ${chunkGets.length} trozos`);
-  step(`PC B tiene v2 en ${((Date.now() - t0) / 1000).toFixed(1)} s, bajando solo ${chunkGets.length} trozo(s)`);
+  assert.equal(downloads.length, 1, `B hizo ${downloads.length} descargas`);
+  step(`PC B tiene v2 en ${((Date.now() - t0) / 1000).toFixed(1)} s, en una sola descarga`);
 
   // A bloquea de nuevo. B edita sin bloqueo y no puede subir.
   await a.click('button[data-action=lock][data-key="modelos/camion.blend"]');
@@ -212,12 +216,12 @@ try {
   step('Un borrado local no se propaga y se recupera con Descargar');
 
   // Recargar conserva el estado: nada se vuelve a bajar.
-  const before = chunkGets.length;
+  const before = downloads.length;
   await b.reload();
   await b.evaluate(helpers);
   await b.evaluate(async () => window.__3dvault.useFolder(await navigator.storage.getDirectory()));
   await waitRow(b, 'modelos/camion.blend', 'ok');
-  assert.equal(chunkGets.length, before);
+  assert.equal(downloads.length, before);
   step('Al recargar la página el estado se conserva sin descargar de nuevo');
 
   // Subir todo: dos archivos nuevos con un solo comentario. B los recibe.
@@ -342,7 +346,7 @@ try {
   // Renombrar una carpeta con archivos desde la web: B los cambia de lugar en su
   // disco sin volver a bajarlos.
   const sha = await b.evaluate(() => readHash('modelos/camion_797F.blend'));
-  const gets = chunkGets.length;
+  const gets = downloads.length;
   await a.goto(`${BASE}/projects/1`);
   await a.click('[data-rename-folder="modelos/"]');
   await a.waitForSelector('.folder-dialog #carpeta-nombre');
@@ -352,7 +356,7 @@ try {
   await until(async () => (await b.evaluate(() => list())).includes('MAQUINAS/camion_797F.blend'), 'MAQUINAS/camion_797F.blend en B');
   assert.equal(await b.evaluate(() => readHash('MAQUINAS/camion_797F.blend')), sha);
   await until(async () => !(await b.evaluate(() => dirs())).includes('modelos'), 'modelos quitada en B');
-  assert.equal(chunkGets.length, gets, 'B volvió a bajar trozos al renombrar');
+  assert.equal(downloads.length, gets, 'B volvió a bajar archivos al renombrar');
   step('Renombrar una carpeta en la web mueve sus archivos en B sin volver a bajarlos');
 
   // Borrar una carpeta con archivos: van a la papelera y se quitan de B. Recuperar
@@ -453,8 +457,12 @@ try {
 
   assert.deepEqual(errors.filter((e) => !/409|423|Failed to load resource/.test(e)), []);
   console.log('\nTodo bien.');
+} catch (err) {
+  if (errors.length) console.error('Errores del navegador:\n' + errors.join('\n'));
+  throw err;
 } finally {
   await browser.close();
   server.kill();
+  drive.kill();
   rmSync(data, { recursive: true, force: true });
 }

@@ -26,6 +26,7 @@ from three_d_vault import vault  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 BIN = os.path.join(REPO, "bin", "3dvault-server")
+DRIVEFAKE = os.path.join(REPO, "bin", "drivefake")
 PORT = 18090
 BASE = f"http://127.0.0.1:{PORT}"
 
@@ -101,7 +102,12 @@ def save_scene(path, objects):
 
 def main():
     data = tempfile.mkdtemp(prefix="3dvault-blender-")
-    env = {**os.environ, "SECRET_KEY": "x" * 48, "DATA_DIR": os.path.join(data, "srv"), "LISTEN_ADDR": f"127.0.0.1:{PORT}", "INSECURE_COOKIES": "true"}
+    # Un Google Drive falso, el mismo de make e2e.
+    drive = subprocess.Popen([DRIVEFAKE], stdout=subprocess.PIPE, text=True)
+    url = drive.stdout.readline().strip()
+    env = {**os.environ, "SECRET_KEY": "x" * 48, "DATA_DIR": os.path.join(data, "srv"), "LISTEN_ADDR": f"127.0.0.1:{PORT}", "INSECURE_COOKIES": "true",
+           "GOOGLE_DRIVE_OAUTH_CLIENT_ID": "id", "GOOGLE_DRIVE_OAUTH_CLIENT_SECRET": "secreto", "GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN": "refresh",
+           "GOOGLE_DRIVE_FOLDER_ID": "carpeta-3dvault", "GOOGLE_DRIVE_API_BASE": url, "GOOGLE_DRIVE_TOKEN_URL": url + "/token"}
     subprocess.run([BIN, "create-admin", "--username", "guto", "--name", "Guto"], env=env, input=b"clave-larga-123\n", check=True, capture_output=True)
     server = subprocess.Popen([BIN, "serve"], env=env, stderr=subprocess.DEVNULL)
     try:
@@ -115,6 +121,7 @@ def main():
         print("\nTodo bien.")
     finally:
         server.terminate()
+        drive.terminate()
         shutil.rmtree(data, ignore_errors=True)
 
 
@@ -172,8 +179,8 @@ def run(data):
     step("Guardar sin comprimir desde el panel")
     bpy.ops.three_d_vault.upload(comment="Agrego un mono", release=True)
     assert st["status"]["asset"]["head_version"] == 2 and not st["status"]["lock"], (st["error"], st["status"])
-    assert st["notice"].startswith("Subido como v2. Se reutilizó"), st["notice"]
-    step(f"Guardar y subir con delta: {st['notice']}")
+    assert st["notice"] == "Subido como v2.", st["notice"]
+    step(f"Guardar y subir: {st['notice']}")
 
     # Ana sube la v3 desde su PC.
     other_path = os.path.join(data, "ana", "Camiones", "modelos", "camion.blend")
