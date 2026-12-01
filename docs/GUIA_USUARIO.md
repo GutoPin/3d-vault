@@ -1,90 +1,120 @@
 # Guía de 3D-Vault para modeladores
 
-3D-Vault guarda los archivos de cada proyecto en el servidor de la empresa, con todas sus versiones, y los mantiene al día en una carpeta de tu PC. No hay que instalar nada: se usa desde el navegador.
+3D-Vault guarda los archivos de cada proyecto, con todas sus versiones, en el almacenamiento de la empresa. La app **3D-Vault** mantiene una carpeta de tu PC igual que el servidor: lo que sube un compañero te llega solo, y lo tuyo lo subes con un comentario.
+
+## Las 4 reglas
+
+1. **Bloquea antes de editar.** Así nadie más cambia ese archivo a la vez.
+2. **Sube con un comentario** cuando termines: «Más detalle en la cabina».
+3. **Libera** el archivo cuando acabes, para que otro pueda tomarlo.
+4. **No borres carpetas en el Explorador para ganar espacio.** Desmarca el proyecto en **Proyectos**.
 
 ## Lo que necesitas
 
-- **Microsoft Edge o Google Chrome** en tu PC. Edge ya viene con Windows. Firefox y Safari no sirven para la carpeta, solo para consultar.
+- Una PC con **Windows 10 u 11**. En Mac se trabaja desde la web (ver [Sin la app](#sin-la-app-mac-u-otra-pc)).
 - La dirección de 3D-Vault, tu usuario y tu contraseña. Te los da el administrador.
 
-## La primera vez
+## Instalar la app (una sola vez)
 
-1. Crea una carpeta para 3D-Vault, por ejemplo `D:\3D-Vault` o `Documentos\3D-Vault`. Tiene que ser una carpeta propia: el navegador no deja usar Documentos ni el Escritorio directamente.
-2. Entra a la dirección de 3D-Vault y escribe tu usuario y contraseña.
-3. En el menú de la izquierda, abre **Mi repositorio 3D**.
-4. Pulsa **Elegir carpeta**, elige la que creaste y acepta los dos avisos del navegador (**Ver archivos** y **Guardar cambios**).
-5. Marca los proyectos que quieres tener. Aparece **¿qué carpetas quieres en esta PC?**: desmarca las que no necesitas (por ejemplo, las escenas de otra persona) y pulsa **Guardar**. Abajo dice cuánto ocupará.
+1. Entra a la dirección de 3D-Vault con tu usuario. La primera vez, cambia tu contraseña en **Mi cuenta** (tu nombre, abajo a la izquierda).
+2. En el menú de la izquierda abre **Mi repositorio 3D** y pulsa **Descargar 3D-Vault**. Solo se puede bajar con la sesión iniciada.
+3. Abre `3D-Vault.exe` desde Descargas.
+   - Como el programa es interno y no lleva firma digital, Windows puede avisar **«Windows protegió tu PC»**. Pulsa **Más información → Ejecutar de todas formas**. Si Windows no te da esa opción (por ejemplo, **Control inteligente de aplicaciones** lo bloquea) o el antivirus lo detiene, no desactives nada: avisa al administrador.
+4. Se instala sola en tu usuario, sin pedir permisos de administrador. Crea el acceso directo **3D-Vault** en el Escritorio y en el menú Inicio, y queda configurada para abrirse al encender la PC.
+5. Se abre la ventana de 3D-Vault. Escribe tu usuario y tu contraseña y pulsa **Entrar**.
+6. En **Proyectos**, marca los que quieres tener en esta PC y pulsa **Guardar**. Se bajan en segundo plano.
 
-Dentro de tu carpeta aparece una carpeta por proyecto, con las carpetas que marcaste.
+![Entrar](guia-modeladores/img/entrar.png)
 
-## Si tu disco se llena: elige qué carpetas tener
+Tus proyectos quedan en `C:\Users\TU_USUARIO\3D-Vault`, una carpeta por proyecto. Para usar otro disco (por ejemplo `D:\3D-Vault`), ve a **Ajustes → Carpeta de 3D-Vault en esta PC** y pulsa **Cambiar carpeta**: lo que ya está se mueve a la nueva.
 
-En Mi repositorio 3D, al lado del nombre del proyecto, pulsa **Carpetas…**. Desmarca lo que no usas (por ejemplo, deja **ASSETS** y tus escenas, y quita las escenas de los demás) y pulsa **Guardar**.
+## Dónde está y cómo se ve
 
-- Lo desmarcado **se borra de tu PC** y **sigue en el servidor**: tus compañeros no pierden nada. Al lado del proyecto ves cuánto quedó solo en el servidor.
-- Lo que suban otros a una carpeta desmarcada **no se baja** a tu PC.
-- Las carpetas nuevas que cree alguien **sí se bajan**. Si no las quieres, desmárcalas.
-- Si un archivo de una carpeta desmarcada tiene cambios tuyos sin subir, o lo tienes bloqueado, **se queda** hasta que lo subas y lo liberes.
-- Para tenerla otra vez, márcala y pulsa **Guardar**: se baja de nuevo.
-- Cada PC elige las suyas. No borres carpetas a mano en el Explorador para ahorrar espacio: usa **Carpetas…**.
-- **No desmarques la carpeta de los maestros** que enlazan tus escenas: en tu PC dejarían de encontrarlos. Quita las escenas de los demás, no los maestros.
+- **Junto al reloj de Windows** hay un cubo. Su color dice cómo va todo: **verde**, al día; **azul**, subiendo o bajando; **naranja**, tienes cambios sin subir; **rojo**, hay un problema; **gris**, en pausa o sin conectar.
+- **Clic** en el cubo abre la ventana. **Clic derecho**: **Abrir 3D-Vault**, **Abrir la carpeta** y **Cerrar 3D-Vault**.
+- **Cerrar la ventana no detiene nada.** La app sigue recibiendo los cambios. Solo deja de sincronizar si eliges **Cerrar 3D-Vault**.
+- El acceso directo del Escritorio abre la ventana de la app que ya está en marcha.
 
-**Consejo:** guarda la página en favoritos. Cada vez que la abras, el navegador te pedirá permiso para usar la carpeta: pulsa **Permitir y sincronizar**. Si te ofrece **Permitir siempre**, elígelo.
+La ventana tiene cinco pantallas:
 
-## Que se sincronice solo desde que enciendes la PC (recomendado)
+| Pantalla | Para qué |
+|---|---|
+| **Inicio** | El estado en grande, **Sincronizar ahora**, **Pausar**, **Abrir carpeta** y lo último que pasó |
+| **Cambios** | Lo que hay en tu PC y no en 3D-Vault. Marcas qué subir, escribes qué cambiaste y pulsas **Subir** |
+| **Archivos** | Todos los archivos de tus proyectos, con quién los edita. **Bloquear para editar** y **Liberar** |
+| **Proyectos** | Qué proyectos tener en esta PC |
+| **Ajustes** | La carpeta, el código de Blender, **Abrir 3D-Vault al encender la PC**, pausar y cerrar |
 
-1. En Mi repositorio 3D, baja hasta **Comodidades** y pulsa **Instalar**. Si no aparece el botón: menú **⋯** de Edge → **Aplicaciones** → **Instalar este sitio como aplicación**.
-2. 3D-Vault se abre en su propia ventana, con ícono en la barra de tareas y en el menú Inicio.
-3. Escribe `edge://apps` en la barra de direcciones de Edge, haz clic derecho sobre 3D-Vault y marca **Iniciar automáticamente al iniciar sesión**.
-4. En **Comodidades**, pulsa **Activar avisos**. Windows te avisará cuando un compañero suba una versión nueva, aunque estés en Blender.
-
-Si usas una pestaña en vez de la aplicación: Edge "duerme" las pestañas que no usas y entonces deja de sincronizar. Evítalo en `edge://settings/system` → **Optimizar el rendimiento** → **Nunca poner en suspensión estos sitios** → agrega la dirección de 3D-Vault.
-
-Desde entonces, al encender la PC 3D-Vault se abre solo. Puedes minimizar la ventana y olvidarte. Si la sesión venció, te pedirá tu contraseña y volverá a Mi repositorio 3D.
-
-## Mientras trabajas
-
-**Deja abierta la pestaña de Mi repositorio 3D.** Mientras está abierta, cuando un compañero sube una versión nueva, tu copia se actualiza sola en unos segundos. Si la cierras, no pasa nada: al volver a abrirla se pone al día.
-
-En la tabla de cada proyecto ves el estado de cada archivo:
-
-| Estado | Qué significa | Qué haces |
-|---|---|---|
-| Al día | Tienes la última versión | Nada |
-| Bloqueado por ti | Lo estás editando tú | Trabaja en él y súbelo |
-| Bloqueado por Juan | Lo está editando Juan | Ábrelo para mirar, pero no lo edites. Si lo necesitas, **Pedir que lo libere**: a Juan le llega un aviso |
-| Cambios sin subir | Lo guardaste y el servidor aún no lo tiene | **Subir…** |
-| Nuevo, sin subir | Es un archivo que solo está en tu PC | **Agregar…** si es del proyecto |
-| Borrado en tu PC: falta confirmar | Lo borraste o lo moviste en tu PC | **Subir cambios** (o **Confirmar borrado**) para borrarlo también en 3D-Vault, o **Recuperar en mi PC** |
-| Renombrado o movido | Le cambiaste el nombre o la carpeta en el Explorador | **Mover en el servidor**: conserva su historial y llega así a todos |
+![Inicio](guia-modeladores/img/inicio.png)
 
 ## Editar un archivo, paso a paso
 
-1. Pulsa **Bloquear** en ese archivo. Así nadie más lo sube mientras lo editas, y los demás ven que lo tienes tú.
-2. Si ya lo tenías abierto en Blender, usa **Archivo → Revertir** para cargar la última versión.
-3. Trabaja y guarda en Blender como siempre (Ctrl+S).
-4. Vuelve a Mi repositorio 3D. El archivo dice **Cambios sin subir**. Pulsa **Subir…**.
-5. Escribe en pocas palabras qué cambiaste, por ejemplo "Más detalle en la cabina". Deja marcado **Liberar el bloqueo al terminar** si ya acabaste.
-6. Espera a que diga **Subido como v5**. Solo viaja lo que cambió, así que una versión nueva suele subir mucho más rápido que la primera.
+1. En **Archivos**, busca el archivo y pulsa **Bloquear para editar**. Dice **Lo editas tú**. El botón de carpeta abre su carpeta en el Explorador.
+2. Ábrelo en Blender. Si ya lo tenías abierto, usa **Archivo → Revertir** para cargar la última versión.
+3. Trabaja y guarda como siempre (Ctrl+S).
+4. Ve a **Cambios**. El archivo aparece como **Cambiado** y marcado.
+5. En **¿Qué cambiaste?** escribe en pocas palabras lo que hiciste. Deja marcado **Liberar los bloqueos al terminar** si ya acabaste.
+6. Pulsa **Subir 1 archivo**. Al terminar, el aviso dice cuántos se subieron.
 
-Puedes subir varias versiones seguidas sin liberar: desmarca la casilla y libéralo con **Liberar** al terminar el día.
+![Cambios](guia-modeladores/img/cambios.png)
+
+Si olvidaste bloquear y nadie más lo tenía, al subir la app lo bloquea un momento y lo libera. Si otra persona lo tiene bloqueado, o subió una versión más nueva mientras tanto, no te deja subirlo: avísale.
+
+Puedes subir varias versiones seguidas sin liberar: desmarca la casilla y pulsa **Liberar** en **Archivos** al terminar el día.
 
 **Para tener varias variantes** (baja, media y alta en detalle, por ejemplo), guárdalas como archivos distintos: `camion_bajo.blend`, `camion_alto.blend`. Las **versiones** de un mismo archivo son su historia: v1, v2, v3…
 
+## Qué significa cada estado
+
+En **Archivos**:
+
+| Estado | Qué significa | Qué haces |
+|---|---|---|
+| **Al día** | Tienes la última versión | Nada. Para editarlo, **Bloquear para editar** |
+| **Lo editas tú** | Lo bloqueaste en esta PC | Trabaja, súbelo en **Cambios** y libéralo |
+| **Lo editas en otra PC** | Lo bloqueaste tú, pero en otra PC | **Traer aquí** pasa el bloqueo a esta PC; en la otra queda de solo lectura |
+| **Lo edita Ana** | Lo tiene otra persona | Ábrelo para mirar, pero no lo edites. En esta PC queda de solo lectura |
+| **Bajando…** | Está llegando una versión nueva | Espera unos segundos |
+
+En **Cambios**:
+
+| Estado | Qué significa | Qué haces |
+|---|---|---|
+| **Nuevo** | Un archivo que solo está en tu PC | Márcalo y súbelo si es del proyecto |
+| **Cambiado** | Lo guardaste y el servidor aún no lo tiene | Súbelo |
+| **Borrado en esta PC** | Lo borraste o lo moviste en el Explorador | **Recuperar** lo trae de vuelta. **Borrar en 3D-Vault** lo borra para todos (queda en la Papelera del proyecto) |
+| **Renombrado o movido** | Le cambiaste el nombre o la carpeta | **Mover también en 3D-Vault**: conserva su historial y llega así a todos |
+
+Borrar un archivo en tu PC **nunca** lo borra del servidor por sí solo: la app espera a que lo confirmes.
+
+## Archivos nuevos
+
+Copia o guarda el archivo dentro de la carpeta del proyecto. En **Cambios** aparece como **Nuevo**: márcalo, escribe un comentario y pulsa **Subir**. Desde ese momento lo tienen todos.
+
+Los archivos de respaldo de Blender (`.blend1`, `.blend2`…) y los temporales se ignoran solos.
+
+## Si algo choca
+
+Si cambias un archivo que no habías bloqueado y mientras tanto otra persona sube una versión nueva, 3D-Vault **no borra tu trabajo**: guarda tu copia con un nombre como `camion.conflicto-20261106-1043.blend`, junto al original, y baja la versión del servidor. **Inicio** lo avisa; pulsa **Entendido** cuando lo hayas visto. Habla con tu compañero para decidir qué cambios quedan.
+
+Para evitarlo: **bloquea siempre antes de editar**.
+
 ## Trabajar desde Blender (recomendado)
 
-Con el complemento de 3D-Vault, todo se hace sin salir de Blender. Se instala una sola vez:
+Con el complemento de 3D-Vault bloqueas, guardas y subes sin salir de Blender. Se instala una sola vez:
 
-1. En Mi repositorio 3D, baja hasta **Comodidades → Conectar Blender** y pulsa **Descarga el complemento**.
+1. En la web, en **Mi repositorio 3D**, pulsa **Complemento de Blender**.
 2. En Blender: **Editar → Preferencias → Complementos**, menú **⌄** arriba a la derecha → **Instalar desde el disco**, y elige el archivo descargado.
-3. En Mi repositorio 3D pulsa **Generar código**, luego **Copiar**, y pégalo en **Código de conexión**, en las preferencias del complemento. Pulsa **Probar conexión**.
+3. En la app, ve a **Ajustes → Blender** y pulsa **Generar código**. Se copia solo. Pégalo en **Código de conexión**, en las preferencias del complemento, y pulsa **Probar conexión**.
 4. Si Blender dice que no tiene permiso para conectarse: **Preferencias → Sistema → Red → Permitir acceso en línea**.
+
+Con el código de la app, Blender y la app son **la misma PC**: lo que bloqueas en una lo puedes subir desde la otra. (El código de la web también funciona, pero para 3D-Vault es otra PC.)
 
 Después, en la vista 3D pulsa **N** y abre la pestaña **3D-Vault**. Con un archivo de tu carpeta abierto verás:
 
 - Su estado: **Al día**, **Tienes la v3 · hay v5 de Juan**, o **Cambios sin subir**, y quién lo tiene bloqueado.
 - **Bloquear** y **Liberar**.
-- **Guardar y subir**: guarda, te pide el comentario y sube solo lo que cambió.
+- **Guardar y subir**: guarda, te pide el comentario y sube la versión nueva.
 - **Actualizar a v5**: baja la versión nueva y la abre. Si tenías cambios que el servidor no tiene, primero guarda tu copia como `*.conflicto-*`.
 - **Ver historial**: abre la ficha del archivo en la web.
 - **Pedir que lo libere**, si lo tiene otra persona.
@@ -104,14 +134,14 @@ Un **archivo maestro** guarda objetos que se reutilizan en muchas escenas: el ca
 
 Para que funcione en todas las PCs:
 
-1. **Guarda el maestro dentro de un proyecto** de 3D-Vault, por ejemplo en `maestros/camion.blend`, y súbelo. Si lo comparten varios proyectos, puede vivir en un proyecto propio, como «Biblioteca»: el enlace entre proyectos funciona si tienes los dos marcados en Mi repositorio 3D.
+1. **Guarda el maestro dentro de un proyecto** de 3D-Vault, por ejemplo en `maestros/camion.blend`, y súbelo. Si lo comparten varios proyectos, puede vivir en un proyecto propio, como «Biblioteca»: el enlace entre proyectos funciona si tienes los dos marcados en **Proyectos**.
 2. **Enlaza desde el panel:** en **Archivos enlazados**, **Enlazar desde 3D-Vault…** abre **Archivo → Enlazar** en la carpeta del proyecto, con ruta relativa. Entra al `.blend`, luego a `Collection` u `Object`, y elige lo que quieras.
 3. **Sube la escena** como siempre.
 
 En el panel de 3D-Vault (tecla **N**), **Archivos enlazados** muestra cada maestro que usa la escena:
 
 - **Al día · v4**, o **Tienes la v3 · hay v4 de Ana**: pulsa **Actualizar y recargar** y verás el cambio sin cerrar tu escena.
-- **Cambió en el disco:** Mi repositorio 3D bajó una versión nueva. Pulsa **Recargar para ver los cambios**.
+- **Cambió en el disco:** La app bajó una versión nueva. Pulsa **Recargar para ver los cambios**.
 - **Falta subirlo:** el maestro está en tu PC pero no en 3D-Vault. Pulsa **Subir a 3D-Vault**, o tus compañeros no lo verán.
 - **Ruta absoluta** o **Fuera de la carpeta de 3D-Vault:** el enlace solo funciona en tu PC. **Arreglar rutas** corrige las rutas absolutas. Si el maestro está fuera de 3D-Vault, cópialo a un proyecto y vuelve a enlazarlo.
 
@@ -119,70 +149,59 @@ En el panel de 3D-Vault (tecla **N**), **Archivos enlazados** muestra cada maest
 
 En la web, la ficha de un `.blend` tiene **Archivos enlazados**: lo que usa (maestros, texturas, sonidos, cachés…) y si cada uno está en 3D-Vault, y en un maestro, **Lo usan**. **Descargar con todo lo que usa (.zip)** baja la escena con sus maestros y texturas en sus carpetas, lista para abrir. En la lista del proyecto, los `.blend` con enlaces rotos llevan un aviso y tienen su propia pestaña, **Con enlaces rotos**.
 
-## Guarda sin comprimir
+## La web
 
-En Blender, **Archivo → Guardar como**, engranaje ⚙, desmarca **Comprimir**, y guarda. Con el archivo comprimido, cualquier cambio en la geometría obliga a subir el archivo casi entero; sin comprimir, solo lo que cambió, y cada versión ocupa mucho menos en el servidor. El complemento lo detecta y lo hace con un clic: **Guardar sin comprimir**. El archivo ocupa más en tu disco, pero sube mucho más rápido.
+Todo lo que no es tu carpeta se hace en la web, desde cualquier navegador.
 
-## Agregar archivos nuevos
-
-La forma más rápida: **arrastra los archivos o carpetas** desde el Explorador de Windows y suéltalos sobre la tabla del proyecto. Se copian a la carpeta del proyecto, con sus subcarpetas, y te pide un solo comentario para subirlos todos.
-
-También puedes copiar o guardar el archivo dentro de la carpeta del proyecto. En Mi repositorio 3D aparece como **Nuevo, sin subir**. Pulsa **Agregar…**, escribe un comentario y listo: desde ese momento lo tienen todos.
-
-¿Estás en otra PC o sin Mi repositorio 3D? En la página del proyecto, **Agregar archivos o carpetas** sube desde cualquier navegador, y en la ficha de un archivo, **Subir nueva versión**:
-
-- **Elegir una carpeta** sube la carpeta entera con sus subcarpetas: por ejemplo una escena con su carpeta `texturas` y sus maestros. También puedes arrastrar archivos o carpetas sobre la página.
-- Cada carpeta de la lista tiene **Agregar aquí**, para subir dentro de ella.
-- **Borrar un proyecto:** en su página, **Borrar proyecto**. Desaparece del menú y de Mi repositorio 3D, y nadie puede cambiar sus archivos, pero no se pierde nada: se recupera en **Todos los proyectos → Proyectos borrados**. No se puede borrar mientras otra persona tenga un archivo bloqueado. Las copias que ya están en las PCs no se tocan.
-- **Renombrar y borrar carpetas:** en el menú (lápiz y papelera) o en la página del proyecto (**Renombrar**, **Borrar**). Al renombrar, sus archivos se mueven con su historial y Mi repositorio 3D los cambia de lugar en cada PC sin volver a bajarlos. Al borrar una carpeta con archivos, van a la **Papelera** del proyecto, desde donde se recuperan. Antes de hacerlo, el diálogo avisa si hay archivos bloqueados por otra persona (entonces no se puede) y qué escenas de fuera perderían sus enlaces.
-- **Carpetas vacías:** en el menú de la izquierda, la flecha junto al proyecto despliega sus carpetas y archivos. El ícono de carpeta con + crea una carpeta nueva, y la papelera borra una vacía. Mi repositorio 3D las crea o borra también en tu PC, y al revés: una carpeta que crees en el Explorador aparece en la web. Una carpeta con archivos nunca se borra sola.
-- Antes de subir te muestra qué es nuevo, qué ya existía (recibe una versión nueva si cambió) y qué está bloqueado por otra persona (no se toca).
-
-Cuando hay cambios en tu PC que no están en 3D-Vault (archivos nuevos, modificados o borrados, de cualquier tipo: `.blend`, `.fbx`, `.obj`, imágenes…), Mi repositorio 3D lo avisa arriba y el botón **Subir cambios** los sube o los borra de una vez, con un solo comentario, como un commit. El menú de la izquierda también muestra un número junto a **Mi repositorio 3D**, y la página del proyecto avisa.
-
-En proyectos grandes, el buscador de arriba filtra por nombre y **Solo lo que necesita algo de mí** deja solo lo pendiente.
-
-Si tienes un archivo bloqueado desde hace más de un día, Mi repositorio 3D te lo recuerda: libéralo si ya no lo estás editando.
-
-El número entre paréntesis en la pestaña del navegador, por ejemplo **(2) Mi repositorio 3D**, son los archivos que esperan que los subas.
-
-Los archivos de respaldo de Blender (`.blend1`, `.blend2`…) y los temporales se ignoran solos.
-
-## Si algo choca
-
-Si cambias un archivo que no habías bloqueado y mientras tanto otra persona sube una versión nueva, 3D-Vault **no borra tu trabajo**: guarda tu copia con un nombre como `camion.conflicto-ana-20261106-1043.blend`, junto al original, y baja la versión del servidor. Avisa a tu compañero para decidir qué cambios quedan.
-
-Para evitarlo: **bloquea siempre antes de editar**.
-
-## Ver versiones anteriores
+### Ver versiones anteriores
 
 Pulsa el nombre de un archivo para abrir su ficha. Ahí ves la miniatura de los `.blend` (si se guardaron con vista previa), las imágenes, y los `.glb`, `.gltf`, `.fbx`, `.obj` y `.stl` en 3D: arrastra para girar, rueda para acercar y **Encuadrar** para volver a la vista inicial. También está el historial con quién subió cada versión, cuándo, su comentario y cuánto cambió. Puedes **Descargar** cualquier versión o **Restaurarla**, lo que crea una versión nueva igual a la antigua, sin borrar nada.
 
-## Descargar y comparar desde la web
+### Descargar y comparar
 
 - En la página de un proyecto, **Descargar todo (.zip)** baja la última versión de cada archivo con sus carpetas, por ejemplo para entregar a un cliente. Cada carpeta tiene su propio **Descargar .zip**.
 - En el historial de un `.blend`, cada versión muestra su miniatura: púlsala para verla grande y comparar.
 
-## Mi cuenta, actividad y búsqueda
+### Mi cuenta, actividad y búsqueda
 
-- **Mi cuenta** (tu nombre, abajo a la izquierda): cambia tu contraseña la primera vez que entres. También ves tus **conexiones de Blender** (puedes revocar la de una PC que ya no uses) y **todos tus bloqueos**, de todos los proyectos, con un botón para liberarlos. Al cambiar la contraseña, Blender deja de estar conectado: genera un código nuevo en Mi repositorio 3D.
+- **Mi cuenta** (tu nombre, abajo a la izquierda): cambia tu contraseña la primera vez que entres. También ves tus **conexiones de Blender** (puedes revocar la de una PC que ya no uses) y **todos tus bloqueos**, de todos los proyectos, con un botón para liberarlos. Al cambiar la contraseña, Blender deja de estar conectado: genera un código nuevo en la app (**Ajustes → Blender**).
 - **Actividad**: quién subió, bloqueó, liberó o movió qué y cuándo. Puedes filtrar por proyecto y por persona.
 - **Buscar** (arriba a la izquierda): encuentra un archivo en todos los proyectos por parte de su nombre o carpeta, sin importar mayúsculas ni acentos.
 
+### Proyectos, carpetas y papelera
+
+- **Agregar archivos o carpetas** en la página del proyecto sube desde el navegador, sin la app. En la ficha de un archivo, **Subir nueva versión**.
+- **Renombrar y borrar carpetas:** en la página del proyecto o en el menú de la izquierda. Al renombrar, los archivos se mueven con su historial y la app los cambia de lugar en cada PC sin volver a bajarlos. Al borrar una carpeta con archivos, van a la **Papelera** del proyecto, desde donde se recuperan.
+- **Carpetas vacías:** se crean desde el menú de la izquierda y llegan a cada PC.
+- **Borrar un proyecto:** en su página, **Borrar proyecto**. Se recupera en **Todos los proyectos → Proyectos borrados**. Las copias que ya están en las PCs no se tocan.
+
+## Sin la app (Mac u otra PC)
+
+En Mac, o en una PC donde no puedes instalar la app, **Mi repositorio 3D** sincroniza una carpeta desde **Google Chrome** o **Microsoft Edge**:
+
+1. Crea una carpeta para 3D-Vault (no Documentos ni el Escritorio directamente: una carpeta dentro).
+2. En **Mi repositorio 3D**, pulsa **Elegir carpeta**, elígela y acepta **Ver archivos** y **Guardar cambios**.
+3. Marca los proyectos. Con **Carpetas…** eliges qué carpetas de cada proyecto bajar.
+4. **Deja la pestaña abierta.** Solo sincroniza mientras está abierta. Cada vez que la abras, pulsa **Permitir y sincronizar**.
+
+No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
+
 ## Preguntas frecuentes
 
-**¿Por qué no es un programa instalable?** Windows bloquea los programas que no están firmados con un certificado pagado. Desde el navegador no hace falta instalar nada y no hay nada que bloquear.
+**¿Puedo cerrar la ventana?** Sí. La app sigue en marcha junto al reloj. Para detenerla del todo: clic derecho en el cubo → **Cerrar 3D-Vault**.
 
-**¿Puedo cerrar el navegador?** Sí. Tus archivos siguen en tu carpeta y funcionan sin conexión. Lo que no pasa con la pestaña cerrada es la actualización automática.
+**El cubo está rojo.** Abre la ventana: **Inicio** dice qué pasa. Si es la red, se reintenta sola.
 
-**Dice que está abierta en otra pestaña.** Solo una pestaña sincroniza a la vez. Cierra la otra.
+**Me pide entrar de nuevo.** Tu sesión ya no es válida (cambiaste la contraseña o el administrador desactivó la cuenta). Escribe tu usuario y contraseña. Tus archivos siguen en tu carpeta.
 
-**Dice que mi sesión terminó.** Vuelve a entrar con tu usuario y contraseña.
+**Borré un archivo sin querer.** En **Cambios**, pulsa **Recuperar**.
 
-**Le cambié el nombre a un archivo.** Mi repositorio 3D lo detecta y te ofrece **Mover en el servidor**, que conserva todas sus versiones.
+**Quiero borrarlo de verdad.** Bórralo de tu carpeta y en **Cambios** pulsa **Borrar en 3D-Vault**. Desaparece para todos y queda en la **Papelera** del proyecto.
 
-**Borré un archivo sin querer.** Pulsa **Descargar** en su fila. Borrar en tu PC nunca lo borra del servidor.
+**Le cambié el nombre a un archivo.** En **Cambios**, pulsa **Mover también en 3D-Vault**: conserva todas sus versiones.
 
-**Quiero borrarlo de verdad.** Borra el archivo de tu carpeta y pulsa **Subir cambios** (o **Confirmar borrado** en su fila). Desaparece para todos y queda en la **Papelera** del proyecto, desde donde se recupera.
+**¿Cómo actualizo la app?** Baja el `3D-Vault.exe` nuevo de **Mi repositorio 3D** y ábrelo: cierra la versión anterior y la reemplaza.
 
-**¿Funciona en Mac?** Sí, con Google Chrome.
+**Se me llena el disco.** Desmarca en **Proyectos** los que no uses. Siguen en el servidor.
+
+**¿Funciona en Mac?** La app es solo para Windows. En Mac, usa [Sin la app](#sin-la-app-mac-u-otra-pc).

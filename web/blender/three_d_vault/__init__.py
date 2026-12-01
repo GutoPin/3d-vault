@@ -679,7 +679,7 @@ class THREEDVAULT_PT_panel(bpy.types.Panel):
     def draw(self, _context):
         layout = self.layout
         if not prefs().code.strip():
-            wrapped(layout, "Conecta Blender: en la web, abre Mi repositorio 3D → Conectar Blender, copia el código y pégalo en las preferencias de este complemento.", "INFO")
+            wrapped(layout, "Conecta Blender: en la app 3D-Vault, Ajustes → Blender → Generar código, y pégalo en las preferencias de este complemento.", "INFO")
             layout.operator("preferences.addon_show", text="Abrir preferencias").module = __package__
             return
         if not bpy.data.filepath:
@@ -880,14 +880,14 @@ class THREEDVAULT_Preferences(bpy.types.AddonPreferences):
 
     code: StringProperty(
         name="Código de conexión",
-        description="Cópialo de la web: Mi repositorio 3D → Conectar Blender",
+        description="Cópialo de la app 3D-Vault: Ajustes → Blender → Generar código",
         subtype="PASSWORD",
         update=lambda _self, _context: _vault.update(code=None, obj=None),
     )
 
     def draw(self, _context):
         layout = self.layout
-        wrapped(layout, "1. En la web de 3D-Vault, abre Mi repositorio 3D y pulsa Conectar Blender.", width=90)
+        wrapped(layout, "1. En la app 3D-Vault, abre Ajustes y pulsa Generar código (sin la app: en la web, Mi repositorio 3D → Conectar Blender).", width=90)
         wrapped(layout, "2. Copia el código y pégalo aquí. Blender no guarda tu contraseña.", width=90)
         layout.prop(self, "code")
         row = layout.row()

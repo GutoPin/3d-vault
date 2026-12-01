@@ -96,6 +96,7 @@ async function toast(page, re) {
 async function shot(page, name) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
+  await page.evaluate(() => document.querySelectorAll('.toasts .toast').forEach((t) => t.remove()));
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(300); // que terminen las transiciones de color
