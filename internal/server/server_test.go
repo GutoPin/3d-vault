@@ -39,6 +39,7 @@ const testPassword = "contraseña-larga"
 type env struct {
 	t      *testing.T
 	ctx    context.Context
+	db     *db.DB
 	svc    *vault.Service
 	server *httptest.Server
 	drive  *drivetest.Server
@@ -95,7 +96,7 @@ func newEnv(t *testing.T, options ...envOption) *env {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	e := &env{t: t, ctx: ctx, svc: svc, server: server, drive: fake}
+	e := &env{t: t, ctx: ctx, db: database, svc: svc, server: server, drive: fake}
 	e.juan = e.newUser("juan", "Juan", false)
 	e.ana = e.newUser("ana", "Ana", false)
 	e.admin = e.newUser("jefa", "Jefa", true)

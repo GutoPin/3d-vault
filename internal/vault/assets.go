@@ -212,6 +212,9 @@ func checkProjectWritable(ctx context.Context, tx *sql.Tx, projectID int64) erro
 	if err != nil {
 		return err
 	}
+	if p.PurgedAt != nil {
+		return purgedError(p)
+	}
 	if p.Archived {
 		return &rules.Error{Code: rules.CodeProjectArchived, Message: fmt.Sprintf("El proyecto «%s» está archivado.", p.Name)}
 	}

@@ -31,7 +31,7 @@
 {{if .Data.Deleted}}
 <div class="ledger-head">
   <h2>Proyectos borrados</h2>
-  <p>No aparecen en el menú ni en Mi repositorio 3D. Conservan todos sus archivos y versiones.</p>
+  <p>No aparecen en el menú ni en Mi repositorio 3D. Se recuperan con todos sus archivos y versiones, salvo los <strong>vaciados</strong>: el administrador les quitó los archivos para liberar espacio en Google Drive y ya no se pueden recuperar.</p>
 </div>
 <div class="panel table-panel">
   <div class="table-wrap">
@@ -43,7 +43,7 @@
           <td><span class="name">{{.Name}}</span>{{if .Description}}<span class="sub">{{.Description}}</span>{{end}}</td>
           <td data-label="Borrado por:">{{.DeletedBy}}</td>
           <td class="n">{{with .DeletedAt}}{{when .}}{{end}}</td>
-          <td class="row-actions"><form method="post" action="/projects/{{.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar</button></form></td>
+          <td class="row-actions">{{if .PurgedAt}}<span class="sub">Vaciado {{when .PurgedAt}}: no se puede recuperar</span>{{else}}<form method="post" action="/projects/{{.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar</button></form>{{end}}</td>
         </tr>
       {{end}}
       </tbody>

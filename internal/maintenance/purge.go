@@ -63,43 +63,12 @@ func Purge(ctx context.Context, database *db.DB, drv *drive.Client, keepLast int
 			return fmt.Errorf("contar archivos: %w", err)
 		}
 
-		for _, stmt := range []string{
-			`UPDATE activity SET version_id = NULL WHERE version_id IN (SELECT id FROM purge_versions)`,
-			// restored_from de las versiones que quedan pasa a NULL por la clave foránea.
-			`DELETE FROM versions WHERE id IN (SELECT id FROM purge_versions)`,
-			// Los enlaces leídos de un contenido que ya no tiene ninguna versión.
-			`DELETE FROM blend_refs WHERE file_sha256 NOT IN (SELECT file_sha256 FROM versions)`,
-			`DELETE FROM blend_scans WHERE file_sha256 NOT IN (SELECT file_sha256 FROM versions)`,
-			`DROP TABLE temp.purge_versions`,
-		} {
-			if _, err := tx.ExecContext(ctx, stmt); err != nil {
-				return fmt.Errorf("purgar versiones: %w", err)
-			}
-		}
-
-		rows, err := tx.QueryContext(ctx, `SELECT drive_file_id, size FROM blobs WHERE sha256 NOT IN (SELECT file_sha256 FROM versions)`)
+		ids, blobs, bytes, err := deleteVersions(ctx, tx)
 		if err != nil {
-			return fmt.Errorf("elegir contenidos: %w", err)
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var (
-				id   string
-				size int64
-			)
-			if err := rows.Scan(&id, &size); err != nil {
-				return fmt.Errorf("leer contenido: %w", err)
-			}
-			trash = append(trash, id)
-			report.Blobs++
-			report.Bytes += size
-		}
-		if err := rows.Err(); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM blobs WHERE sha256 NOT IN (SELECT file_sha256 FROM versions)`); err != nil {
-			return fmt.Errorf("purgar contenidos: %w", err)
-		}
+		trash = ids
+		report.Blobs, report.Bytes = blobs, bytes
 		if !apply {
 			return errDryRun
 		}
@@ -111,6 +80,55 @@ func Purge(ctx context.Context, database *db.DB, drv *drive.Client, keepLast int
 	if err != nil {
 		return PurgeReport{}, err
 	}
+	return report, trashAll(ctx, drv, trash)
+}
+
+// deleteVersions borra las versiones de temp.purge_versions y después los
+// contenidos que ya no usa ninguna versión de ningún proyecto. Devuelve los
+// archivos de Drive que hay que mandar a la papelera, cuántos son y cuánto ocupan.
+func deleteVersions(ctx context.Context, tx *sql.Tx) (trash []string, blobs int, bytes int64, err error) {
+	for _, stmt := range []string{
+		`UPDATE activity SET version_id = NULL WHERE version_id IN (SELECT id FROM purge_versions)`,
+		// restored_from de las versiones que quedan pasa a NULL por la clave foránea.
+		`DELETE FROM versions WHERE id IN (SELECT id FROM purge_versions)`,
+		// Los enlaces leídos de un contenido que ya no tiene ninguna versión.
+		`DELETE FROM blend_refs WHERE file_sha256 NOT IN (SELECT file_sha256 FROM versions)`,
+		`DELETE FROM blend_scans WHERE file_sha256 NOT IN (SELECT file_sha256 FROM versions)`,
+		`DROP TABLE temp.purge_versions`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return nil, 0, 0, fmt.Errorf("purgar versiones: %w", err)
+		}
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT drive_file_id, size FROM blobs WHERE sha256 NOT IN (SELECT file_sha256 FROM versions)`)
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("elegir contenidos: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id   string
+			size int64
+		)
+		if err := rows.Scan(&id, &size); err != nil {
+			return nil, 0, 0, fmt.Errorf("leer contenido: %w", err)
+		}
+		trash = append(trash, id)
+		blobs++
+		bytes += size
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM blobs WHERE sha256 NOT IN (SELECT file_sha256 FROM versions)`); err != nil {
+		return nil, 0, 0, fmt.Errorf("purgar contenidos: %w", err)
+	}
+	return trash, blobs, bytes, nil
+}
+
+// trashAll manda a la papelera de Drive los contenidos ya quitados de la base.
+func trashAll(ctx context.Context, drv *drive.Client, trash []string) error {
 	var errs []error
 	for _, id := range trash {
 		if err := drv.Trash(ctx, id); err != nil {
@@ -118,7 +136,7 @@ func Purge(ctx context.Context, database *db.DB, drv *drive.Client, keepLast int
 		}
 	}
 	if len(errs) > 0 {
-		return report, fmt.Errorf("%d archivos no se pudieron mandar a la papelera de Drive; quedan sin uso y check los cuenta: %w", len(errs), errors.Join(errs...))
+		return fmt.Errorf("%d archivos no se pudieron mandar a la papelera de Drive; quedan sin uso y check los cuenta: %w", len(errs), errors.Join(errs...))
 	}
-	return report, nil
+	return nil
 }

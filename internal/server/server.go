@@ -378,7 +378,7 @@ func statusForCode(code rules.Code) int {
 	case rules.CodeForbidden, rules.CodeNotLockOwner:
 		return http.StatusForbidden
 	case rules.CodeLocked, rules.CodeLockedOtherClient, rules.CodeStaleVersion,
-		rules.CodePathExists, rules.CodeNameExists, rules.CodeLastAdmin, rules.CodeProjectArchived:
+		rules.CodePathExists, rules.CodeNameExists, rules.CodeLastAdmin, rules.CodeProjectArchived, rules.CodeProjectPurged:
 		return http.StatusConflict
 	case rules.CodeMissingContent, rules.CodeContentMismatch, rules.CodeInvalidContent,
 		rules.CodeInvalidComment, rules.CodeInvalidPath, rules.CodeExtensionChanged, rules.CodeInvalidInput:

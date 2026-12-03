@@ -233,7 +233,7 @@ func (s *Service) loadGraph(ctx context.Context) (*linkGraph, error) {
 		scans:    map[string]scanResult{},
 	}
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id, name, description, created_by, created_at, archived, deleted_at, COALESCE((SELECT display_name FROM users WHERE id = deleted_by), '') FROM projects`)
+		rows, err := tx.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects`)
 		if err != nil {
 			return fmt.Errorf("listar proyectos: %w", err)
 		}
@@ -586,4 +586,57 @@ func (s *Service) LinkedClosure(ctx context.Context, assetID int64) ([]LinkedFil
 		}
 	}
 	return out, nil
+}
+
+// IncomingLink es un enlace desde un .blend de un proyecto activo hacia uno de
+// los proyectos borrados que se van a vaciar.
+type IncomingLink struct {
+	FromProject string
+	FromPath    string
+	Raw         string
+	To          string
+	// Found indica que el archivo enlazado existe en el proyecto borrado.
+	Found bool
+}
+
+// LinksInto busca, en la última versión de los .blend de los proyectos activos,
+// enlaces que apuntan a alguno de projectIDs (proyectos borrados que se van a
+// vaciar). Hoy esos enlaces ya fallan en la PC, porque un proyecto borrado no se
+// sincroniza, pero vaciarlo quita también la posibilidad de recuperarlo.
+// pending cuenta los .blend activos que aún no se analizaron: de esos no se sabe.
+func (s *Service) LinksInto(ctx context.Context, projectIDs []int64) (links []IncomingLink, pending int, err error) {
+	g, err := s.loadGraph(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	target := map[int64]bool{}
+	for _, id := range projectIDs {
+		target[id] = true
+		// loadGraph solo pone las carpetas de los activos: se añaden las de los que
+		// se van a vaciar, salvo que un activo ya use esa carpeta.
+		if p, ok := g.projects[id]; ok {
+			key := rules.FoldKey(FolderName(p.Name))
+			if _, taken := g.folders[key]; !taken {
+				g.folders[key] = p
+			}
+		}
+	}
+	for _, a := range g.blends {
+		if target[a.ProjectID] || g.projects[a.ProjectID].Archived {
+			continue
+		}
+		scan, ok := g.scans[a.FileSHA256]
+		if !ok {
+			pending++
+			continue
+		}
+		for _, r := range scan.refs {
+			l := g.resolve(a, r)
+			if l.Project != nil && target[l.Project.ID] {
+				links = append(links, IncomingLink{FromProject: g.projects[a.ProjectID].Name, FromPath: a.Path,
+					Raw: r.raw, To: l.Project.Name, Found: l.Target != nil})
+			}
+		}
+	}
+	return links, pending, nil
 }

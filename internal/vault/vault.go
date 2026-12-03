@@ -100,6 +100,9 @@ type Project struct {
 	// borrado (Archived).
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	DeletedBy string     `json:"deleted_by,omitempty"`
+	// PurgedAt dice cuándo el administrador vació el proyecto borrado (purge
+	// --project): ya no tiene versiones y no se puede recuperar.
+	PurgedAt *time.Time `json:"purged_at,omitempty"`
 }
 
 // Asset es un archivo con su última versión y su bloqueo.
@@ -307,7 +310,7 @@ func (s *Service) ListProjects(ctx context.Context) ([]Project, error) {
 	projects := []Project{}
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT id, name, description, created_by, created_at, archived, deleted_at, COALESCE((SELECT display_name FROM users WHERE id = deleted_by), '') FROM projects ORDER BY name_key`)
+			SELECT `+projectColumns+` FROM projects ORDER BY name_key`)
 		if err != nil {
 			return fmt.Errorf("listar proyectos: %w", err)
 		}
@@ -339,13 +342,18 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
+// projectColumns son las columnas que lee scanProject.
+const projectColumns = `id, name, description, created_by, created_at, archived, deleted_at,
+	COALESCE((SELECT display_name FROM users WHERE id = deleted_by), ''), purged_at`
+
 func scanProject(row scanner) (Project, error) {
 	var (
 		p         Project
 		createdAt int64
 		deletedAt sql.NullInt64
+		purgedAt  sql.NullInt64
 	)
-	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy); err != nil {
+	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy, &purgedAt); err != nil {
 		return Project{}, err
 	}
 	p.CreatedAt = fromMillis(createdAt)
@@ -353,12 +361,16 @@ func scanProject(row scanner) (Project, error) {
 		t := fromMillis(deletedAt.Int64)
 		p.DeletedAt = &t
 	}
+	if purgedAt.Valid {
+		t := fromMillis(purgedAt.Int64)
+		p.PurgedAt = &t
+	}
 	return p, nil
 }
 
 func loadProject(ctx context.Context, tx *sql.Tx, id int64) (Project, error) {
 	p, err := scanProject(tx.QueryRowContext(ctx, `
-		SELECT id, name, description, created_by, created_at, archived, deleted_at, COALESCE((SELECT display_name FROM users WHERE id = deleted_by), '') FROM projects WHERE id = ?`, id))
+		SELECT `+projectColumns+` FROM projects WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, notFound("El proyecto")
 	}
@@ -419,6 +431,13 @@ func scanAsset(row scanner) (Asset, error) {
 func loadAsset(ctx context.Context, tx *sql.Tx, id int64) (Asset, error) {
 	a, err := scanAsset(tx.QueryRowContext(ctx, `SELECT `+assetColumns+assetFrom+` AND a.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
+		// El de un proyecto vaciado sigue en la base sin versiones: se explica por qué.
+		var projectID int64
+		if tx.QueryRowContext(ctx, `SELECT project_id FROM assets WHERE id = ?`, id).Scan(&projectID) == nil {
+			if p, err := loadProject(ctx, tx, projectID); err == nil && p.PurgedAt != nil {
+				return Asset{}, purgedError(p)
+			}
+		}
 		return Asset{}, notFound("El archivo")
 	}
 	if err != nil {

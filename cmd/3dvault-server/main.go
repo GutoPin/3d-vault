@@ -49,6 +49,11 @@ Comandos:
                               las N últimas (10) y las más nuevas que EDAD (180d).
                               Lo que queda sin uso va a la papelera de Drive.
                               Sin --apply solo muestra lo que haría
+  purge --project NOMBRE|ID [--project …] [--apply]
+                              vacía proyectos BORRADOS: quita todas sus versiones y
+                              manda a la papelera de Drive lo que no comparte con
+                              otro proyecto. No toca los activos. Ya no se podrán
+                              recuperar. Nombre exacto o id; sin --apply simula
   migrate-drive               sube a Drive los archivos guardados en trozos, con el
                               servidor detenido. Si se corta, se vuelve a lanzar
   healthcheck                 comprueba que el servidor responde
@@ -496,8 +501,32 @@ func purge(ctx context.Context, args []string) error {
 	keepLast := flags.Int("keep-last", 10, "versiones más nuevas que se conservan siempre")
 	olderThan := flags.String("older-than", "180d", "solo borra lo más viejo que esto, en días (180d) u horas (12h)")
 	apply := flags.Bool("apply", false, "borra de verdad; sin esto solo simula")
+	var projects []string
+	flags.Func("project", "vacía este proyecto borrado (nombre exacto o id); se puede repetir", func(v string) error {
+		projects = append(projects, v)
+		return nil
+	})
+	ignoreLinks := flags.Bool("ignore-links", false, "con --project: vacía aunque escenas de proyectos activos enlacen sus archivos")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("sobra «%s»: un nombre con espacios va entre comillas, y cada proyecto con su --project", flags.Arg(0))
+	}
+	if len(projects) > 0 {
+		var mixed []string
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name == "keep-last" || f.Name == "older-than" {
+				mixed = append(mixed, "--"+f.Name)
+			}
+		})
+		if len(mixed) > 0 {
+			return fmt.Errorf("--project no se combina con %s: vacía el proyecto entero y no toca a los demás", strings.Join(mixed, " ni "))
+		}
+		return purgeProjects(ctx, projects, *apply, *ignoreLinks)
+	}
+	if *ignoreLinks {
+		return errors.New("--ignore-links solo sirve con --project")
 	}
 	if *keepLast < 0 {
 		return errors.New("--keep-last no puede ser negativo")
@@ -529,6 +558,72 @@ func purge(ctx context.Context, args []string) error {
 	}
 	if !*apply {
 		fmt.Println("Es una simulación: no se ha cambiado nada. Repite con --apply para purgar.")
+	}
+	return nil
+}
+
+// purgeProjects vacía proyectos borrados (purge --project).
+func purgeProjects(ctx context.Context, wanted []string, apply, ignoreLinks bool) error {
+	drv, _, err := driveFromEnv()
+	if err != nil {
+		return err
+	}
+	database, closeAll, err := openLocked(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeAll()
+
+	ids, err := maintenance.FindDeletedProjects(ctx, database, wanted)
+	if err != nil {
+		return err
+	}
+	// Escenas de proyectos activos que enlazan archivos de los que se vacían.
+	links, pending, err := vault.New(vault.Config{DB: database}).LinksInto(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("revisar enlaces: %w", err)
+	}
+	if len(links) > 0 {
+		fmt.Printf("¡Ojo! %d enlaces de escenas de proyectos activos apuntan a estos proyectos:\n", len(links))
+		for _, l := range links {
+			estado := "el archivo ya no está"
+			if l.Found {
+				estado = "se perdería"
+			}
+			fmt.Printf("  %s / %s → %s (%s; %s)\n", l.FromProject, l.FromPath, l.To, l.Raw, estado)
+		}
+	} else {
+		fmt.Println("Ninguna escena de un proyecto activo enlaza archivos de estos proyectos.")
+	}
+	if pending > 0 {
+		fmt.Printf("Sin revisar: %d .blend de proyectos activos aún no se analizaron. Arranca el servidor un rato y repite la simulación.\n", pending)
+	}
+	if apply && (len(links) > 0 || pending > 0) && !ignoreLinks {
+		return errors.New("no se vació nada: revisa esos enlaces, o repite con --ignore-links si de verdad sobran")
+	}
+
+	report, err := maintenance.PurgeProjects(ctx, database, drv, ids, apply, time.Now())
+	verb := "Se liberarían"
+	if apply {
+		verb = "Liberado"
+	}
+	fmt.Println()
+	for _, p := range report.Projects {
+		if p.AlreadyPurged {
+			fmt.Printf("«%s» (id %d): ya estaba vaciado, no se toca.\n", p.Name, p.ID)
+			continue
+		}
+		fmt.Printf("«%s» (id %d): %d archivos, %d versiones. %s %s en %d contenidos que no usa otro proyecto.\n",
+			p.Name, p.ID, p.Files, p.Versions, verb, gib(p.Bytes), p.Blobs)
+	}
+	fmt.Printf("Total a la papelera de Drive: %d archivos, unos %s.\n", report.Blobs, gib(report.Bytes))
+	if err != nil {
+		return err
+	}
+	if !apply {
+		fmt.Println("Es una simulación: no se ha cambiado nada. Repite con --apply para vaciarlos.")
+	} else {
+		fmt.Println("Hecho. Esos proyectos ya no se pueden recuperar. Ejecuta check y vuelve a arrancar el servidor.")
 	}
 	return nil
 }

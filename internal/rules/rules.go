@@ -31,6 +31,7 @@ const (
 	CodeNotFound          Code = "not_found"
 	CodeLastAdmin         Code = "last_admin"
 	CodeProjectArchived   Code = "project_archived"
+	CodeProjectPurged     Code = "project_purged"
 )
 
 // Error es un rechazo por una regla de negocio, con un mensaje para mostrar.

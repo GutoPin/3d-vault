@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"3d-vault/internal/maintenance"
 	"3d-vault/internal/vault"
 )
 
@@ -202,6 +203,52 @@ func TestWebDeleteProject(t *testing.T) {
 	wantPage(t, resp, body, http.StatusOK, `href="`+base+`"`)
 	if strings.Contains(body, "Proyectos borrados") {
 		t.Error("sigue en Proyectos borrados")
+	}
+}
+
+// TestWebPurgedProject: un proyecto vaciado (purge --project) sale en Proyectos
+// borrados sin botón para recuperarlo, y pedirlo igual da un mensaje claro.
+func TestWebPurgedProject(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	project := e.newProject()
+	asset := e.newAsset(project.ID, "ESCENAS/a.blend")
+	b := e.newBrowser()
+	b.login("ana")
+	base := "/projects/" + strconv.FormatInt(project.ID, 10)
+	if resp, body := b.post(base+"/borrar", nil, nil); resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("borrar = %d: %s", resp.StatusCode, body)
+	}
+	e.svc.WaitBackground()
+	if _, err := maintenance.PurgeProjects(e.ctx, e.db, e.drive.Client(), []int64{project.ID}, true, time.Now()); err != nil {
+		t.Fatalf("PurgeProjects: %v", err)
+	}
+
+	resp, body := b.get("/")
+	wantPage(t, resp, body, http.StatusOK, "Proyectos borrados", "Vaciado", "no se puede recuperar")
+	if strings.Contains(body, base+"/recuperar") {
+		t.Error("un proyecto vaciado no debe tener botón Recuperar")
+	}
+	resp, body = b.get(base)
+	wantPage(t, resp, body, http.StatusOK, "lo vació")
+	resp, body = b.post(base+"/recuperar", nil, nil)
+	if resp.StatusCode >= 500 || !strings.Contains(body, "no se puede recuperar") {
+		t.Fatalf("recuperar = %d: %s", resp.StatusCode, body)
+	}
+	// Por la API, el archivo y su contenido: 409 con el motivo, nunca 500.
+	id := "/api/assets/" + strconv.FormatInt(asset.Asset.ID, 10)
+	for _, call := range []apiCall{
+		{method: http.MethodGet, path: id + "/versions"},
+		{method: http.MethodGet, path: id + "/links"},
+		{method: http.MethodPost, path: id + "/restore/1"},
+		{method: http.MethodDelete, path: id},
+	} {
+		call.token, call.clientID = e.juanToken, "pc-1"
+		r := e.do(call)
+		if r.StatusCode >= 500 || r.StatusCode == http.StatusOK {
+			t.Errorf("%s %s = %d, quiero un rechazo con motivo", call.method, call.path, r.StatusCode)
+		}
+		r.Body.Close()
 	}
 }
 

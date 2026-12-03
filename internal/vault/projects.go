@@ -19,7 +19,8 @@ const (
 
 // DeleteProject borra un proyecto: deja de aparecer en las listas y en Mi
 // carpeta y no admite cambios, pero conserva todos sus archivos y versiones y
-// se puede recuperar con RestoreProject. Cualquier usuario puede hacerlo,
+// se puede recuperar con RestoreProject, hasta que el administrador lo vacíe
+// (purge --project). Cualquier usuario puede hacerlo,
 // salvo que otra persona tenga bloqueado algún archivo: puede estar editándolo.
 func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectID int64) error {
 	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
@@ -63,12 +64,16 @@ func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectI
 	return nil
 }
 
-// RestoreProject recupera un proyecto borrado, tal como estaba.
+// RestoreProject recupera un proyecto borrado, tal como estaba. Uno vaciado no
+// se puede recuperar: ya no tiene versiones.
 func (s *Service) RestoreProject(ctx context.Context, actor rules.Actor, projectID int64) error {
 	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		p, err := loadProject(ctx, tx, projectID)
 		if err != nil {
 			return err
+		}
+		if p.PurgedAt != nil {
+			return purgedError(p)
 		}
 		if !p.Archived {
 			return nil
@@ -86,4 +91,11 @@ func (s *Service) RestoreProject(ctx context.Context, actor rules.Actor, project
 	}
 	s.hub.Notify()
 	return nil
+}
+
+// purgedError explica que un proyecto vaciado ya no se puede recuperar ni tocar.
+func purgedError(p Project) error {
+	return &rules.Error{Code: rules.CodeProjectPurged, Message: fmt.Sprintf(
+		"El proyecto «%s» se vació el %s para liberar espacio en Google Drive: sus archivos y versiones ya no existen y no se puede recuperar.",
+		p.Name, p.PurgedAt.Format("02/01/2006"))}
 }
