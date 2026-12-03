@@ -133,6 +133,35 @@ sudo docker compose up -d server
 - `purge` conserva siempre la versión actual de cada archivo, las N más nuevas y las de los últimos días indicados, y quita del todo los archivos borrados hace más de ese tiempo.
 - Lo que queda sin uso va a la **papelera de Drive**: durante 30 días se puede recuperar desde Drive; después Google lo borra y el espacio se libera.
 - Sin `--apply`, solo muestra cuánto liberaría.
+- **No vacía proyectos borrados**: «Borrar proyecto» solo lo archiva y sus archivos siguen en Drive. Para eso está `purge --project` (abajo). No bajes `--older-than` para eso: recortaría también el historial de los proyectos activos.
+
+### Vaciar proyectos borrados
+
+`purge --project` quita **todas** las versiones de los proyectos borrados que indiques y manda a la papelera de Drive el contenido que **no comparte otro proyecto** (los archivos iguales se guardan una sola vez y lo compartido se queda). No toca nada de los proyectos activos. Cada proyecto se indica con su **nombre exacto** (mayúsculas, espacios y tildes cuentan; entre comillas) o con su id, un `--project` por proyecto. Rechaza un proyecto que no esté borrado.
+
+Antes de vaciar, revisa que ninguna escena de un proyecto activo enlace archivos de esos proyectos: la simulación lo dice, y con `--apply` se niega si hay alguno (o si quedan `.blend` sin analizar) salvo con `--ignore-links`.
+
+**Después ya no se pueden recuperar**: en Proyectos borrados aparecen como «Vaciado», sin botón Recuperar, y la web y la app explican que sus archivos ya no existen. Durante 30 días el contenido sigue en la papelera de Drive, pero la base ya no sabe qué archivo era cada versión: solo se recuperaría restaurando la copia de la base hecha antes (paso 1) y sacando los archivos de la papelera a mano. El nombre del proyecto queda libre para uno nuevo.
+
+Con el código ya actualizado en el VPS (`git pull --ff-only` en `~/3d-vault`):
+
+```sh
+cd ~/3d-vault/deploy
+# 1. Copia de la base, con el servidor en marcha
+sudo docker compose exec -T server 3dvault-server backup --to /backup
+# 2. Imagen nueva y servidor detenido
+sudo docker compose build server
+sudo docker compose stop server
+# 3. Simular: por proyecto, archivos, versiones y GB que se liberan de verdad
+sudo docker compose run --rm server purge --project "Prueba1" --project "Prueba2"
+# 4. Aplicar, con la misma lista
+sudo docker compose run --rm server purge --project "Prueba1" --project "Prueba2" --apply
+# 5. Comprobar y arrancar
+sudo docker compose run --rm server check
+sudo docker compose up -d server
+```
+
+Si dos proyectos que se vacían juntos comparten un archivo, su espacio cuenta en el último de la lista; el total es exacto.
 
 ## Actualizar
 

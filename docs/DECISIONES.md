@@ -197,7 +197,7 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 
 **Por hacer, sin empezar:**
 
-0. Liberar en Drive lo de un proyecto borrado. Borrarlo solo lo archiva y `purge` no lo toca. Los contenidos se comparten por SHA-256 entre proyectos: nunca borrar archivos de Drive a mano. Falta que el usuario lo decida.
+0. ~~Liberar en Drive lo de un proyecto borrado.~~ Hecho (2026-12-03): `purge --project` (`ADMIN.md`, «Vaciar proyectos borrados»). Falta ejecutarlo en el VPS: lo hace el usuario.
 
 1. Que la app deje usar una carpeta que ya existe (la de la web) y avise qué pasa con la anterior. Les pasará a todos los que vienen de la web. Se propuso; no está decidido.
 2. Cambiar de disco desde Ajustes: hoy falla con un mensaje que pide moverla a mano.
@@ -228,6 +228,12 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 | El producto se llama 3D-Vault | Petición del usuario. Binarios `3dvault-server` y `3dvault-sync` |
 | Módulo Go `3d-vault` | Aún no hay repositorio remoto; cambiará cuando exista |
 | Go 1.27 | Es la versión estable actual |
+| Vaciar un proyecto borrado es `purge --project`, aparte del `purge` normal | Bajar `--older-than` recortaría también el historial de los proyectos activos |
+| Vaciar quita todas las versiones pero deja las filas del proyecto y de sus archivos, con `projects.purged_at` | La actividad, los eventos y las carpetas apuntan a ellas. Igual que `purge` con los archivos borrados |
+| Un proyecto vaciado no se puede recuperar: `project_purged` (409) con el motivo; sus archivos, lo mismo | Sin versiones no hay nada que recuperar. Un mensaje claro en vez de un 404 genérico o un 500 |
+| Al vaciarlo se libera su nombre (`name_key` + ` #vaciado-ID`) | Si no, nadie podría volver a crear un proyecto con ese nombre y el aviso «recupéralo» sería falso |
+| Con `--apply`, se niega si una escena de un proyecto activo enlaza archivos del que se vacía (`--ignore-links` para forzarlo) | Esos enlaces ya fallan hoy, pero vaciar quita la posibilidad de recuperarlo |
+| Nombre exacto o id; un nombre que corresponde a varios borrados pide el id | Evita vaciar el proyecto equivocado por un parecido |
 | Estructura de la sección 10 de `PLAN.md`, sin librería de inyección de dependencias | La especificación ya fija la estructura y pide lo más simple: constructores manuales |
 | FastCDC adaptado en `internal/chunker`, sin depender de `jotfs/fastcdc-go` | Licencia Apache 2.0. Última versión de 2020 y un error de concurrencia abierto: modifica una tabla global al crear cada instancia |
 | Parámetros fijos y sin semilla en FastCDC | La semilla protege frente a ataques de huella por tamaño de trozo, algo que no aplica a un sistema interno. Los cortes quedan fijados por `TestGoldenCuts` |
