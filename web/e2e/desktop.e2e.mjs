@@ -53,17 +53,19 @@ for (let i = 0; i < 50; i++) {
 async function app(name) {
   const home = join(tmp, name);
   mkdirSync(home);
-  const p = spawn(join(REPO, 'bin/3dvault-desktop'), ['-sin-ventana', '-datos', join(home, 'datos')], { env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+  // Lo que la app abriría en el navegador queda anotado en un archivo.
+  writeFileSync(join(home, 'xdg-open'), `#!/bin/sh\nprintf %s "$1" > '${join(home, 'abierto')}'\n`, { mode: 0o755 });
+  const p = spawn(join(REPO, 'bin/3dvault-desktop'), ['-sin-ventana', '-datos', join(home, 'datos')], { env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'inherit'] });
   procs.push(p);
   const url = await new Promise((ok) => p.stdout.once('data', (d) => ok(String(d).trim())));
-  return { url, root: join(home, '3D-Vault') };
+  return { url, root: join(home, '3D-Vault'), opened: join(home, 'abierto') };
 }
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const errors = [];
 
 async function window(name, user, pass) {
-  const { url, root } = await app(name);
+  const { url, root, opened } = await app(name);
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -86,7 +88,7 @@ async function window(name, user, pass) {
   if (name === 'a') await shot(page, 'proyectos');
   await page.click('#projects-form button[type=submit]');
   await toast(page, /Los proyectos elegidos se bajan/);
-  return { page, root, file: (rel) => join(root, 'Camiones', rel) };
+  return { page, root, opened, file: (rel) => join(root, 'Camiones', rel) };
 }
 
 async function toast(page, re) {
@@ -188,8 +190,53 @@ const run = async () => {
   await toast(a.page, /Recuperado/);
   assert.ok(readFileSync(a.file('modelos/camion.blend')).equals(v3));
 
+  // Archivos: carpetas en orden, solo .blend salvo que se pida, y cada carpeta
+  // recuerda si está abierta aunque la lista se vuelva a dibujar.
+  for (const rel of ['modelos/chapa.png', 'escenas/ESCENA_10.blend', 'escenas/ESCENA_2.blend']) {
+    mkdirSync(join(a.file(rel), '..'), { recursive: true });
+    writeFileSync(a.file(rel), randomBytes(2000));
+  }
+  await syncUntil(a, 'A ve los tres nuevos', async () => (await a.page.locator('#count-cambios').textContent()) === '3');
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#cambios');
+  await a.page.click('#pick-all');
+  await a.page.fill('#comment', 'Escenas');
+  await a.page.click('#commit-btn');
+  await toast(a.page, /3 archivos subidos/);
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
+  const shown = async (sel) => (await a.page.locator(`#files ${sel}`).allTextContents()).map((t) => t.trim());
+  await waitFor('las carpetas en orden', async () => (await shown('.file-name')).join() === 'Camiones,escenas,modelos');
+  assert.match(await a.page.textContent('#files-sub'), /^3 archivos \.blend/);
+  for (const folder of ['escenas', 'modelos']) {
+    const summary = a.page.locator('#files summary', { hasText: folder });
+    if (!await summary.evaluate((e) => e.parentElement.open)) await summary.click();
+  }
+  assert.deepEqual(await shown('.file-row .change-path'), ['ESCENA_2.blend', 'ESCENA_10.blend', 'camion.blend']);
+  await a.page.locator('#files summary', { hasText: 'modelos' }).click();
+  await a.page.locator('.file-row', { hasText: 'ESCENA_2.blend' }).locator('[data-act=lock]').click();
+  await a.page.waitForSelector('[data-act=unlock]');
+  assert.equal(await a.page.locator('#files summary', { hasText: 'modelos' }).evaluate((e) => e.parentElement.open), false);
+  await shot(a.page, 'archivos-carpetas');
+  await a.page.click('[data-act=unlock]');
+  await toast(a.page, /Liberado/);
+  await a.page.check('#all-files');
+  await a.page.fill('#filter', 'chapa');
+  assert.deepEqual(await shown('.file-row .change-path'), ['chapa.png']);
+  await a.page.fill('#filter', '');
+  await a.page.uncheck('#all-files');
+  await a.page.locator('.file-row', { hasText: 'ESCENA_2.blend' }).locator('[data-act=history]').click();
+  await waitFor('el historial en el navegador', () => existsSync(a.opened) && /\/assets\/\d+#historial$/.test(readFileSync(a.opened, 'utf8')));
+
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#inicio');
   await shot(a.page, 'inicio');
+  // El avance se lee en GB y en porcentaje.
+  await a.page.route('**/api/state', async (route) => {
+    const body = await (await route.fetch()).json();
+    Object.assign(body.Status, { State: 'transfer', Message: 'Bajando archivos.', CurrentFile: 'escenas/ESCENA_2.blend', DoneBytes: 3.2 * 2 ** 30, TotalBytes: 10 * 2 ** 30 });
+    await route.fulfill({ json: body });
+  });
+  await waitFor('el porcentaje', async () => /32 % · 3,2 GB de 10,0 GB/.test(await a.page.locator('#hero').textContent()));
+  await shot(a.page, 'inicio-bajando');
+  await a.page.unroute('**/api/state');
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#ajustes');
   await a.page.click('[data-act=blender]');
   await toast(a.page, /Código copiado/);

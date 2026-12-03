@@ -126,14 +126,17 @@ const HERO = {
 function renderHero(s) {
   const st = s.Status;
   const [mark, tone] = st.Online === false && st.State !== 'paused' ? ['cloud-off', 'neg'] : HERO[st.State] || HERO.ok;
-  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, st.DoneBytes, st.LastSync, s.Paused])) {
-    const progress = st.State === 'transfer' && st.TotalBytes > 0;
+  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, st.DoneBytes, st.TotalBytes, st.LastSync, s.Paused])) {
+    const progress = st.TotalBytes > 0 && st.State !== 'paused';
+    const done = Math.min(st.DoneBytes, st.TotalBytes);
     $('hero').replaceChildren(
       el('div', { class: `hero-state state ${tone}` }, icon(mark), el('div', {},
         el('p', { class: 'hero-title' }, st.Message || 'Listo'),
         st.CurrentFile && el('p', { class: 'sub' }, st.CurrentFile),
         st.LastSync && !st.LastSync.startsWith('0001') && el('p', { class: 'sub' }, `Última revisión: ${timeOf(st.LastSync)}`))),
-      progress ? el('progress', { max: st.TotalBytes, value: st.DoneBytes, 'aria-label': 'Progreso' }) : '',
+      progress ? el('div', { class: 'hero-progress' },
+        el('p', {}, el('b', {}, `${Math.floor(100 * done / st.TotalBytes)} %`), ` · ${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`),
+        el('progress', { max: st.TotalBytes, value: done, 'aria-label': 'Progreso' })) : '',
       el('div', { class: 'hero-actions' },
         el('button', { class: 'btn primary big', type: 'button', 'data-act': 'sync', disabled: s.Paused }, icon('refresh-cw'), 'Sincronizar ahora'),
         el('button', { class: 'btn big', type: 'button', 'data-act': 'pause' }, icon(s.Paused ? 'refresh-cw' : 'pause'), s.Paused ? 'Reanudar' : 'Pausar'),
@@ -279,31 +282,87 @@ function fileState(f) {
   return ['Al día', 'circle-check', 'pos'];
 }
 
+// Carpetas abiertas o cerradas a mano. Las demás siguen la regla de isOpen.
+const openFolders = new Map();
+const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
+function buildTree(files) {
+  const root = { key: '', name: '', folders: new Map(), files: [], count: 0 };
+  for (const f of files) {
+    const parts = f.Path.split('/');
+    const node = [f.ProjectName, ...parts.slice(0, -1)].reduce((parent, name) => {
+      parent.count++;
+      const key = `${parent.key}/${name.toLowerCase()}`;
+      if (!parent.folders.has(key)) parent.folders.set(key, { key, name, folders: new Map(), files: [], count: 0 });
+      return parent.folders.get(key);
+    }, root);
+    node.count++;
+    node.files.push({ f, name: parts.at(-1) });
+  }
+  return root;
+}
+
+// Al empezar se ven abiertos los proyectos y las carpetas que son el único camino.
+function isOpen(node, parent, depth, searching) {
+  if (searching) return true;
+  return openFolders.get(node.key) ?? (depth === 0 || (parent.folders.size === 1 && !parent.files.length));
+}
+
+function folderItems(node, depth, searching) {
+  const folders = [...node.folders.values()].sort((a, b) => collator.compare(a.name, b.name));
+  const files = node.files.sort((a, b) => collator.compare(a.name, b.name));
+  return [...folders.map((c) => folderItem(c, node, depth, searching)), ...files.map((x) => fileItem(x.f, x.name))];
+}
+
+function folderItem(node, parent, depth, searching) {
+  const list = el('ul', { class: 'file-tree' });
+  const box = el('details', { open: isOpen(node, parent, depth, searching) },
+    el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name), el('span', { class: 'meta' }, String(node.count))), list);
+  // Lo de una carpeta cerrada se dibuja al abrirla: puede haber miles de archivos.
+  const fill = () => { if (box.open && !list.childElementCount) list.append(...folderItems(node, depth + 1, searching)); };
+  fill();
+  // No en 'toggle': llega tarde, y si la lista se redibuja antes, el clic se pierde.
+  box.firstChild.addEventListener('click', (e) => {
+    e.preventDefault();
+    box.open = !box.open;
+    if (!searching) openFolders.set(node.key, box.open);
+    fill();
+  });
+  return el('li', {}, box);
+}
+
+function fileItem(f, name) {
+  const [label, mark, tone] = fileState(f);
+  return el('li', { class: 'file-row' },
+    el('div', { class: 'change-main' },
+      el('p', { class: 'change-path' }, name),
+      el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · v${f.LocalVersion || f.HeadVersion} · ${formatBytes(f.SizeBytes)}`)),
+    el('div', { class: 'row-actions' },
+      !f.Lock && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Bloquear ${f.Path}` }, icon('lock'), 'Bloquear'),
+      f.LockedHere && el('button', { class: 'btn', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'data-changed': f.Status === 'changed' || undefined, 'aria-label': `Liberar ${f.Path}` }, icon('lock-open'), 'Liberar'),
+      f.LockedElsewhere && el('button', { class: 'btn', type: 'button', 'data-act': 'takeover', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Traer a esta PC el bloqueo de ${f.Path}` }, icon('lock'), 'Traer el bloqueo a esta PC'),
+      el('button', { class: 'btn ghost icon-only', type: 'button', 'data-act': 'history', 'data-id': f.AssetID, 'data-focus': `h${f.AssetID}`, title: 'Versiones anteriores', 'aria-label': `Versiones anteriores de ${f.Path}` }, icon('history')),
+      el('button', { class: 'btn ghost icon-only', type: 'button', 'data-act': 'open', 'data-path': `${f.ProjectName}/${f.Path}`, 'data-focus': `o${f.AssetID}`, title: 'Abrir su carpeta', 'aria-label': `Abrir la carpeta de ${f.Path}` }, icon('folder'))));
+}
+
 function renderFiles(s) {
   const q = $('filter').value.trim().toLowerCase();
-  const files = (s.Files || []).filter((f) => !q || f.Path.toLowerCase().includes(q));
-  if (!changed('files', [files, q])) return;
-  const total = (s.Files || []).length;
-  $('files-sub').textContent = `${plural(total, 'archivo', 'archivos')} en esta PC. Bloquea un archivo antes de editarlo: así nadie más lo cambia a la vez.`;
+  const everything = $('all-files').checked;
+  // Lo que bloqueaste tú se ve siempre, para poder liberarlo.
+  const listed = (s.Files || []).filter((f) => everything || /\.blend$/i.test(f.Path) || f.LockedHere || f.LockedElsewhere);
+  const files = listed.filter((f) => !q || f.Path.toLowerCase().includes(q));
+  if (!changed('files', [files, q, everything])) return;
+  $('files-sub').textContent = `${plural(listed.length, 'archivo', 'archivos')}${everything ? '' : ' .blend'} en esta PC. Bloquea un archivo antes de editarlo: así nadie más lo cambia a la vez.`;
   if (!files.length) {
-    $('files').replaceChildren(el('div', { class: 'empty' }, total ? 'Ningún archivo coincide.' : 'Elige un proyecto en Proyectos para bajar sus archivos.'));
+    $('files').replaceChildren(el('div', { class: 'empty' }, (s.Files || []).length ? 'Ningún archivo coincide.' : 'Elige un proyecto en Proyectos para bajar sus archivos.'));
     return;
   }
-  $('files').replaceChildren(el('ul', { class: 'panel change-list' }, files.map((f) => {
-    const [label, mark, tone] = fileState(f);
-    const free = !f.Lock;
-    return el('li', { class: 'change-row' },
-      el('div', { class: 'change-main' },
-        el('p', { class: 'change-path' }, f.Path),
-        el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · ${f.ProjectName} · v${f.LocalVersion} · ${formatBytes(f.SizeBytes)}`)),
-      el('div', { class: 'row-actions' },
-        free && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID }, icon('lock'), 'Bloquear para editar'),
-        f.LockedHere && el('button', { class: 'btn', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-changed': f.Status === 'changed' || undefined }, icon('lock-open'), 'Liberar'),
-        f.LockedElsewhere && el('button', { class: 'btn', type: 'button', 'data-act': 'takeover', 'data-id': f.AssetID }, icon('lock'), 'Traer el bloqueo a esta PC'),
-        el('button', { class: 'btn ghost icon-only', type: 'button', 'data-act': 'open', 'data-path': `${f.ProjectName}/${f.Path}`, title: 'Abrir su carpeta', 'aria-label': `Abrir la carpeta de ${f.Path}` }, icon('folder'))));
-  })));
+  const focused = $('files').contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  $('files').replaceChildren(el('ul', { class: 'panel file-tree' }, folderItems(buildTree(files), 0, Boolean(q))));
+  if (focused) $('files').querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 $('filter').addEventListener('input', () => renderFiles(state));
+$('all-files').addEventListener('change', () => renderFiles(state));
 
 // ---------- proyectos ----------
 
@@ -369,6 +428,7 @@ const ACTIONS = {
   refresh: (b) => { drawn.projects = null; projectsDirty = false; return run(b, () => post('refresh'), 'Lista actualizada.'); },
   'open-root': (b) => run(b, () => post('open', {})),
   open: (b) => run(b, () => post('open', { Path: b.dataset.path })),
+  history: (b) => run(b, () => post('history', { AssetID: Number(b.dataset.id) }), 'Se abrió el historial en el navegador.'),
   dismiss: (b) => run(b, () => post('dismiss', { ConflictID: Number(b.dataset.id) })),
   lock: (b) => run(b, () => post('lock', { AssetID: Number(b.dataset.id) }), 'Bloqueado. Ya puedes editarlo.'),
   takeover: async (b) => {

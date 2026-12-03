@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -64,7 +65,7 @@ func New(o Options) http.Handler {
 		"connect": h.connect, "root": h.root, "projects": h.projects, "refresh": h.refresh,
 		"sync": h.sync, "pause": h.pause, "lock": h.lock, "unlock": h.unlock, "upload": h.upload,
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
-		"autostart": h.autostart, "quit": h.quit, "blender": h.blender,
+		"history": h.history, "autostart": h.autostart, "quit": h.quit, "blender": h.blender,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -281,6 +282,16 @@ func (h *handler) move(ctx context.Context, req request) (any, error) {
 
 func (h *handler) dismiss(ctx context.Context, req request) (any, error) {
 	return nil, h.Engine.DismissConflict(ctx, req.ConflictID)
+}
+
+// history abre en el navegador la ficha del archivo, con sus versiones: descargarlas
+// y restaurarlas se hace allí.
+func (h *handler) history(ctx context.Context, req request) (any, error) {
+	cfg, err := h.Engine.Config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return nil, agent.OpenURL(fmt.Sprintf("%s/assets/%d#historial", cfg.Server, req.AssetID))
 }
 
 func (h *handler) autostart(_ context.Context, req request) (any, error) {
