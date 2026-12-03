@@ -260,6 +260,21 @@ func (s *Store) UpsertProject(ctx context.Context, id int64, name string) error 
 	return nil
 }
 
+// ForgetProject olvida un proyecto y sus registros. No toca los archivos del disco.
+func (s *Store) ForgetProject(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("olvidar proyecto: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, stmt := range []string{`DELETE FROM files WHERE project_id = ?`, `DELETE FROM projects WHERE id = ?`} {
+		if _, err := tx.ExecContext(ctx, stmt, id); err != nil {
+			return fmt.Errorf("olvidar proyecto: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
 // SetSelected elige o deja de elegir un proyecto.
 func (s *Store) SetSelected(ctx context.Context, id int64, selected bool) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE projects SET selected = ? WHERE id = ?`, selected, id)

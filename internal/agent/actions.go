@@ -191,8 +191,10 @@ func (e *Engine) CurrentStatus(ctx context.Context) Status {
 		status.State, status.Message = StatePaused, "Sincronización en pausa."
 	case len(status.Errors) > 0:
 		status.State, status.Message = StateError, "Hay problemas para sincronizar."
-	case status.CurrentFile != "" || busy > 0:
-		status.State, status.Message = StateTransfer, "Transfiriendo archivos."
+	case busy > 0:
+		status.State, status.Message = StateTransfer, "Subiendo archivos."
+	case status.CurrentFile != "":
+		status.State, status.Message = StateTransfer, "Bajando archivos."
 	case pending > 0:
 		status.State, status.Message = StatePending, "Todo sincronizado, con cambios pendientes de revisar."
 	default:

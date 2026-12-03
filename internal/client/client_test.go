@@ -499,6 +499,32 @@ func TestPullResumesCutDownload(t *testing.T) {
 	}
 }
 
+// El progreso llega mientras baja, no de golpe al final de cada archivo.
+func TestDownloadReportsProgressWhileItArrives(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	e.push(e.client(nil), randomBytes(t, 8<<20), "Primera versión")
+	c := e.client(nil)
+	path, err := rules.NormalizePath(remotePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asset, found, err := c.findAsset(t.Context(), e.project.ID, path)
+	if err != nil || !found {
+		t.Fatalf("findAsset = %v, %v", found, err)
+	}
+	var calls int
+	var total int64
+	v := vault.Version{ID: asset.HeadVersionID, FileSHA256: asset.FileSHA256, SizeBytes: asset.SizeBytes}
+	if _, err := c.Download(t.Context(), v, t.TempDir(), func(n int64) { calls++; total += n }); err != nil {
+		t.Fatal(err)
+	}
+	if calls < 2 || total != asset.SizeBytes {
+		t.Fatalf("%d avisos que suman %d de %d", calls, total, asset.SizeBytes)
+	}
+}
+
 // cutBody entrega unos bytes y después falla, como una conexión que se cae.
 type cutBody struct {
 	r io.Reader

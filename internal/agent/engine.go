@@ -452,7 +452,9 @@ func checkServerURL(server string) error {
 	return nil
 }
 
-// RefreshProjects actualiza la lista de proyectos del servidor.
+// RefreshProjects actualiza la lista de proyectos del servidor. Los que se borraron
+// allí se olvidan aquí; su carpeta se queda en el disco, porque puede tener trabajo
+// sin subir.
 func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 	cfg, err := e.store.LoadConfig(ctx)
 	if err != nil {
@@ -466,9 +468,34 @@ func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 		e.forgetSessionIf(ctx, err)
 		return nil, err
 	}
+	alive := make(map[int64]bool, len(remote))
 	for _, p := range remote {
+		if p.Archived {
+			continue
+		}
+		alive[p.ID] = true
 		if err := e.store.UpsertProject(ctx, p.ID, p.Name); err != nil {
 			return nil, err
+		}
+	}
+	known, err := e.store.Projects(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range known {
+		if alive[p.ID] {
+			continue
+		}
+		if err := e.store.ForgetProject(ctx, p.ID); err != nil {
+			return nil, err
+		}
+		e.mu.Lock()
+		delete(e.snapshots, p.ID)
+		delete(e.newFiles, p.ID)
+		e.mu.Unlock()
+		if p.Selected {
+			e.note(ctx, "El proyecto %s se borró en 3D-Vault. Su carpeta sigue en esta PC", p.Name)
+			e.Reconnect()
 		}
 	}
 	return e.store.Projects(ctx)
@@ -518,9 +545,12 @@ func (e *Engine) SyncNow(ctx context.Context) error {
 		return nil
 	}
 	c := e.newClient(cfg)
-	projects, err := e.store.Projects(ctx)
+	projects, err := e.RefreshProjects(ctx)
 	if err != nil {
-		return err
+		// Sin conexión se sigue con los conocidos: cada uno avisa de su problema.
+		if projects, err = e.store.Projects(ctx); err != nil {
+			return err
+		}
 	}
 
 	var problems []string
@@ -805,6 +835,7 @@ func (e *Engine) reconcileAsset(ctx context.Context, cfg Config, c *client.Clien
 				rec := e.recordFor(p, asset)
 				rec.SeenSize, rec.SeenMTime, rec.LocalSHA = obs.size, obs.mtime, obs.sha
 				e.applyAccess(target, writable)
+				e.doneBytes.Add(asset.SizeBytes) // estaba en el total por bajar
 				return e.store.PutFile(ctx, rec)
 			}
 			if err := e.keepCopy(ctx, cfg, p, asset.Path, target, "Ya había un archivo distinto en esa ruta."); err != nil {
@@ -851,6 +882,7 @@ func (e *Engine) reconcileAsset(ctx context.Context, cfg Config, c *client.Clien
 		rec = e.recordFor(p, asset)
 		rec.SeenSize, rec.SeenMTime, rec.LocalSHA = obs.size, obs.mtime, obs.sha
 		e.applyAccess(target, writable)
+		e.doneBytes.Add(asset.SizeBytes)
 		return e.store.PutFile(ctx, rec)
 	}
 	modified := obs.sha != rec.SHA256

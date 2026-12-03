@@ -374,3 +374,54 @@ func TestTwoPCs(t *testing.T) {
 		t.Fatalf("estado de A: %+v", st)
 	}
 }
+
+// Un proyecto borrado en la web desaparece de la app sin tocar su carpeta, y si se
+// recupera vuelve sin elegir y adopta lo que ya estaba en el disco.
+func TestDeletedProjectLeavesTheApp(t *testing.T) {
+	ctx := t.Context()
+	s := newServer(t)
+	a := newPC(t, s, "juan")
+	const model = "camion.blend"
+	data := random(50_000)
+	a.write(model, data)
+	a.sync()
+	if _, err := a.e.AddNew(ctx, s.project.ID, model, "Primera versión"); err != nil {
+		t.Fatal(err)
+	}
+	a.write("sin-subir.blend", data)
+	a.sync()
+
+	admin := rules.Actor{UserID: s.admin.ID, IsAdmin: true}
+	if err := s.svc.DeleteProject(ctx, admin, s.project.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.sync()
+	projects, err := a.e.Projects(ctx)
+	if err != nil || len(projects) != 0 {
+		t.Fatalf("proyectos = %+v, %v", projects, err)
+	}
+	if news := a.e.NewFiles(); len(news) != 0 {
+		t.Fatalf("quedan archivos nuevos de un proyecto borrado: %+v", news)
+	}
+	if !bytes.Equal(a.read(model), data) || !bytes.Equal(a.read("sin-subir.blend"), data) {
+		t.Fatal("la carpeta local no debe cambiar")
+	}
+
+	if err := s.svc.RestoreProject(ctx, admin, s.project.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.sync()
+	if projects, _ = a.e.Projects(ctx); len(projects) != 1 || projects[0].Selected {
+		t.Fatalf("proyectos tras recuperar = %+v", projects)
+	}
+	if err := a.e.SetProjectSelection(ctx, []int64{s.project.ID}); err != nil {
+		t.Fatal(err)
+	}
+	a.sync()
+	if f := a.file(model); f.Status != StatusSynced {
+		t.Fatalf("archivo adoptado = %+v", f)
+	}
+	if conflicts, _ := a.e.Conflicts(ctx); len(conflicts) != 0 {
+		t.Fatalf("conflictos = %+v", conflicts)
+	}
+}

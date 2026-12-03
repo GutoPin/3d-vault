@@ -232,11 +232,8 @@ func (c *Client) Download(ctx context.Context, v vault.Version, tmpDir string, o
 	h := sha256.New()
 	var got int64
 	err = c.withRetry(ctx, func() error {
-		n, err := c.downloadFrom(ctx, v.ID, got, io.MultiWriter(tmp, h))
+		n, err := c.downloadFrom(ctx, v.ID, got, io.MultiWriter(tmp, h), onBytes)
 		got += n
-		if onBytes != nil && n > 0 {
-			onBytes(n)
-		}
 		return err
 	})
 	if err != nil {
@@ -255,8 +252,9 @@ func (c *Client) Download(ctx context.Context, v vault.Version, tmpDir string, o
 }
 
 // downloadFrom escribe en dst la versión desde el byte offset y devuelve cuántos
-// bytes escribió, también si falla a medias.
-func (c *Client) downloadFrom(ctx context.Context, versionID, offset int64, dst io.Writer) (int64, error) {
+// bytes escribió, también si falla a medias. onBytes, si no es nil, recibe cada
+// trozo según llega.
+func (c *Client) downloadFrom(ctx context.Context, versionID, offset int64, dst io.Writer, onBytes func(int64)) (int64, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/api/versions/%d/download", c.base, versionID), nil)
@@ -296,6 +294,9 @@ func (c *Client) downloadFrom(ctx context.Context, versionID, offset int64, dst 
 				return n, fmt.Errorf("escribir el temporal: %w", werr)
 			}
 			n += int64(k)
+			if onBytes != nil {
+				onBytes(int64(k))
+			}
 		}
 		if errors.Is(err, io.EOF) {
 			return n, nil
