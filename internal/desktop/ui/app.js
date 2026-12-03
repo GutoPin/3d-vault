@@ -126,22 +126,29 @@ const HERO = {
 function renderHero(s) {
   const st = s.Status;
   const [mark, tone] = st.Online === false && st.State !== 'paused' ? ['cloud-off', 'neg'] : HERO[st.State] || HERO.ok;
-  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, st.DoneBytes, st.TotalBytes, st.LastSync, s.Paused])) {
-    const progress = st.TotalBytes > 0 && st.State !== 'paused';
-    const done = Math.min(st.DoneBytes, st.TotalBytes);
+  const progress = st.TotalBytes > 0 && st.State !== 'paused';
+  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, progress, st.LastSync, s.Paused])) {
     $('hero').replaceChildren(
       el('div', { class: `hero-state state ${tone}` }, icon(mark), el('div', {},
         el('p', { class: 'hero-title' }, st.Message || 'Listo'),
         st.CurrentFile && el('p', { class: 'sub' }, st.CurrentFile),
         st.LastSync && !st.LastSync.startsWith('0001') && el('p', { class: 'sub' }, `Última revisión: ${timeOf(st.LastSync)}`))),
       progress ? el('div', { class: 'hero-progress' },
-        el('p', {}, el('b', {}, `${Math.floor(100 * done / st.TotalBytes)} %`), ` · ${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`),
-        el('progress', { max: st.TotalBytes, value: done, 'aria-label': 'Progreso' })) : '',
+        el('p', {}, el('b', { id: 'hero-percent' }), el('span', { id: 'hero-bytes' })),
+        el('progress', { id: 'hero-bar', 'aria-label': 'Progreso' })) : '',
       el('div', { class: 'hero-actions' },
         el('button', { class: 'btn primary big', type: 'button', 'data-act': 'sync', disabled: s.Paused }, icon('refresh-cw'), 'Sincronizar ahora'),
         el('button', { class: 'btn big', type: 'button', 'data-act': 'pause' }, icon(s.Paused ? 'refresh-cw' : 'pause'), s.Paused ? 'Reanudar' : 'Pausar'),
         el('button', { class: 'btn big', type: 'button', 'data-act': 'open-root' }, icon('folder'), 'Abrir carpeta')),
     );
+  }
+  // El avance cambia a cada momento: se actualiza en su sitio, sin rehacer los botones.
+  if (progress) {
+    const done = Math.min(st.DoneBytes, st.TotalBytes);
+    $('hero-percent').textContent = `${Math.floor(100 * done / st.TotalBytes)} %`;
+    $('hero-bytes').textContent = ` · ${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`;
+    $('hero-bar').max = st.TotalBytes;
+    $('hero-bar').value = done;
   }
   const pending = changeRows(s).length;
   $('count-cambios').hidden = !pending;

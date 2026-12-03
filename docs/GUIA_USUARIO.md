@@ -120,7 +120,7 @@ Después, en la vista 3D pulsa **N** y abre la pestaña **3D-Vault**. Con un arc
 
 No hay más botones: enlazar, anexar, purgar y buscar texturas ya están en los menús de Blender, y las versiones anteriores se abren desde la app (el reloj de cada archivo en **Archivos**).
 
-**Texturas:** si el archivo usa imágenes que están fuera de la carpeta del proyecto (por ejemplo en Descargas) o con ruta absoluta, en las PCs de tus compañeros se verían rosas. Cópialas a la carpeta del proyecto, usa en Blender **Archivo → Datos externos → Buscar archivos faltantes** y **Hacer relativas las rutas**, y sube la imagen y el `.blend`.
+**Texturas:** si el archivo usa imágenes que están fuera de la carpeta del proyecto (por ejemplo en Descargas) o con ruta absoluta, en las PCs de tus compañeros se verían rosas. Cópialas a la carpeta del proyecto, usa en Blender **Archivo → Datos externos → Buscar archivos faltantes** y **Hacer relativas las rutas** (*File → External Data → Find Missing Files* y *Make Paths Relative*), y sube la imagen y el `.blend`.
 
 Con Blender abierto, cada medio minuto revisa solo si alguien subió una versión nueva del archivo que tienes abierto o cambió su bloqueo, y te avisa, aunque no tengas Mi repositorio 3D abierto.
 
@@ -141,7 +141,7 @@ Para que funcione en todas las PCs:
 La ficha de la escena en la web, en **Archivos enlazados**, dice si cada maestro se verá en las demás PCs:
 
 - **Falta subirlo:** el maestro está en tu PC pero no en 3D-Vault. Súbelo en **Cambios**, o tus compañeros no lo verán.
-- **Ruta absoluta:** el enlace solo funciona en tu PC. En Blender, **Archivo → Datos externos → Hacer relativas las rutas**, guarda y sube.
+- **Ruta absoluta:** el enlace solo funciona en tu PC. En Blender, **Archivo → Datos externos → Hacer relativas las rutas** (*Make Paths Relative*), guarda y sube.
 - **Fuera de 3D-Vault:** cópialo a un proyecto y vuelve a enlazarlo.
 
 Si un maestro cambió con la escena abierta: en el *Outliner*, vista *Blender File*, clic derecho en el maestro → **Recargar**.

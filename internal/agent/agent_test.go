@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -423,5 +424,52 @@ func TestDeletedProjectLeavesTheApp(t *testing.T) {
 	}
 	if conflicts, _ := a.e.Conflicts(ctx); len(conflicts) != 0 {
 		t.Fatalf("conflictos = %+v", conflicts)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// El avance cuenta también lo que ya estaba en el disco, como al pasar de la web a
+// la app: si no, el porcentaje nunca llegaría al final.
+func TestProgressCountsWhatWasAlreadyThere(t *testing.T) {
+	ctx := t.Context()
+	s := newServer(t)
+	a := newPC(t, s, "juan")
+	here, missing := random(40_000), random(60_000)
+	for _, f := range []struct {
+		path string
+		data []byte
+	}{{"a-ya-esta.blend", here}, {"b-falta.blend", missing}} {
+		a.write(f.path, f.data)
+		if _, err := a.e.AddNew(ctx, s.project.ID, f.path, "Primera versión"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	b := newPC(t, s, "ana")
+	if err := b.e.store.ForgetFiles(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(b.path("b-falta.blend")); err != nil {
+		t.Fatal(err)
+	}
+	var seen Status
+	b.e.http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/download") {
+			seen = b.e.CurrentStatus(ctx)
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	b.sync()
+	if seen.DoneBytes != 40_000 || seen.TotalBytes != 100_000 || seen.State != StateTransfer {
+		t.Fatalf("al empezar a bajar = %+v", seen)
+	}
+	if !bytes.Equal(b.read("b-falta.blend"), missing) {
+		t.Fatal("no se bajó lo que faltaba")
+	}
+	if end := b.e.CurrentStatus(ctx); end.TotalBytes != 0 || end.DoneBytes != 0 {
+		t.Fatalf("al terminar = %+v", end)
 	}
 }

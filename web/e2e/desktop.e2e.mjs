@@ -235,6 +235,11 @@ const run = async () => {
     await route.fulfill({ json: body });
   });
   await waitFor('el porcentaje', async () => /32 % · 3,2 GB de 10,0 GB/.test(await a.page.locator('#hero').textContent()));
+  // Los botones no se rehacen con cada avance: un clic o el foco no se pierden.
+  await a.page.focus('#hero [data-act=open-root]');
+  await a.page.evaluate(() => { window.heroButton = document.activeElement; document.getElementById('hero-percent').textContent = ''; });
+  await waitFor('otro avance', async () => (await a.page.textContent('#hero-percent')) === '32 %');
+  assert.ok(await a.page.evaluate(() => document.activeElement === window.heroButton), 'el botón se rehízo');
   await shot(a.page, 'inicio-bajando');
   await a.page.unroute('**/api/state');
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#ajustes');

@@ -39,10 +39,10 @@ La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa l
 | Baja `3D-Vault.exe` desde **Mi repositorio 3D** y ábrelo desde Descargas | Anota el aviso de Windows (SmartScreen, Control inteligente de aplicaciones, antivirus). Tras **Ejecutar de todas formas**, se instala sin pedir administrador |
 | Mira el Escritorio y el menú Inicio | Acceso directo **3D-Vault** con el icono del cubo |
 | Se abre la ventana | Ventana propia de Edge, sin pestañas ni barra de direcciones, con **Entra con tu usuario** |
+| Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
 | Mira **Inicio** mientras baja | Porcentaje y GB (`32 % · 3,2 GB de 10,0 GB`) que avanzan dentro de un mismo archivo grande |
 | Mira **Archivos** | Carpetas como en la web, solo `.blend`. **Bloquear** y **Liberar** en cada fila; el reloj abre el historial en el navegador; la casilla muestra las texturas |
 | Borra en la web un proyecto que no uses | Desaparece de **Proyectos** en la app; su carpeta local, si existía, queda igual |
-| Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
 | Cierra la ventana | El cubo sigue junto al reloj. Clic lo vuelve a abrir; clic derecho muestra **Abrir 3D-Vault**, **Abrir la carpeta** y **Cerrar 3D-Vault** |
 | Copia un `.blend` en la carpeta del proyecto | **Cambios** lo muestra como **Nuevo**; el cubo se pone naranja |
 | Comentario → **Subir 1 archivo** | El aviso confirma; en la web aparece como v1 |
