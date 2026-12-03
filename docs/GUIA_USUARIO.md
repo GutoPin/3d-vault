@@ -26,7 +26,7 @@
 
 ![Entrar](guia-modeladores/img/entrar.png)
 
-Tus proyectos quedan en `C:\Users\TU_USUARIO\3D-Vault`, una carpeta por proyecto. Para usar otro disco (por ejemplo `D:\3D-Vault`), ve a **Ajustes → Carpeta de 3D-Vault en esta PC** y pulsa **Cambiar carpeta**: lo que ya está se mueve a la nueva.
+Tus proyectos quedan en `C:\Users\TU_USUARIO\3D-Vault`, una carpeta por proyecto. Para cambiarla de lugar **en el mismo disco**, ve a **Ajustes → Carpeta de 3D-Vault en esta PC** y pulsa **Cambiar carpeta**: lo que ya está se mueve a la nueva, que no debe existir todavía. Para pasarla a otro disco, pide ayuda al administrador.
 
 ## Dónde está y cómo se ve
 
@@ -201,6 +201,13 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 **Quiero borrarlo de verdad.** Bórralo de tu carpeta y en **Cambios** pulsa **Borrar en 3D-Vault**. Desaparece para todos y queda en la **Papelera** del proyecto.
 
 **Le cambié el nombre a un archivo.** En **Cambios**, pulsa **Mover también en 3D-Vault**: conserva todas sus versiones.
+
+**Antes usaba la web con otra carpeta. ¿Qué pasa con ella?** La app solo sincroniza su carpeta nueva. La anterior no se borra, pero la app no la mira:
+
+1. Abre la web en el navegador de siempre → **Mi repositorio 3D**, con la carpeta anterior. Sube lo que diga **Cambios sin subir** o **Nuevo, sin subir** y libera tus bloqueos. Si algo sale en **Borrado en tu PC** y no lo borraste tú, no pulses **Subir cambios**: avisa al administrador.
+2. Cierra esa pestaña. En la app, marca tus proyectos en **Proyectos** y espera a que bajen.
+3. Desde entonces trabaja solo en la carpeta nueva. **No copies la anterior encima**: podrías subir versiones antiguas.
+4. Borra la anterior cuando compruebes que todo está en la nueva. Mientras existan las dos, los proyectos ocupan el doble.
 
 **¿Cómo actualizo la app?** Baja el `3D-Vault.exe` nuevo de **Mi repositorio 3D** y ábrelo: cierra la versión anterior y la reemplaza.
 

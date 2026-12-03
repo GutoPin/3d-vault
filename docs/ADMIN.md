@@ -33,6 +33,7 @@ Sin las variables de Drive el servidor no arranca.
 ## Usuarios y proyectos
 
 - **Usuarios** (menú Administración): crear cuentas, desactivarlas y cambiar contraseñas. Cambiar una contraseña cierra las sesiones de esa persona y desconecta sus apps y su Blender.
+- **Contraseñas:** no tienen mínimo de caracteres. Tras 20 intentos fallidos con una cuenta (o 60 en total) desde la misma conexión, hay que esperar unos 2 minutos. Conviene poner contraseñas largas igualmente: la web es pública.
 - **Quién tiene la app:** toda cuenta activa puede bajarla. Al **desactivar** una cuenta, su app deja de sincronizar y pide entrar de nuevo. Los archivos que ya estaban en esa PC **no se borran**: si alguien se va, pídele que borre su carpeta de 3D-Vault.
 - **Proyectos:** cualquiera puede crearlos desde **Todos los proyectos**. El nombre del proyecto es el nombre de su carpeta en cada PC.
 - **Desbloqueo forzado:** la página **Bloqueos** (menú Administración) lista los bloqueos de todos los proyectos, con persona, PC y desde cuándo; los de más de 2 días aparecen destacados. **Forzar desbloqueo** está ahí y en la ficha del archivo, y queda registrado. Úsalo solo si la persona no puede liberarlo; si tenía cambios sin subir, quedan solo en su PC.
@@ -151,7 +152,23 @@ La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor c
 | La app pide entrar de nuevo | Cambió la contraseña, se desactivó la cuenta o se revocó su conexión |
 | El cubo junto al reloj está rojo | La ventana dice qué pasa en **Inicio**. El detalle está en `%LOCALAPPDATA%\3D-Vault\3d-vault.log` |
 | No se sube ni se baja nada, en ninguna PC | Drive: ejecuta `drive-check`. Si la pantalla de consentimiento quedó en Prueba, el acceso caducó |
+| La app no acepta una carpeta que ya existe, o hay que pasarla a otro disco | Ver «Cambiar la carpeta de una PC», abajo |
 | Archivos `*.conflicto-*` en una PC | Alguien editó sin bloquear. La copia es su trabajo: decidan qué conservar y borren la copia |
 | Alguien no puede subir: «Bloqueado por X» | X tiene el bloqueo. Que lo libere, o fuerza el desbloqueo |
 | En la web: «Abre esta página en Microsoft Edge o Google Chrome» | Mi repositorio 3D sin la app necesita Chrome o Edge y HTTPS |
 | En la web: «Ya está abierta en otra pestaña» | Hay otra pestaña de Mi repositorio 3D abierta en ese navegador |
+
+## Cambiar la carpeta de una PC
+
+La app usa `C:\Users\USUARIO\3D-Vault` desde que se entra. **Cambiar carpeta** (Ajustes) mueve lo que hay a una carpeta que no exista, y solo dentro del mismo disco.
+
+Para usar una carpeta que ya tiene archivos (por ejemplo, la que se usaba con la web) o pasarla a otro disco:
+
+1. Sube todo lo pendiente de **las dos** carpetas, libera los bloqueos y cierra Blender y la pestaña de **Mi repositorio 3D**.
+2. En la app, **Ajustes → Pausar la sincronización**.
+3. Para otro disco: mueve la carpeta con el Explorador. Para usar una que ya existe: comprueba que en la de la app no quede trabajo y **cámbiale el nombre** (por ejemplo `3D-Vault-app`), sin borrarla.
+4. En **Ajustes**, escribe la ruta que quieres y pulsa **Cambiar carpeta**. Quita la pausa.
+
+La app solo acepta una carpeta existente si la que tenía ya no está en su sitio. Los archivos iguales a los del servidor se adoptan sin bajarlos; los distintos se apartan como `*.conflicto-*` y baja la versión del servidor. Los que no están en el servidor salen en **Cambios** como **Nuevo**. Dentro de la carpeta debe haber una carpeta por proyecto, con su mismo nombre.
+
+La adopción está probada en Linux (`internal/agent/agent_test.go`); los pasos completos **no se han hecho en Windows**. Si el Explorador no deja mover o renombrar la carpeta, cierra la app, hazlo y vuelve a abrirla.

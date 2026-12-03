@@ -7,7 +7,7 @@ Sistema interno y autohospedado para guardar archivos 3D con historial de versio
 
 ## Estado
 
-**Listo para el piloto. Falta: conectar el Drive real (`drive-connect`), desplegar con Compose y HTTPS en el VPS y probar la app en las PCs de los modeladores.**
+**En piloto: producción (`3drepositorio.codeadevelopment.com`) corre la versión con Drive y los modeladores empiezan a probar la app.** Lo pendiente está en [`docs/DECISIONES.md`](docs/DECISIONES.md), «Estado y pendientes».
 
 - **Almacenamiento:** Google Drive, un archivo entero por versión. Solo el servidor tiene la llave; las PCs suben a una sesión de subida y bajan a través del servidor, con Range.
 - **App de escritorio** (`3D-Vault.exe`): se baja de la web con sesión, se instala sola sin permisos de administrador, vive junto al reloj y sincroniza con la ventana cerrada. Probada con dos PCs en Linux (`make e2e-desktop`) y en un Windows 11 real (subir, recibir, bloquear, actualizar sobre una copia en marcha). Falta en Windows: la primera instalación con un `.exe` bajado del navegador, el arranque al iniciar sesión y Blender.

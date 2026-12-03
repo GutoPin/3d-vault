@@ -27,9 +27,9 @@ services:
     profiles: ["nunca"]
 ```
 
-**Producción todavía guarda los archivos en trozos en el VPS.** Para pasarla a Google Drive, una sola vez, ve a [Pasar producción a Google Drive](#pasar-producción-a-google-drive-una-sola-vez). Después, cada actualización es [Para actualizar más adelante](#para-actualizar-más-adelante). Los pasos numerados son para instalarlo desde cero en un servidor nuevo.
+**Producción ya corre la versión con Google Drive** (visto el 2 de diciembre de 2026 desde fuera: la web sirve los mismos archivos que `main`). Desde fuera no se ve si se corrieron `drive-check`, `migrate-drive` y `check`: confírmalo en el VPS con [Pasar producción a Google Drive](#pasar-producción-a-google-drive-una-sola-vez). Cada actualización es [Para actualizar más adelante](#para-actualizar-más-adelante). Los pasos numerados son para instalarlo desde cero en un servidor nuevo.
 
-**Aviso:** la imagen de Docker se probó en local (arranca, entra y entrega la app), pero la versión con Google Drive no se ha ejecutado nunca en un VPS. Si algo falla, copia el error completo.
+**Aviso:** la imagen de Docker se probó en local (arranca, entra y entrega la app), y la versión con Google Drive ya corre en producción, pero la instalación desde cero de esta guía no se ha hecho nunca en un VPS. Si algo falla, copia el error completo.
 
 ## Antes de empezar: pregúntale al Claude de tu VPS
 

@@ -2,9 +2,9 @@ package agent
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"crypto/rand"
 	"log/slog"
 	"net/http/httptest"
 	"os"
@@ -291,6 +291,36 @@ func TestTwoPCs(t *testing.T) {
 		a.sync()
 		if got := a.file(model).Status; got != StatusSynced {
 			t.Fatalf("estado = %q", got)
+		}
+	})
+
+	// La carpeta anterior de a ya no está: la borró el subtest que la creó.
+	t.Run("usar una carpeta que ya tiene archivos: lo igual se adopta y lo distinto queda como copia", func(t *testing.T) {
+		current := b.read(model)
+		for _, tc := range []struct {
+			name   string
+			data   []byte
+			copies int
+		}{{"igual", current, 0}, {"distinto", random(1000), 1}} {
+			a.root = filepath.Join(t.TempDir(), tc.name)
+			a.write(model, tc.data)
+			if err := a.e.SetRoot(ctx, a.root); err != nil {
+				t.Fatal(err)
+			}
+			a.sync()
+			if got := a.file(model).Status; got != StatusSynced {
+				t.Fatalf("%s: estado = %q, quiero %q", tc.name, got, StatusSynced)
+			}
+			if !bytes.Equal(a.read(model), current) {
+				t.Fatalf("%s: el contenido no es el del servidor", tc.name)
+			}
+			copies, err := filepath.Glob(filepath.Join(a.root, "Mina", "modelos", "camion.conflicto-*"))
+			if err != nil || len(copies) != tc.copies {
+				t.Fatalf("%s: copias = %v, %v", tc.name, copies, err)
+			}
+			if err := os.RemoveAll(a.root); err != nil {
+				t.Fatal(err)
+			}
 		}
 	})
 

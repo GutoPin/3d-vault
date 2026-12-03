@@ -168,6 +168,40 @@ La imagen de Docker se construyó y se probó en local contra el Drive falso: `h
 | La app de `/descargar` se compila con `APP_SERVER=https://${DOMAIN}` desde Compose | Antes llevaba un dominio fijo en el Dockerfile |
 | Las capturas de la guía salen de `SHOTS=carpeta make e2e-desktop`, que quita los avisos antes de cada foto | Que se puedan rehacer cuando cambie la interfaz |
 
+## Unión con producción y primeras pruebas del equipo (2026-12-01 y 02)
+
+| Decisión | Motivo |
+|---|---|
+| `main` local (Drive y app) se unió con los 5 commits de GitHub (versiones por PC, puesta al día, guía de producción) en `86e9f7b` | Producción hace `git pull` de `main` y también se hacen commits desde el VPS: **antes de trabajar, `git pull --ff-only`** |
+| Las migraciones de Drive y equipos pasan a `0007_drive.sql` y `0008_devices.sql` | Se aplican por posición (`PRAGMA user_version`), y producción ya tenía aplicadas `0005_clients` y `0006_user_notes`. **Nunca insertar ni renumerar antes de una ya aplicada.** Probado con una base creada con la versión anterior de producción: pasa de 6 a 8. Una base de desarrollo creada con la numeración vieja no sirve: hay que crearla de nuevo |
+| `make deploy` se detiene si `.env` no tiene `GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN` | El servidor no arranca sin Drive y la web quedaría caída |
+| El complemento de Blender pasa a 1.4.0 | Producción ya entregaba la 1.3.0 |
+| De los dos casos de «cambiar de carpeta» en `sync.e2e.mjs` queda el de producción | Comprueba lo mismo y además las carpetas vacías |
+| Contraseñas sin mínimo, y 20 intentos por cuenta (60 por conexión) en 2 minutos (`6fd5e71`, `1a2ed29`) | Cambio hecho desde el VPS. Debilita el acceso a una web pública: ver Riesgos |
+
+**Primer reporte con la app (2 de diciembre).** Un modelador que venía de la web preguntó si su carpeta anterior dejaba de sincronizarse. Sí: la app crea `C:\Users\USUARIO\3D-Vault` y no mira la anterior ni la borra. La app no lo explica, y **Cambiar carpeta** rechaza las que ya existen. Se le respondió que suba lo pendiente desde la web, trabaje solo en la nueva y no copie la vieja encima (un archivo viejo copiado sobre uno ya bajado sale como **Cambiado** y, si se sube, queda como versión nueva).
+
+Revisando eso se vio que las guías prometían cambiar a otro disco desde Ajustes y la app no puede (`os.Rename` entre discos). Se corrigieron las guías, y `ADMIN.md` explica el rodeo. Hay una prueba nueva: con la carpeta anterior ausente, una carpeta con archivos se adopta (lo igual sin bajar, lo distinto como copia de conflicto).
+
+## Estado y pendientes (2026-12-02)
+
+Producción sirve los mismos archivos web que `main`, así que corre la versión con Drive.
+
+**Por confirmar en el VPS:** `drive-check`, que `migrate-drive` terminó, `check` sin faltantes, y que la pantalla de consentimiento de Google esté **En producción** (en Prueba, el acceso caduca a los 7 días).
+
+**Por probar en Windows:** instalar un `.exe` bajado del navegador (SmartScreen), el arranque al iniciar sesión, el icono junto al reloj, el complemento 1.4.0 en Blender y el cambio de carpeta de `ADMIN.md`. Lista en `PRUEBAS.md`, sección 0.
+
+**Por hacer, sin empezar:**
+
+1. Que la app deje usar una carpeta que ya existe (la de la web) y avise qué pasa con la anterior. Les pasará a todos los que vienen de la web. Se propuso; no está decidido.
+2. Cambiar de disco desde Ajustes: hoy falla con un mensaje que pide moverla a mano.
+3. Aviso «hay versión nueva» en la app, y que el `.exe` de Docker diga su versión en vez de `dev`.
+4. Elegir carpetas dentro de un proyecto en la app (la web ya puede).
+5. Desinstalador (hoy se quita a mano: `ADMIN.md`).
+6. Firmar el `.exe` (requiere comprar un certificado).
+7. El aviso «Ponerme al día» (`setup.go`, hasta el 3 de diciembre) pide usar la web también a quien ya usa la app. Tras esa fecha no se muestra.
+8. Limpieza final: quitar `internal/store`, `internal/chunker`, `internal/manifest`, `cmd/cdcmeasure`, las tablas de trozos y `DATA_DIR/chunks`. **Solo cuando el usuario lo confirme**, con `check` sin faltantes y unos días de uso.
+
 ## Decisiones
 
 | Decisión | Motivo |
@@ -298,7 +332,8 @@ Ya incorporados en `PLAN.md`.
 ## Riesgos abiertos
 
 - **La app sin firma:** SmartScreen avisa la primera vez, y Smart App Control o el antivirus pueden bloquearla sin opción. La única solución limpia es un certificado de firma de código.
-- **Drive real sin probar:** hasta ejecutar `drive-connect` y `drive-check` con la cuenta de la empresa, todo se probó contra el Drive falso. Si la pantalla de consentimiento queda en Prueba, el acceso caduca a los 7 días.
+- **Drive real sin confirmar:** producción corre la versión con Drive, pero desde el repositorio no consta que `drive-check`, `migrate-drive` y `check` dieran bien. Las pruebas automáticas usan el Drive falso. Si la pantalla de consentimiento queda en Prueba, el acceso caduca a los 7 días.
+- **Contraseñas cortas en una web pública:** no hay mínimo y el bloqueo dura 2 minutos. Una contraseña corta se puede adivinar probando.
 - **Cuenta desactivada:** su app deja de sincronizar, pero los archivos que ya estaban en esa PC se quedan.
 
 - **Versión vieja en la memoria de Blender:** B tiene v7 abierta, Mi carpeta instala v8, B bloquea y guarda. Se sube una v9 sin los cambios de v8. La página avisa al bloquear, pero solo el complemento de Blender puede cerrarlo del todo. Por eso es lo primero de la Fase 4.
