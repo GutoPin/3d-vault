@@ -118,7 +118,7 @@ func TestWebGuide(t *testing.T) {
 	b := e.newBrowser()
 	b.login("ana")
 	resp, body := b.get("/guia")
-	wantPage(t, resp, body, http.StatusOK, "Qué es un archivo maestro", "Enlazar desde 3D-Vault…", `href="/guia"`, `aria-selected="true">Archivos enlazados`)
+	wantPage(t, resp, body, http.StatusOK, "Qué es un archivo maestro", "Archivo → Enlazar…", `href="/guia"`, `aria-selected="true">Archivos enlazados`)
 	resp, body = b.get("/guia?tema=carpetas")
 	wantPage(t, resp, body, http.StatusOK, "Subir una carpeta entera", "Qué hacer en cada caso", `aria-selected="true">Carpetas`)
 	resp, body = b.get("/guia?tema=problemas")

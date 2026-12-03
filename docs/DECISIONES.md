@@ -175,6 +175,9 @@ La imagen de Docker se construyó y se probó en local contra el Drive falso: `h
 | `main` local (Drive y app) se unió con los 5 commits de GitHub (versiones por PC, puesta al día, guía de producción) en `86e9f7b` | Producción hace `git pull` de `main` y también se hacen commits desde el VPS: **antes de trabajar, `git pull --ff-only`** |
 | Las migraciones de Drive y equipos pasan a `0007_drive.sql` y `0008_devices.sql` | Se aplican por posición (`PRAGMA user_version`), y producción ya tenía aplicadas `0005_clients` y `0006_user_notes`. **Nunca insertar ni renumerar antes de una ya aplicada.** Probado con una base creada con la versión anterior de producción: pasa de 6 a 8. Una base de desarrollo creada con la numeración vieja no sirve: hay que crearla de nuevo |
 | `make deploy` se detiene si `.env` no tiene `GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN` | El servidor no arranca sin Drive y la web quedaría caída |
+| La app muestra los archivos en carpetas y solo `.blend`; lo demás, con una casilla (2026-12-02) | Pedido de los modeladores: habrá miles de archivos. Se filtra solo la lista: las texturas se sincronizan y se suben igual. Un archivo bloqueado por uno mismo se ve siempre, para poder liberarlo. Bloquear y Liberar van en el árbol de la app y no en el menú de la web: un bloqueo hecho en la web es de otro cliente y deja el archivo de solo lectura en la PC |
+| El complemento 1.5.0 solo tiene nombre, versión, bloqueo, subir y actualizar; sin Revisar, enlaces, arreglar rutas ni versiones (2026-12-02) | Pedido de los modeladores: Blender ya trae enlazar, rutas y texturas faltantes. Revisa solo cada 30 s. Las versiones se abren desde la app, que lleva al historial de la web |
+| La app olvida los proyectos borrados en la web, en cada sincronización (2026-12-02) | La lista incluía los archivados y nunca quitaba ninguno. La carpeta local no se toca; si el proyecto se recupera, se adopta por contenido |
 | El complemento de Blender pasa a 1.4.0 | Producción ya entregaba la 1.3.0 |
 | De los dos casos de «cambiar de carpeta» en `sync.e2e.mjs` queda el de producción | Comprueba lo mismo y además las carpetas vacías |
 | Contraseñas sin mínimo, y 20 intentos por cuenta (60 por conexión) en 2 minutos (`6fd5e71`, `1a2ed29`) | Cambio hecho desde el VPS. Debilita el acceso a una web pública: ver Riesgos |
@@ -189,9 +192,11 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 
 **Por confirmar en el VPS:** `drive-check`, que `migrate-drive` terminó, `check` sin faltantes, y que la pantalla de consentimiento de Google esté **En producción** (en Prueba, el acceso caduca a los 7 días).
 
-**Por probar en Windows:** instalar un `.exe` bajado del navegador (SmartScreen), el arranque al iniciar sesión, el icono junto al reloj, el complemento 1.4.0 en Blender y el cambio de carpeta de `ADMIN.md`. Lista en `PRUEBAS.md`, sección 0.
+**Por probar en Windows:** instalar un `.exe` bajado del navegador (SmartScreen), el arranque al iniciar sesión, el icono junto al reloj, el complemento 1.5.0 en Blender y el cambio de carpeta de `ADMIN.md`. Lista en `PRUEBAS.md`, sección 0.
 
 **Por hacer, sin empezar:**
+
+0. Liberar en Drive lo de un proyecto borrado. Borrarlo solo lo archiva y `purge` no lo toca. Los contenidos se comparten por SHA-256 entre proyectos: nunca borrar archivos de Drive a mano. Falta que el usuario lo decida.
 
 1. Que la app deje usar una carpeta que ya existe (la de la web) y avise qué pasa con la anterior. Les pasará a todos los que vienen de la web. Se propuso; no está decidido.
 2. Cambiar de disco desde Ajustes: hoy falla con un mensaje que pide moverla a mano.

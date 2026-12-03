@@ -481,22 +481,10 @@ ul.guide-steps { list-style: disc; }
 .guide-steps li::marker { color: var(--muted); font-weight: 600; }
 .guide-tip { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .btn-like { display: inline-block; padding: 0 8px; border: 1px solid var(--control); border-radius: var(--radius-control); background: var(--surface); font-weight: 500; white-space: nowrap; }
-.guide-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .guide-table td { vertical-align: top; }
 .guide-table .pill { white-space: normal; height: auto; padding: 2px 8px; }
-/* Imita el panel lateral de Blender: oscuro en los dos temas, como una captura. */
-.guide-panel { background: #303030; color: #e6e6e6; border-radius: 8px; padding: 10px; font-size: 12px; display: grid; gap: 8px; border: 1px solid #1d1d1d; }
-.gp-head { color: #a8a8a8; padding: 2px 4px 6px; border-bottom: 1px solid #3d3d3d; }
-.gp-item { background: #3a3a3a; border-radius: 6px; padding: 8px; display: grid; gap: 6px; }
-.gp-name { font-weight: 600; }
-.gp-line::before { content: "●"; margin-right: 6px; }
-.gp-line.ok::before { color: #6fd08c; }
-.gp-line.warn::before { color: #f5c46a; }
-.gp-line.bad::before { color: #ff8a80; }
-.gp-buttons, .gp-foot { display: flex; gap: 4px; flex-wrap: wrap; }
-.gp-buttons span, .gp-foot span { background: #545454; border-radius: 4px; padding: 3px 8px; }
 @media (max-width: 900px) {
-  .guide-intro, .guide-split { grid-template-columns: 1fr; }
+  .guide-intro { grid-template-columns: 1fr; }
 }
 
 /* Árbol de proyectos en el menú lateral */

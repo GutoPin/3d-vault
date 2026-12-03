@@ -39,12 +39,15 @@ La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa l
 | Baja `3D-Vault.exe` desde **Mi repositorio 3D** y ábrelo desde Descargas | Anota el aviso de Windows (SmartScreen, Control inteligente de aplicaciones, antivirus). Tras **Ejecutar de todas formas**, se instala sin pedir administrador |
 | Mira el Escritorio y el menú Inicio | Acceso directo **3D-Vault** con el icono del cubo |
 | Se abre la ventana | Ventana propia de Edge, sin pestañas ni barra de direcciones, con **Entra con tu usuario** |
+| Mira **Inicio** mientras baja | Porcentaje y GB (`32 % · 3,2 GB de 10,0 GB`) que avanzan dentro de un mismo archivo grande |
+| Mira **Archivos** | Carpetas como en la web, solo `.blend`. **Bloquear** y **Liberar** en cada fila; el reloj abre el historial en el navegador; la casilla muestra las texturas |
+| Borra en la web un proyecto que no uses | Desaparece de **Proyectos** en la app; su carpeta local, si existía, queda igual |
 | Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
 | Cierra la ventana | El cubo sigue junto al reloj. Clic lo vuelve a abrir; clic derecho muestra **Abrir 3D-Vault**, **Abrir la carpeta** y **Cerrar 3D-Vault** |
 | Copia un `.blend` en la carpeta del proyecto | **Cambios** lo muestra como **Nuevo**; el cubo se pone naranja |
 | Comentario → **Subir 1 archivo** | El aviso confirma; en la web aparece como v1 |
 | En otra PC (o en la web) sube una versión nueva, con la ventana de la app cerrada | Llega sola en segundos |
-| **Bloquear para editar**, edita en Blender, guarda y sube desde **Cambios** | v2, y el bloqueo se libera si dejaste la casilla |
+| **Bloquear**, edita en Blender, guarda y sube desde **Cambios** | v2, y el bloqueo se libera si dejaste la casilla |
 | **Ajustes → Blender → Generar código** y pégalo en el complemento | **Probar conexión** funciona; lo bloqueado en la app sale como **Bloqueado por ti** en Blender |
 | Reinicia Windows | La app arranca sola, sin abrir la ventana |
 | Abre otra vez el `.exe` descargado | Reemplaza la copia instalada sin perder la configuración |
@@ -136,16 +139,14 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 | PC A: Mi repositorio 3D → Comodidades → Conectar Blender → **Descarga el complemento** | Se baja `3dvault-blender.zip` |
 | Blender: Editar → Preferencias → Complementos → ⌄ → **Instalar desde el disco** → el `.zip` | Aparece "3D-Vault" activado |
 | Mi repositorio 3D: **Generar código** → **Copiar** → pegar en "Código de conexión" → **Probar conexión** | "Conectado como …". Si dice que no tiene permiso: Preferencias → Sistema → Red → Permitir acceso en línea |
-| Abrir `3D-Vault-A\Camiones\modelos\camion.blend`, tecla **N** → pestaña **3D-Vault** | "Camiones", la ruta, "Al día · v2" y el estado del bloqueo |
+| Abrir `3D-Vault-A\Camiones\modelos\camion.blend`, tecla **N** → pestaña **3D-Vault** | `camion.blend`, "Versión 2 · al día" y el estado del bloqueo. Sin botones de revisar, enlazar, arreglar ni versiones |
 | Si en PC B hay una versión más nueva o el archivo está bloqueado por B | Al abrirlo, una ventana avisa |
 | **Bloquear**, mover un objeto, **Guardar y subir** | Pide el comentario, guarda y sube. Mi repositorio 3D de PC A lo muestra como suyo (misma PC) y PC B recibe la versión |
 | Guardar (Ctrl+S) sin tener el bloqueo | Aviso: "guardaste sin bloquear" |
 | Con una versión más nueva en el servidor: **Actualizar a vN** | Baja la versión y la abre. Si tenías cambios propios, antes guarda la copia `*.conflicto-*` |
-| Archivo comprimido (ábrelo desde `para-versiones` copiado al proyecto) | Sugiere **Guardar sin comprimir** |
-| Desplegar **Versiones** y pulsar el botón de ventana de una anterior | Se abre otra ventana de Blender con esa versión; tu archivo no cambia |
 | Con el archivo bloqueado por otro: **Pedir que lo libere** | Le llega el aviso en su Mi repositorio 3D |
-| Con el archivo abierto en Blender, subir una versión desde la otra PC y esperar un minuto | Ventana en Blender: "… subió la vN de este archivo" |
-| Bloquear, añadir a un material una imagen de Descargas y guardar | Aviso de imágenes que no viajarán bien; **Arreglar rutas** las copia a `texturas/`, deja la ruta relativa y las sube |
+| Con el archivo abierto en Blender, subir una versión desde la otra PC y esperar medio minuto | Ventana en Blender: "… subió la vN de este archivo" |
+| Bloquear en la app con el archivo abierto en Blender | El panel lo muestra solo en medio minuto |
 
 ## 8. Carpetas y archivos enlazados
 
@@ -154,13 +155,12 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 | En la página de `Camiones`, **Elegir una carpeta** → una carpeta con una escena, `texturas/` y `maestros/` | Resumen con los archivos nuevos y los temporales que se omiten (`.blend1`). Al subir, aparecen con sus subcarpetas |
 | Repetirlo tras cambiar una textura | El resumen dice que ya existen; la textura cambiada queda en v2 y el resto "sin cambios" |
 | Arrastrar una carpeta desde el Explorador sobre la página del proyecto | Igual que elegirla. **Agregar aquí** en una carpeta de la lista la pone como destino |
-| En Blender: maestro `maestros/camion.blend` con una colección, subido. Escena nueva → **Enlazar desde 3D-Vault…** → la colección del maestro | El panel **Archivos enlazados** muestra `camion.blend` **Al día** |
-| Enlazar también un `.blend` de Descargas | **Fuera de la carpeta de 3D-Vault**. Al subir la escena, el diálogo lo advierte |
+| En Blender: maestro `maestros/camion.blend` con una colección, subido. Escena nueva → **Archivo → Enlazar** con ruta relativa → la colección del maestro | Se ve el camión |
+| Enlazar también un `.blend` de Descargas | Se ve solo en esta PC |
 | Subir la escena y abrir su ficha en la web | **Archivos enlazados**: el maestro **En 3D-Vault**, el de Descargas **Fuera de 3D-Vault**. En la lista, "1 enlace roto" y la pestaña **Con enlaces rotos** |
 | Ficha del maestro | **Lo usan**: la escena |
 | **Descargar con todo lo que usa (.zip)** y abrir la escena descomprimida | Se ve el camión enlazado |
-| PC B cambia el maestro y lo sube, con la escena abierta en PC A y Mi repositorio 3D abierto | En A, en unos segundos: **Cambió en el disco** → **Recargar para ver los cambios** muestra el cambio sin cerrar la escena |
-| Lo mismo con Mi repositorio 3D cerrado en A | **Tienes la v1 · hay v2 de …** → **Actualizar y recargar** |
+| PC B cambia el maestro y lo sube, con la escena abierta en PC A y Mi repositorio 3D abierto | En A, en el Outliner, vista Blender File: clic derecho en el maestro → **Recargar** muestra el cambio sin cerrar la escena |
 | Menú de la izquierda: flecha junto a `Camiones` | Se despliegan sus carpetas y archivos; el archivo abierto queda marcado |
 | Ícono de carpeta con + sobre `Camiones` → `ASSETS` → Enter | `ASSETS` aparece "vacía" en el menú y en la tabla, y en segundos en la carpeta de PC A y PC B |
 | PC B: crear en el Explorador `Camiones\RENDERS` | Aparece en la web como carpeta vacía |

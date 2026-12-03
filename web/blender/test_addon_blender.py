@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import urllib.parse
@@ -69,9 +70,6 @@ class FakeLayout:
 def draw_panels():
     seen = []
     addon.THREEDVAULT_PT_panel.draw(types.SimpleNamespace(layout=FakeLayout(seen)), bpy.context)
-    for panel in (addon.THREEDVAULT_PT_links, addon.THREEDVAULT_PT_versions):
-        if panel.poll(bpy.context):
-            panel.draw(types.SimpleNamespace(layout=FakeLayout(seen)), bpy.context)
     return " ".join(seen)
 
 
@@ -98,6 +96,37 @@ def save_scene(path, objects):
     for i in range(objects):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, location=(i * 3, 0, 0))
     bpy.ops.wm.save_as_mainfile(filepath=path)
+
+
+def check_queue():
+    """Con interfaz, los trabajos van en hilos: un botón pulsado durante la revisión
+    de fondo espera su turno en vez de perderse."""
+    timers = []
+    real = addon.bpy
+    addon.bpy = types.SimpleNamespace(
+        context=real.context,
+        app=types.SimpleNamespace(background=False, online_access=True, timers=types.SimpleNamespace(
+            register=lambda fn, first_interval=0, persistent=False: timers.append(fn))))
+    ran = []
+    go = threading.Event()
+    try:
+        addon.run_job(addon.CHECKING, lambda: go.wait(5), lambda _: ran.append("revisar"))
+        assert addon.run_job("Bloqueando", lambda: ran.append("bloquear")), addon.STATE
+        for _ in range(100):
+            if len(ran) == 2 and not addon.STATE["busy"]:
+                break
+            pending, timers[:] = timers[:], []
+            for fn in pending:
+                again = fn()
+                assert again is None or again > 0, "un temporizador no debe repetirse sin pausa"
+                if again:
+                    timers.append(fn)
+            go.set()
+            time.sleep(0.01)
+    finally:
+        addon.bpy = real
+    assert ran == ["revisar", "bloquear"] and not addon.STATE["busy"], (ran, addon.STATE)
+    step("Bloquear durante la revisión de fondo espera su turno")
 
 
 def main():
@@ -159,7 +188,6 @@ def run(data):
     bpy.ops.three_d_vault.upload(comment="Primera versión")
     assert st["status"]["state"] == "current" and st["status"]["asset"]["head_version"] == 1, (st["error"], st["status"])
     assert st["notice"] == "Subido como v1.", st["notice"]
-    sha_v1 = vault.file_sha256(path)
     assert st["addon_update"] == "", "el servidor entrega la misma versión del complemento"
     step(f"Agregar desde Blender: {st['notice']}")
 
@@ -168,6 +196,11 @@ def run(data):
     lock = st["status"]["lock"]
     assert lock["client_id"] == "pc-guto", lock
     assert "[three_d_vault.unlock]" in draw_panels() and "Bloqueado por ti" in draw_panels(), draw_panels()
+    # Solo lo necesario: nombre, versión y bloqueo.
+    shown = draw_panels()
+    assert "camion.blend" in shown and "Versión 1 · al día" in shown, shown
+    for gone in ("refresh", "open_web", "fix_textures", "open_version", "link_from_project", "reload_library"):
+        assert f"three_d_vault.{gone}" not in shown, shown
     step("Bloquear desde Blender usa la identidad de Mi repositorio 3D (misma PC)")
 
     assert st["status"]["compressed"], "Blender 5 guarda comprimido por defecto"
@@ -199,21 +232,13 @@ def run(data):
     addon.refresh()
     assert st["status"]["state"] == "outdated" and st["status"]["local_version"] == 2, st["status"]
     shown = draw_panels()
-    assert "[Actualizar a v3]" in shown and "(la que tienes)" in shown, shown
+    assert "[Actualizar a v3]" in shown and "Versión 2 · ya hay v3 de Ana" in shown, shown
     bpy.ops.three_d_vault.update()
     assert vault.file_sha256(path) == ana_sha, "el archivo no quedó igual al de Ana"
     assert st["status"]["state"] == "current", st["status"]
     bpy.ops.wm.open_mainfile(filepath=path)
     assert any(o.name.startswith("Cylinder") for o in bpy.data.objects), [o.name for o in bpy.data.objects]
     step("Actualizar baja la v3 de Ana y se abre con su cilindro")
-
-    addon.refresh()
-    assert [v["number"] for v in st["status"]["versions"]] == [3, 2, 1], st["status"]["versions"]
-    v1 = st["status"]["versions"][-1]
-    bpy.ops.three_d_vault.open_version(version_id=v1["id"])
-    copy = st["notice"].split(": ", 1)[1]
-    assert vault.file_sha256(copy) == sha_v1 and vault.file_sha256(path) == ana_sha, st["notice"]
-    step(f"Versiones: abrir aparte la v1 la baja idéntica a {os.path.basename(copy)} sin tocar el archivo de trabajo")
 
     ost = other.status(other_path)
     other.lock(ost)
@@ -258,142 +283,39 @@ def run(data):
     step(f"Aviso en Blender sin Mi repositorio 3D: «{st['notice']}»")
     bpy.ops.three_d_vault.update()
 
-    # Una textura fuera del proyecto: se copia, queda con ruta relativa y se sube.
-    outside = os.path.join(data, "Descargas", "chapa.png")
-    os.makedirs(os.path.dirname(outside))
-    img = bpy.data.images.new("chapa", 8, 8)
-    img.filepath_raw = outside
-    img.file_format = "PNG"
-    img.save()
-    material = bpy.data.materials.new("Chapa")
-    material.use_nodes = True
-    node = material.node_tree.nodes.new("ShaderNodeTexImage")
-    node.image = img
-    bpy.data.objects[0].data.materials.append(material)
-    addon.refresh()
-    bpy.ops.three_d_vault.lock()
-    assert len(addon.outside_files(st["status"])) == 1 and "[three_d_vault.fix_textures]" in draw_panels()
-    bpy.ops.three_d_vault.fix_textures()
-    copied = os.path.join(data, "3D-Vault", "Camiones", "texturas", "chapa.png")
-    assert os.path.isfile(copied) and img.filepath == "//../texturas/chapa.png", (img.filepath, st["error"])
-    assert addon.outside_files(st["status"]) == []
-    paths = [a["path"] for a in call("GET", "/api/projects/1/snapshot", token=guto)["assets"]]
-    assert "texturas/chapa.png" in paths, paths
-    step(f"Arreglar rutas (texturas): {st['notice']}")
+    # Una revisión que falla (sin conexión) se repite sola y vuelve el estado.
+    st.update(status=None, error="sin conexión")
+    addon.check_remote()
+    assert st["status"] and st["status"]["state"] == "current" and not st["error"], st
+    step("Tras un fallo, el panel se recupera solo")
 
-    run_links(data, guto, other)
+    # Con otro archivo abierto, el resultado de la revisión anterior se descarta.
+    real = vault.Vault.status
+
+    def opens_another(self, p):
+        out = real(self, p)
+        bpy.ops.wm.open_mainfile(filepath=other_path)
+        return out
+
+    vault.Vault.status = opens_another
+    addon.STATE["status"] = None
+    addon.refresh()
+    vault.Vault.status = real
+    assert st["status"] is None, st["status"]
+    bpy.ops.wm.open_mainfile(filepath=path)
+    addon.refresh()
+    step("No mezcla el estado de un archivo con otro recién abierto")
+
+    check_queue()
 
     vault.own_version = lambda: "0.9.0"
     st["addon_update"] = None
     addon.refresh()
-    assert st["addon_update"] == "1.4.0", st["addon_update"]
+    assert st["addon_update"] == "1.5.0", st["addon_update"]
     assert "[three_d_vault.get_addon]" in draw_panels()
     step("Avisa cuando el servidor tiene una versión más nueva del complemento")
 
     addon.unregister()
-
-
-def save_master(path, objects):
-    """Un maestro: la colección «Camion» con objects mallas."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    coll = bpy.data.collections.new("Camion")
-    bpy.context.scene.collection.children.link(coll)
-    for i in range(objects):
-        mesh = bpy.data.meshes.new(f"pieza{i}")
-        mesh.from_pydata([(i, 0, 0), (i + 1, 0, 0), (i, 1, 0)], [], [(0, 1, 2)])
-        coll.objects.link(bpy.data.objects.new(f"Pieza{i}", mesh))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=path)
-
-
-def link_collection(master, relative):
-    with bpy.data.libraries.load(master, link=True, relative=relative) as (_src, dst):
-        dst.collections = ["Camion"]
-    inst = bpy.data.objects.new(os.path.basename(master), None)
-    inst.instance_type = "COLLECTION"
-    inst.instance_collection = dst.collections[0]
-    bpy.context.scene.collection.objects.link(inst)
-
-
-def run_links(data, guto, other):
-    """Archivos enlazados: una escena que usa maestros del proyecto."""
-    st = addon.STATE
-    project = os.path.join(data, "3D-Vault", "Camiones")
-    master = os.path.join(project, "maestros", "camion_maestro.blend")
-    grua = os.path.join(project, "maestros", "grua.blend")
-    scene = os.path.join(project, "escenas", "escena_01.blend")
-
-    save_master(master, 1)
-    addon.refresh()
-    bpy.ops.three_d_vault.upload(comment="Maestro del camión")
-    assert st["status"]["state"] == "current", (st["error"], st["status"])
-    save_master(grua, 1)  # sin subir
-
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    os.makedirs(os.path.dirname(scene))
-    bpy.ops.wm.save_as_mainfile(filepath=scene)
-    link_collection(master, relative=True)
-    link_collection(grua, relative=False)  # ruta absoluta: solo sirve en esta PC
-    bpy.ops.wm.save_mainfile()
-    addon.remember_libraries()
-    addon.refresh()
-    libs = {os.path.basename(i["path"]): i for i in st["status"]["libraries"]}
-    assert libs["camion_maestro.blend"]["problem"] is None and libs["camion_maestro.blend"]["status"]["state"] == "current", libs
-    assert libs["grua.blend"]["problem"] == "absolute" and libs["grua.blend"]["status"]["state"] == "new", libs
-    shown = draw_panels()
-    assert "Ruta absoluta" in shown and "Falta subirlo" in shown and "[three_d_vault.open_library]" in shown, shown
-    assert "[three_d_vault.fix_textures]" in shown and "[three_d_vault.link_from_project]" in shown, shown
-    step("Archivos enlazados: el panel muestra el maestro al día y la grúa con ruta absoluta y sin subir")
-
-    bpy.ops.three_d_vault.fix_textures()
-    lib = addon.library_by_path(grua)
-    assert lib and lib.filepath.startswith("//"), (lib and lib.filepath, st["error"])
-    assert "1 archivos enlazados con ruta relativa" in st["notice"], st["notice"]
-    bpy.ops.three_d_vault.upload_library(path=grua)
-    libs = {os.path.basename(i["path"]): i for i in st["status"]["libraries"]}
-    assert libs["grua.blend"]["problem"] is None and libs["grua.blend"]["status"]["state"] == "current", (st["error"], libs)
-    assert addon.broken_libraries(st["status"]) == []
-    step(f"Arreglar rutas y subir el enlazado que faltaba: {st['notice']}")
-
-    bpy.ops.three_d_vault.upload(comment="Escena con el camión y la grúa")
-    scene_id = st["status"]["asset"]["id"]
-    for _ in range(100):
-        links = call("GET", f"/api/assets/{scene_id}/links", token=guto)
-        if not links.get("pending"):
-            break
-        time.sleep(0.1)
-    assert sorted(l["status"] for l in links["uses"]) == ["ok", "ok"], links
-    bpy.ops.wm.open_mainfile(filepath=master)
-    addon.refresh()
-    assert [u["asset"]["path"] for u in st["status"]["used_by"]] == ["escenas/escena_01.blend"], st["status"]["used_by"]
-    assert "Lo usan 1 archivo(s):" in draw_panels()
-    step("El maestro sabe que lo usa escenas/escena_01.blend")
-
-    # Ana agrega una pieza al maestro. Sin Mi repositorio 3D abierto, la escena de Guto
-    # lo ve como desactualizado y lo baja y recarga sin cerrar la escena.
-    ana_master = os.path.join(data, "ana", "Camiones", "maestros", "camion_maestro.blend")
-    os.makedirs(os.path.dirname(ana_master), exist_ok=True)
-    save_master(ana_master, 2)
-    other.lock(other.status(ana_master))
-    other.upload(ana_master, other.status(ana_master), "Otra pieza", True)
-
-    bpy.ops.wm.open_mainfile(filepath=scene)
-    addon.refresh()
-    libs = {os.path.basename(i["path"]): i for i in st["status"]["libraries"]}
-    assert libs["camion_maestro.blend"]["status"]["state"] == "outdated", libs
-    assert "[three_d_vault.update_library]" in draw_panels()
-    bpy.ops.three_d_vault.update_library(path=master)
-    camion = next(c for c in bpy.data.collections if c.library and c.library.filepath.endswith("camion_maestro.blend"))
-    assert len(camion.objects) == 2, [o.name for o in camion.objects]
-    step(f"Actualizar un enlazado sin cerrar la escena: {st['notice']}")
-
-    # Si Mi repositorio 3D lo baja por su cuenta, Blender avisa para recargar.
-    os.utime(grua, (time.time() + 5, time.time() + 5))
-    addon.check_libraries()
-    assert grua in st["libs_changed"] and "Recargar para ver los cambios" in draw_panels(), st["libs_changed"]
-    bpy.ops.three_d_vault.reload_library(path=grua)
-    assert not st["libs_changed"], st["libs_changed"]
-    step("Avisa cuando un enlazado cambia en el disco y lo recarga")
 
 
 if __name__ == "__main__":

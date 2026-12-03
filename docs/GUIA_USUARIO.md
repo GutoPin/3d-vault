@@ -41,7 +41,7 @@ La ventana tiene cinco pantallas:
 |---|---|
 | **Inicio** | El estado en grande, **Sincronizar ahora**, **Pausar**, **Abrir carpeta** y lo último que pasó |
 | **Cambios** | Lo que hay en tu PC y no en 3D-Vault. Marcas qué subir, escribes qué cambiaste y pulsas **Subir** |
-| **Archivos** | Todos los archivos de tus proyectos, con quién los edita. **Bloquear para editar** y **Liberar** |
+| **Archivos** | Todos los archivos de tus proyectos, con quién los edita. **Bloquear** y **Liberar** |
 | **Proyectos** | Qué proyectos tener en esta PC |
 | **Ajustes** | La carpeta, el código de Blender, **Abrir 3D-Vault al encender la PC**, pausar y cerrar |
 
@@ -49,7 +49,7 @@ La ventana tiene cinco pantallas:
 
 ## Editar un archivo, paso a paso
 
-1. En **Archivos**, busca el archivo y pulsa **Bloquear para editar**. Dice **Lo editas tú**. El botón de carpeta abre su carpeta en el Explorador.
+1. En **Archivos**, busca el archivo y pulsa **Bloquear**. Dice **Lo editas tú**. El botón de carpeta abre su carpeta en el Explorador.
 2. Ábrelo en Blender. Si ya lo tenías abierto, usa **Archivo → Revertir** para cargar la última versión.
 3. Trabaja y guarda como siempre (Ctrl+S).
 4. Ve a **Cambios**. El archivo aparece como **Cambiado** y marcado.
@@ -70,7 +70,7 @@ En **Archivos**:
 
 | Estado | Qué significa | Qué haces |
 |---|---|---|
-| **Al día** | Tienes la última versión | Nada. Para editarlo, **Bloquear para editar** |
+| **Al día** | Tienes la última versión | Nada. Para editarlo, **Bloquear** |
 | **Lo editas tú** | Lo bloqueaste en esta PC | Trabaja, súbelo en **Cambios** y libéralo |
 | **Lo editas en otra PC** | Lo bloqueaste tú, pero en otra PC | **Traer aquí** pasa el bloqueo a esta PC; en la otra queda de solo lectura |
 | **Lo edita Ana** | Lo tiene otra persona | Ábrelo para mirar, pero no lo edites. En esta PC queda de solo lectura |
@@ -112,17 +112,17 @@ Con el código de la app, Blender y la app son **la misma PC**: lo que bloqueas 
 
 Después, en la vista 3D pulsa **N** y abre la pestaña **3D-Vault**. Con un archivo de tu carpeta abierto verás:
 
-- Su estado: **Al día**, **Tienes la v3 · hay v5 de Juan**, o **Cambios sin subir**, y quién lo tiene bloqueado.
+- El nombre del archivo, su versión (**Versión 5 · al día**, **Versión 3 · ya hay v5 de Juan** o **con cambios sin subir**) y quién lo tiene bloqueado.
 - **Bloquear** y **Liberar**.
 - **Guardar y subir**: guarda, te pide el comentario y sube la versión nueva.
 - **Actualizar a v5**: baja la versión nueva y la abre. Si tenías cambios que el servidor no tiene, primero guarda tu copia como `*.conflicto-*`.
-- **Ver historial**: abre la ficha del archivo en la web.
 - **Pedir que lo libere**, si lo tiene otra persona.
-- **Versiones** (despliégalo): todas las versiones con su autor, fecha y comentario. El botón de ventana de cada una la **abre aparte**, en otra ventana de Blender, para compararla con la tuya sin tocar tu archivo.
 
-**Texturas:** si el archivo usa imágenes que están fuera de la carpeta del proyecto (por ejemplo en Descargas) o con ruta absoluta, en las PCs de tus compañeros se verían rosas. El panel lo avisa: pulsa **Arreglar rutas** y las copia a la carpeta `texturas` del proyecto, deja las rutas bien y las sube. Después sube el `.blend`.
+No hay más botones: enlazar, anexar, purgar y buscar texturas ya están en los menús de Blender, y las versiones anteriores se abren desde la app (el reloj de cada archivo en **Archivos**).
 
-Con Blender abierto, cada minuto revisa si alguien subió una versión nueva del archivo que tienes abierto y te avisa, aunque no tengas Mi repositorio 3D abierto.
+**Texturas:** si el archivo usa imágenes que están fuera de la carpeta del proyecto (por ejemplo en Descargas) o con ruta absoluta, en las PCs de tus compañeros se verían rosas. Cópialas a la carpeta del proyecto, usa en Blender **Archivo → Datos externos → Buscar archivos faltantes** y **Hacer relativas las rutas**, y sube la imagen y el `.blend`.
+
+Con Blender abierto, cada medio minuto revisa solo si alguien subió una versión nueva del archivo que tienes abierto o cambió su bloqueo, y te avisa, aunque no tengas Mi repositorio 3D abierto.
 
 Si el complemento se queda viejo, el panel lo avisa con un botón para bajar el nuevo: instálalo igual que la primera vez.
 
@@ -135,17 +135,18 @@ Un **archivo maestro** guarda objetos que se reutilizan en muchas escenas: el ca
 Para que funcione en todas las PCs:
 
 1. **Guarda el maestro dentro de un proyecto** de 3D-Vault, por ejemplo en `maestros/camion.blend`, y súbelo. Si lo comparten varios proyectos, puede vivir en un proyecto propio, como «Biblioteca»: el enlace entre proyectos funciona si tienes los dos marcados en **Proyectos**.
-2. **Enlaza desde el panel:** en **Archivos enlazados**, **Enlazar desde 3D-Vault…** abre **Archivo → Enlazar** en la carpeta del proyecto, con ruta relativa. Entra al `.blend`, luego a `Collection` u `Object`, y elige lo que quieras.
+2. **Enlaza con Archivo → Enlazar**, con **Ruta relativa** (*Relative Path*) marcada. Entra al `.blend`, luego a `Collection` u `Object`, y elige lo que quieras.
 3. **Sube la escena** como siempre.
 
-En el panel de 3D-Vault (tecla **N**), **Archivos enlazados** muestra cada maestro que usa la escena:
+La ficha de la escena en la web, en **Archivos enlazados**, dice si cada maestro se verá en las demás PCs:
 
-- **Al día · v4**, o **Tienes la v3 · hay v4 de Ana**: pulsa **Actualizar y recargar** y verás el cambio sin cerrar tu escena.
-- **Cambió en el disco:** La app bajó una versión nueva. Pulsa **Recargar para ver los cambios**.
-- **Falta subirlo:** el maestro está en tu PC pero no en 3D-Vault. Pulsa **Subir a 3D-Vault**, o tus compañeros no lo verán.
-- **Ruta absoluta** o **Fuera de la carpeta de 3D-Vault:** el enlace solo funciona en tu PC. **Arreglar rutas** corrige las rutas absolutas. Si el maestro está fuera de 3D-Vault, cópialo a un proyecto y vuelve a enlazarlo.
+- **Falta subirlo:** el maestro está en tu PC pero no en 3D-Vault. Súbelo en **Cambios**, o tus compañeros no lo verán.
+- **Ruta absoluta:** el enlace solo funciona en tu PC. En Blender, **Archivo → Datos externos → Hacer relativas las rutas**, guarda y sube.
+- **Fuera de 3D-Vault:** cópialo a un proyecto y vuelve a enlazarlo.
 
-**Para editar un maestro**, pulsa **Abrir para editar**: guarda tu escena y abre el maestro. Bloquéalo, cambia lo que necesites, guarda y súbelo como cualquier archivo. En el maestro, el panel muestra **Lo usan** con las escenas que lo enlazan: son las que verán tu cambio.
+Si un maestro cambió con la escena abierta: en el *Outliner*, vista *Blender File*, clic derecho en el maestro → **Recargar**.
+
+**Para editar un maestro**, ábrelo desde tu carpeta, bloquéalo, cambia lo que necesites, guarda y súbelo como cualquier archivo. Su ficha en la web muestra **Lo usan** con las escenas que lo enlazan: son las que verán tu cambio.
 
 En la web, la ficha de un `.blend` tiene **Archivos enlazados**: lo que usa (maestros, texturas, sonidos, cachés…) y si cada uno está en 3D-Vault, y en un maestro, **Lo usan**. **Descargar con todo lo que usa (.zip)** baja la escena con sus maestros y texturas en sus carpetas, lista para abrir. En la lista del proyecto, los `.blend` con enlaces rotos llevan un aviso y tienen su propia pestaña, **Con enlaces rotos**.
 
@@ -155,7 +156,7 @@ Todo lo que no es tu carpeta se hace en la web, desde cualquier navegador.
 
 ### Ver versiones anteriores
 
-Pulsa el nombre de un archivo para abrir su ficha. Ahí ves la miniatura de los `.blend` (si se guardaron con vista previa), las imágenes, y los `.glb`, `.gltf`, `.fbx`, `.obj` y `.stl` en 3D: arrastra para girar, rueda para acercar y **Encuadrar** para volver a la vista inicial. También está el historial con quién subió cada versión, cuándo, su comentario y cuánto cambió. Puedes **Descargar** cualquier versión o **Restaurarla**, lo que crea una versión nueva igual a la antigua, sin borrar nada.
+Pulsa el nombre de un archivo para abrir su ficha, o en la app, en **Archivos**, el reloj junto al archivo. Ahí ves la miniatura de los `.blend` (si se guardaron con vista previa), las imágenes, y los `.glb`, `.gltf`, `.fbx`, `.obj` y `.stl` en 3D: arrastra para girar, rueda para acercar y **Encuadrar** para volver a la vista inicial. También está el historial con quién subió cada versión, cuándo, su comentario y cuánto cambió. Puedes **Descargar** cualquier versión o **Restaurarla**, lo que crea una versión nueva igual a la antigua, sin borrar nada.
 
 ### Descargar y comparar
 
@@ -173,7 +174,7 @@ Pulsa el nombre de un archivo para abrir su ficha. Ahí ves la miniatura de los 
 - **Agregar archivos o carpetas** en la página del proyecto sube desde el navegador, sin la app. En la ficha de un archivo, **Subir nueva versión**.
 - **Renombrar y borrar carpetas:** en la página del proyecto o en el menú de la izquierda. Al renombrar, los archivos se mueven con su historial y la app los cambia de lugar en cada PC sin volver a bajarlos. Al borrar una carpeta con archivos, van a la **Papelera** del proyecto, desde donde se recuperan.
 - **Carpetas vacías:** se crean desde el menú de la izquierda y llegan a cada PC.
-- **Borrar un proyecto:** en su página, **Borrar proyecto**. Se recupera en **Todos los proyectos → Proyectos borrados**. Las copias que ya están en las PCs no se tocan.
+- **Borrar un proyecto:** en su página, **Borrar proyecto**. Se recupera en **Todos los proyectos → Proyectos borrados**. Desaparece también de la app; las copias que ya están en las PCs no se tocan.
 
 ## Sin la app (Mac u otra PC)
 
@@ -190,7 +191,7 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 
 **¿Puedo cerrar la ventana?** Sí. La app sigue en marcha junto al reloj. Para detenerla del todo: clic derecho en el cubo → **Cerrar 3D-Vault**.
 
-**Blender no deja guardar: dice que el archivo es de solo lectura.** No lo tienes bloqueado: los archivos que no editas quedan de solo lectura para que no los cambies sin querer. En **Archivos**, pulsa **Bloquear para editar** y en Blender usa **Archivo → Revertir**.
+**Blender no deja guardar: dice que el archivo es de solo lectura.** No lo tienes bloqueado: los archivos que no editas quedan de solo lectura para que no los cambies sin querer. En **Archivos**, pulsa **Bloquear** y en Blender usa **Archivo → Revertir**.
 
 **El cubo está rojo.** Abre la ventana: **Inicio** dice qué pasa. Si es la red, se reintenta sola.
 

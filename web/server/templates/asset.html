@@ -67,7 +67,7 @@
 </div>
 {{if .Pending}}<p class="notice warn" role="status">Revisando qué archivos usa este .blend. Vuelve a cargar la página en un momento.</p>{{end}}
 {{if .Error}}<p class="notice warn">No se pudo leer qué archivos usa este .blend, así que no se muestran sus enlaces.</p>{{end}}
-{{with .Broken}}<p class="notice warn">{{if eq . 1}}1 archivo enlazado no se verá{{else}}{{.}} archivos enlazados no se verán{{end}} en otras PCs. Quien tenga este .blend puede arreglarlo con <strong>Arreglar rutas</strong> en el panel de 3D-Vault en Blender, o subiendo lo que falta. <a href="/guia?tema=problemas">Ver cómo</a>.</p>{{end}}
+{{with .Broken}}<p class="notice warn">{{if eq . 1}}1 archivo enlazado no se verá{{else}}{{.}} archivos enlazados no se verán{{end}} en otras PCs. Quien tenga este .blend puede arreglarlo en Blender con <strong>Archivo → Datos externos → Hacer relativas las rutas</strong> (Make Paths Relative), o subiendo lo que falta. <a href="/guia?tema=problemas">Ver cómo</a>.</p>{{end}}
 {{if .Uses}}
 <div class="panel table-panel">
   <div class="table-wrap">
@@ -96,7 +96,7 @@
 {{if .UsedBy}}
 <div class="ledger-head">
   <h3>Lo usan</h3>
-  <p>{{plural (len .UsedBy) "archivo" "archivos"}}. Cuando subas una versión nueva, la verán al abrirlos o al pulsar <strong>Recargar</strong> en Blender.</p>
+  <p>{{plural (len .UsedBy) "archivo" "archivos"}}. Cuando subas una versión nueva, la verán al abrirlos o al recargar la biblioteca en Blender.</p>
 </div>
 <div class="panel table-panel">
   <div class="table-wrap">

@@ -100,9 +100,9 @@
   <figure><img src="img/inicio.png" style="width:66%"><figcaption>Inicio: el estado en grande y lo último que pasó.</figcaption></figure>
   <table>
     <tr><th style="width:22%">Pantalla</th><th>Para qué</th></tr>
-    <tr><td><b>Inicio</b></td><td>Estado, <span class="btn">Sincronizar ahora</span>, <span class="btn">Pausar</span>, <span class="btn">Abrir carpeta</span></td></tr>
+    <tr><td><b>Inicio</b></td><td>Estado y cuánto falta (GB y %), <span class="btn">Sincronizar ahora</span>, <span class="btn">Pausar</span>, <span class="btn">Abrir carpeta</span></td></tr>
     <tr><td><b>Cambios</b></td><td>Lo que hay en tu PC y no en 3D-Vault. Marcas, comentas y subes</td></tr>
-    <tr><td><b>Archivos</b></td><td>Todos los archivos, quién los edita. Bloquear y liberar</td></tr>
+    <tr><td><b>Archivos</b></td><td>Tus <code>.blend</code> en sus carpetas, y quién los edita. Bloquear, liberar y ver versiones. Las texturas y lo demás se ven con la casilla de arriba</td></tr>
     <tr><td><b>Proyectos</b></td><td>Qué proyectos tener en esta PC</td></tr>
     <tr><td><b>Ajustes</b></td><td>La carpeta, el código de Blender, abrir al encender la PC, pausar y cerrar</td></tr>
   </table>
@@ -127,7 +127,7 @@
 
   <h3>Desde la app</h3>
   <ol>
-    <li><b>Archivos</b> → busca el archivo → <span class="btn">Bloquear para editar</span>. Ahora dice <b>Lo editas tú</b>.</li>
+    <li><b>Archivos</b> → busca el archivo → <span class="btn">Bloquear</span>. Ahora dice <b>Lo editas tú</b>.</li>
     <li>Ábrelo en Blender. Si ya estaba abierto: <b>Archivo → Revertir</b> (<i>File → Revert</i>).</li>
     <li>Trabaja. Guarda con <span class="key">Ctrl</span> + <span class="key">S</span> las veces que quieras.</li>
     <li><b>Cambios</b>: el archivo aparece como <b>Cambiado</b>, marcado.</li>
@@ -144,7 +144,7 @@
   <ol>
     <li>Abre el archivo <b>desde tu carpeta de 3D-Vault</b> (no una copia en otro lado).</li>
     <li>Tecla <span class="key">N</span> → pestaña <b>3D-Vault</b>.</li>
-    <li>Si dice <b>Tienes la v3 · hay v5</b> → <span class="btn">Actualizar a v5</span>.</li>
+    <li>Si dice <b>Versión 3 · ya hay v5</b> → <span class="btn">Actualizar a v5</span>.</li>
     <li><span class="btn">Bloquear</span>. Ahora dice <b>Bloqueado por ti</b>.</li>
     <li>Trabaja y guarda.</li>
     <li><span class="btn">Guardar y subir</span> → qué cambiaste → <span class="btn">Subir</span>. Espera <b>Subido como v6</b>.</li>
@@ -161,7 +161,7 @@
   <div class="rule"><b>Variantes ≠ versiones</b>Versión = la historia de un mismo archivo (v1, v2, v3…). Si quieres un modelo bajo y uno alto en detalle al mismo tiempo, son <b>dos archivos</b>: <code>camion_bajo.blend</code> y <code>camion_alto.blend</code>.</div>
 
   <h3>Texturas</h3>
-  <p>Si usas una imagen que está fuera de la carpeta del proyecto (por ejemplo en Descargas), los demás la ven <b>rosa</b>. El panel 3D-Vault lo avisa: pulsa <span class="btn">Arreglar rutas</span>, que las copia a la carpeta <code>texturas</code> del proyecto y las sube. Después sube el <code>.blend</code>.</p>
+  <p>Si usas una imagen que está fuera de la carpeta del proyecto (por ejemplo en Descargas), los demás la ven <b>rosa</b>. Cópiala a la carpeta del proyecto y, en Blender, <b>Archivo → Datos externos → Buscar archivos faltantes</b> y <b>Hacer relativas las rutas</b>. Después sube la imagen y el <code>.blend</code>.</p>
 </section>
 
 <section class="page">
@@ -175,11 +175,10 @@
 
   <h2>5. Versiones anteriores</h2>
   <ol>
-    <li>En la web, pulsa el nombre del archivo. Se abre su <b>ficha</b>.</li>
+    <li>En la app, <b>Archivos</b> → el <b>reloj</b> junto al archivo. Se abre su <b>ficha</b> en la web (ahí también: pulsa el nombre del archivo).</li>
     <li>En <b>Historial</b>: cada versión con quién, cuándo, el comentario y su miniatura.</li>
     <li><b>Descargar</b>: baja esa versión. <b>Restaurar</b>: crea una versión nueva igual a esa (no borra nada).</li>
   </ol>
-  <p><b>En Blender:</b> panel 3D-Vault → despliega <b>Versiones</b> → el botón de ventana de una versión la abre <b>aparte</b>, para comparar. Tu archivo no cambia.</p>
   <p><b>Modelos .glb, .fbx, .obj, .stl:</b> la ficha los muestra en 3D. Arrastra para girar, rueda para acercar.</p>
 </section>
 
@@ -237,7 +236,7 @@
     <tr><td>La app me pide entrar de nuevo</td><td>Cambiaste la contraseña o desactivaron la cuenta. Entra otra vez. Tus archivos siguen en tu carpeta.</td></tr>
     <tr><td>Cerré la ventana, ¿sigue sincronizando?</td><td>Sí. Mira el cubo junto al reloj.</td></tr>
     <tr><td>El cubo está rojo</td><td>Abre la ventana: <b>Inicio</b> dice qué pasa. Si es la red, se reintenta sola.</td></tr>
-    <tr><td>Blender no deja guardar: el archivo es de solo lectura</td><td>No lo tienes bloqueado. En la app, <b>Archivos</b> → <span class="btn">Bloquear para editar</span>, y en Blender <b>Archivo → Revertir</b>.</td></tr>
+    <tr><td>Blender no deja guardar: el archivo es de solo lectura</td><td>No lo tienes bloqueado. En la app, <b>Archivos</b> → <span class="btn">Bloquear</span>, y en Blender <b>Archivo → Revertir</b>.</td></tr>
     <tr><td>La PC se queda sin espacio</td><td><b>Proyectos</b> → desmarca los que no uses. Siguen en el servidor.</td></tr>
     <tr><td>Antes usaba la web con otra carpeta</td><td>La app no la mira, pero no se borra. En la web, sube lo que falte y libera tus bloqueos; cierra la pestaña y trabaja solo en la nueva. <b>No copies la anterior encima.</b> Bórrala cuando todo esté en la nueva.</td></tr>
     <tr><td>Actualizar la app</td><td>Baja el <code>3D-Vault.exe</code> nuevo de Mi repositorio 3D y ábrelo. Reemplaza al anterior.</td></tr>
@@ -245,7 +244,7 @@
     <tr><td>Blender: "no tiene permiso para conectarse"</td><td>Preferencias → Sistema → Red → <b>Permitir acceso en línea</b>.</td></tr>
     <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo en la app (paso 1.5).</td></tr>
     <tr><td>Blender: "Este archivo no está en la carpeta de un proyecto"</td><td>Abriste una copia de otro lado. Abre el de tu carpeta de 3D-Vault.</td></tr>
-    <tr><td>Texturas rosas</td><td>Quien subió el archivo pulsa <span class="btn">Arreglar rutas</span> y sube de nuevo.</td></tr>
+    <tr><td>Texturas rosas</td><td>Quien subió el archivo copia la imagen a la carpeta del proyecto, en Blender <b>Archivo → Datos externos → Buscar archivos faltantes</b> y <b>Hacer relativas las rutas</b>, y sube de nuevo.</td></tr>
     <tr><td>Nada de lo anterior</td><td>Avisa al administrador con el mensaje exacto (una foto de la pantalla sirve).</td></tr>
   </table>
 
@@ -260,7 +259,7 @@
       <h3>Empezar a editar</h3>
       <ol>
         <li>App → <b>Archivos</b>.</li>
-        <li><span class="btn">Bloquear para editar</span>.</li>
+        <li><span class="btn">Bloquear</span>.</li>
         <li>Ábrelo en Blender desde tu carpeta.</li>
       </ol>
       <h3>Terminar</h3>
