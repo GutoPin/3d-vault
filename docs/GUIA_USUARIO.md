@@ -7,7 +7,7 @@
 1. **Bloquea antes de editar.** Así nadie más cambia ese archivo a la vez.
 2. **Sube con un comentario** cuando termines: «Más detalle en la cabina».
 3. **Libera** el archivo cuando acabes, para que otro pueda tomarlo.
-4. **No borres carpetas en el Explorador para ganar espacio.** Desmarca el proyecto en **Proyectos**.
+4. **No borres carpetas en el Explorador para ganar espacio.** En **Proyectos**, desmarca el proyecto o pulsa **Carpetas** y desmarca las que no uses.
 
 ## Lo que necesitas
 
@@ -22,7 +22,9 @@
    - Como el programa es interno y no lleva firma digital, Windows puede avisar **«Windows protegió tu PC»**. Pulsa **Más información → Ejecutar de todas formas**. Si Windows no te da esa opción (por ejemplo, **Control inteligente de aplicaciones** lo bloquea) o el antivirus lo detiene, no desactives nada: avisa al administrador.
 4. Se instala sola en tu usuario, sin pedir permisos de administrador. Crea el acceso directo **3D-Vault** en el Escritorio y en el menú Inicio, y queda configurada para abrirse al encender la PC.
 5. Se abre la ventana de 3D-Vault. Escribe tu usuario y tu contraseña y pulsa **Entrar**.
-6. En **Proyectos**, marca los que quieres tener en esta PC y pulsa **Guardar**. Se bajan en segundo plano.
+6. En **Proyectos**, marca los que quieres tener en esta PC y pulsa **Guardar**. Se bajan en segundo plano. Si un proyecto es muy grande, antes pulsa **Carpetas** y deja marcadas solo las que usas (ver [Elegir carpetas](#elegir-qué-carpetas-bajar)).
+
+Para empezar un proyecto que todavía no existe, pulsa **Nuevo proyecto** (en **Proyectos** o en **Archivos**), escribe el nombre y pulsa **Crear**. Se crea para todo el equipo y su carpeta aparece en tu PC: pon ahí los archivos y súbelos desde **Cambios**.
 
 ![Entrar](guia-modeladores/img/entrar.png)
 
@@ -41,8 +43,8 @@ La ventana tiene cinco pantallas:
 |---|---|
 | **Inicio** | El estado en grande, **Sincronizar ahora**, **Pausar**, **Abrir carpeta** y lo último que pasó |
 | **Cambios** | Lo que hay en tu PC y no en 3D-Vault. Marcas qué subir, escribes qué cambiaste y pulsas **Subir** |
-| **Archivos** | Todos los archivos de tus proyectos, con quién los edita. **Bloquear** y **Liberar** |
-| **Proyectos** | Qué proyectos tener en esta PC |
+| **Archivos** | Tus `.blend` en sus carpetas: quién los edita, cuándo cambiaron y quién los subió. **Bloquear** y **Liberar**. En la fila del proyecto, cuánto pesa en tu PC y dónde está |
+| **Proyectos** | Qué proyectos tener en esta PC, qué carpetas de cada uno, y **Nuevo proyecto** |
 | **Ajustes** | La carpeta, el código de Blender, **Abrir 3D-Vault al encender la PC**, pausar y cerrar |
 
 ![Inicio](guia-modeladores/img/inicio.png)
@@ -212,6 +214,14 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 
 **¿Cómo actualizo la app?** Baja el `3D-Vault.exe` nuevo de **Mi repositorio 3D** y ábrelo: cierra la versión anterior y la reemplaza.
 
-**Se me llena el disco.** Desmarca en **Proyectos** los que no uses. Siguen en el servidor.
+**Se me llena el disco.** En **Proyectos**, desmarca los proyectos que no uses o pulsa **Carpetas** y desmarca las carpetas que no uses. Siguen en el servidor.
+
+### Elegir qué carpetas bajar
+
+1. En **Proyectos** (o en **Archivos**, en la fila del proyecto), pulsa **Carpetas**.
+2. Desmarca las carpetas que no usas, por ejemplo los renders. Junto a cada una ves lo que pesa, y abajo cuánto quedará en tu PC.
+3. Pulsa **Guardar**. Lo desmarcado no se baja, y si ya estaba en tu PC se quita en unos segundos. Los archivos con cambios sin subir o bloqueados por ti se quedan hasta que los subas.
+
+Cada PC elige las suyas. Para volver a tener una carpeta, márcala otra vez. Si guardas un archivo nuevo en una carpeta desmarcada, sale en **Cambios**; cuando lo subes, se quita de tu PC como el resto de esa carpeta (sigue en 3D-Vault).
 
 **¿Funciona en Mac?** La app es solo para Windows. En Mac, usa [Sin la app](#sin-la-app-mac-u-otra-pc).

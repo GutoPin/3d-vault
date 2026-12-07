@@ -501,20 +501,14 @@ func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 	return e.store.Projects(ctx)
 }
 
-// ProjectSize calcula lo que ocuparía sincronizar un proyecto.
-func (e *Engine) ProjectSize(ctx context.Context, projectID int64) (files int, size int64, err error) {
-	cfg, err := e.store.LoadConfig(ctx)
+// ProjectSnapshot pide al servidor el estado de un proyecto, para elegir sus carpetas
+// aunque todavía no se haya bajado.
+func (e *Engine) ProjectSnapshot(ctx context.Context, projectID int64) (vault.Snapshot, error) {
+	_, c, err := e.clientFor(ctx)
 	if err != nil {
-		return 0, 0, err
+		return vault.Snapshot{}, err
 	}
-	snap, err := e.newClient(cfg).Snapshot(ctx, projectID)
-	if err != nil {
-		return 0, 0, err
-	}
-	for _, a := range snap.Assets {
-		size += a.SizeBytes
-	}
-	return len(snap.Assets), size, nil
+	return c.Snapshot(ctx, projectID)
 }
 
 // SetPaused pausa o reanuda la sincronización. Lo elegido se mantiene al reiniciar.
@@ -659,7 +653,12 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 	markHidden(filepath.Join(dir, tmpDirName))
 	e.cleanTemp(dir)
 
-	e.prepareProgress(ctx, snap)
+	excluded, err := e.store.Excluded(ctx, p.ID)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	outside := outsideOf(excluded)
+	e.prepareProgress(ctx, snap, outside)
 
 	var problems []string
 	report := func(name string, err error) {
@@ -670,11 +669,24 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 		}
 	}
 
+	var freed int64
 	remote := make(map[int64]bool, len(snap.Assets))
 	for _, asset := range snap.Assets {
 		remote[asset.ID] = true
 		if e.isBusy(asset.ID) {
 			continue
+		}
+		if outside(asset.Path) {
+			left, size, err := e.leaveOnServer(ctx, cfg, dir, asset)
+			freed += size
+			if err != nil {
+				report(asset.Path, err)
+				continue
+			}
+			if left {
+				continue
+			}
+			// Con cambios sin subir o bloqueado aquí: se sigue sincronizando hasta que se suba.
 		}
 		if err := e.reconcileAsset(ctx, cfg, c, dir, p, asset); err != nil {
 			report(asset.Path, err)
@@ -699,11 +711,18 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 
 	// Las carpetas creadas en la web llegan aunque estén vacías.
 	for _, f := range snap.Folders {
+		if outside(f.Path) {
+			continue
+		}
 		if target, err := localPath(dir, f.Path); err == nil {
 			if err := os.MkdirAll(target, 0o750); err != nil {
 				report(f.Path, err)
 			}
 		}
+	}
+
+	if freed > 0 {
+		e.note(ctx, "%s: se liberaron %s en esta PC. Esas carpetas siguen en 3D-Vault", p.Name, formatSize(freed))
 	}
 
 	if err := e.scanNewFiles(ctx, dir, p); err != nil {
@@ -731,15 +750,82 @@ func (e *Engine) cleanTemp(dir string) {
 
 // prepareProgress calcula cuánto falta por bajar, para mostrar el total desde el
 // principio.
-func (e *Engine) prepareProgress(ctx context.Context, snap vault.Snapshot) {
+func (e *Engine) prepareProgress(ctx context.Context, snap vault.Snapshot, outside func(string) bool) {
 	var total int64
 	for _, asset := range snap.Assets {
+		if outside(asset.Path) {
+			continue
+		}
 		rec, found, err := e.store.File(ctx, asset.ID)
 		if err == nil && (!found || rec.SHA256 != asset.FileSHA256) {
 			total += asset.SizeBytes
 		}
 	}
 	e.totalBytes.Add(total)
+}
+
+// outsideOf dice si una ruta está en una de las carpetas que esta PC no sincroniza.
+func outsideOf(excluded []string) func(string) bool {
+	keys := make([]string, len(excluded))
+	for i, f := range excluded {
+		keys[i] = rules.FoldKey(f)
+	}
+	return func(path string) bool {
+		key := rules.FoldKey(path)
+		for _, f := range keys {
+			if key == f || strings.HasPrefix(key, f+"/") {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// leaveOnServer deja en el servidor un archivo de una carpeta que esta PC no
+// sincroniza: si está en la PC sin cambios, se borra de aquí para liberar el disco.
+// left es false si hay trabajo local (cambios sin subir o bloqueado aquí): entonces
+// el archivo se sigue sincronizando hasta que se suba.
+func (e *Engine) leaveOnServer(ctx context.Context, cfg Config, dir string, asset vault.Asset) (left bool, freed int64, err error) {
+	if e.mineHere(cfg, asset.Lock) {
+		return false, 0, nil
+	}
+	rec, known, err := e.store.File(ctx, asset.ID)
+	if err != nil {
+		return false, 0, err
+	}
+	path, prev := asset.Path, (*FileRecord)(nil)
+	if known {
+		path, prev = rec.Path, &rec // si se movió en el servidor, la copia está donde estaba
+	}
+	target, err := localPath(dir, path)
+	if err != nil {
+		return false, 0, err
+	}
+	obs, err := e.observe(target, prev)
+	if err != nil {
+		return false, 0, err
+	}
+	if !obs.stable {
+		e.wakeLater()
+		return true, 0, nil
+	}
+	if obs.exists {
+		if obs.sha != asset.FileSHA256 && (!known || obs.sha != rec.SHA256) {
+			return false, 0, nil
+		}
+		if err := e.chmodWritable(target); err != nil {
+			return false, 0, err
+		}
+		if err := os.Remove(target); err != nil {
+			return false, 0, fmt.Errorf("liberar el archivo: %w", err)
+		}
+		pruneEmptyDirs(filepath.Dir(target), dir)
+		freed = obs.size
+	}
+	if known {
+		err = e.store.DeleteFile(ctx, asset.ID)
+	}
+	return true, freed, err
 }
 
 func (e *Engine) isBusy(assetID int64) bool {

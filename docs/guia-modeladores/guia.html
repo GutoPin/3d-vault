@@ -49,7 +49,7 @@
       <li><b>Bloquea antes de editar.</b> Siempre.</li>
       <li><b>Sube con un comentario que diga qué cambiaste.</b></li>
       <li><b>Libera cuando termines.</b> Si no, nadie más puede trabajar ese archivo.</li>
-      <li><b>No borres carpetas en el Explorador para ganar espacio.</b> Desmarca el proyecto en <b>Proyectos</b>.</li>
+      <li><b>No borres carpetas en el Explorador para ganar espacio.</b> En <b>Proyectos</b>, desmarca el proyecto o pulsa <span class="btn">Carpetas</span> y desmarca las que no uses.</li>
     </ol>
   </div>
   <div class="small">
@@ -83,7 +83,7 @@
   <h3>1.3 Entrar en la app y elegir proyectos</h3>
   <ol>
     <li>Se abre la ventana de 3D-Vault. Escribe tu usuario y contraseña → <span class="btn">Entrar</span>.</li>
-    <li>En <b>Proyectos</b>, marca los proyectos en los que trabajas → <span class="btn">Guardar</span>. Se bajan en segundo plano.</li>
+    <li>En <b>Proyectos</b>, marca los proyectos en los que trabajas → <span class="btn">Guardar</span>. Se bajan en segundo plano. Si uno es muy grande, antes pulsa <span class="btn">Carpetas</span> y deja marcadas solo las que usas.</li>
   </ol>
   <figure><img src="img/entrar.png" style="width:62%"><figcaption>La ventana de la app, la primera vez.</figcaption></figure>
   <figure><img src="img/proyectos.png" style="width:62%"><figcaption>Proyectos: marca los que quieres tener en esta PC.</figcaption></figure>
@@ -91,7 +91,14 @@
 </section>
 
 <section class="page">
-  <h3>1.4 Dónde está la app</h3>
+  <h3>1.4 Elegir carpetas y crear proyectos</h3>
+  <p><b>Solo las carpetas que usas.</b> En <b>Proyectos</b> (o en <b>Archivos</b>, en la fila del proyecto) → <span class="btn">Carpetas</span> → desmarca lo que no usas, por ejemplo los renders → <span class="btn">Guardar</span>. Junto a cada carpeta ves lo que pesa, y abajo cuánto quedará en tu PC. Lo desmarcado no se baja, y si ya estaba se quita en unos segundos. Los archivos con cambios sin subir o bloqueados por ti se quedan hasta que los subas. Cada PC elige las suyas. Si guardas un archivo nuevo en una carpeta desmarcada, al subirlo se quita de tu PC como el resto de esa carpeta: sigue en 3D-Vault.</p>
+  <figure><img src="img/carpetas.png" style="width:62%"><figcaption>Carpetas: desmarca las que no quieres en esta PC.</figcaption></figure>
+  <p><b>Proyecto nuevo.</b> <span class="btn">Nuevo proyecto</span> → escribe el nombre → <span class="btn">Crear</span>. Se crea para todo el equipo y su carpeta aparece en tu PC: pon ahí los archivos y súbelos desde <b>Cambios</b>.</p>
+</section>
+
+<section class="page">
+  <h3>1.5 Dónde está la app</h3>
   <ul>
     <li><b>Junto al reloj de Windows</b> hay un cubo. Su color dice cómo va todo: <b>verde</b> al día, <b>azul</b> subiendo o bajando, <b>naranja</b> cambios sin subir, <b>rojo</b> hay un problema, <b>gris</b> en pausa o sin conectar.</li>
     <li><b>Clic</b> en el cubo abre la ventana. <b>Clic derecho</b>: Abrir 3D-Vault, Abrir la carpeta, Cerrar 3D-Vault.</li>
@@ -102,14 +109,14 @@
     <tr><th style="width:22%">Pantalla</th><th>Para qué</th></tr>
     <tr><td><b>Inicio</b></td><td>Estado y cuánto falta (GB y %), <span class="btn">Sincronizar ahora</span>, <span class="btn">Pausar</span>, <span class="btn">Abrir carpeta</span></td></tr>
     <tr><td><b>Cambios</b></td><td>Lo que hay en tu PC y no en 3D-Vault. Marcas, comentas y subes</td></tr>
-    <tr><td><b>Archivos</b></td><td>Tus <code>.blend</code> en sus carpetas, y quién los edita. Bloquear, liberar y ver versiones. Las texturas y lo demás se ven con la casilla de arriba</td></tr>
-    <tr><td><b>Proyectos</b></td><td>Qué proyectos tener en esta PC</td></tr>
+    <tr><td><b>Archivos</b></td><td>Tus <code>.blend</code> en sus carpetas: quién los edita, cuándo cambiaron y quién los subió. Bloquear, liberar y ver versiones. En la fila del proyecto, cuánto pesa y dónde está en tu PC. Las texturas y lo demás se ven con la casilla de arriba</td></tr>
+    <tr><td><b>Proyectos</b></td><td>Qué proyectos tener en esta PC, qué carpetas de cada uno (<span class="btn">Carpetas</span>) y <span class="btn">Nuevo proyecto</span></td></tr>
     <tr><td><b>Ajustes</b></td><td>La carpeta, el código de Blender, abrir al encender la PC, pausar y cerrar</td></tr>
   </table>
 </section>
 
 <section class="page">
-  <h3>1.5 Conectar Blender</h3>
+  <h3>1.6 Conectar Blender</h3>
   <ol>
     <li>En la web, <b>Mi repositorio 3D</b> → <span class="btn">Complemento de Blender</span>. Baja un <code>.zip</code>. <b>No lo descomprimas.</b></li>
     <li>Abre Blender → <b>Editar → Preferencias → Complementos</b> (<i>Edit → Preferences → Add-ons</i>).</li>
@@ -134,7 +141,7 @@
     <li>En <b>¿Qué cambiaste?</b> escribe lo que hiciste. Deja marcado <b>Liberar los bloqueos al terminar</b> si ya acabaste.</li>
     <li><span class="btn">Subir 1 archivo</span>. Espera el aviso de que se subió.</li>
   </ol>
-  <figure><img src="img/archivos.png" style="width:60%"><figcaption>Archivos: un archivo que editas tú.</figcaption></figure>
+  <figure><img src="img/archivos.png" style="width:60%"><figcaption>Archivos: arriba, cuánto pesa el proyecto y dónde está; en cada archivo, cuándo cambió y quién.</figcaption></figure>
   <figure><img src="img/cambios.png" style="width:60%"><figcaption>Cambios: marca qué subir, escribe qué cambiaste y sube.</figcaption></figure>
   <p>Si olvidaste bloquear y nadie más lo tenía, al subir la app lo bloquea un momento y lo libera. Si otro lo tiene, o subió una versión más nueva, no te deja: avísale.</p>
 </section>
@@ -242,7 +249,7 @@
     <tr><td>Actualizar la app</td><td>Baja el <code>3D-Vault.exe</code> nuevo de Mi repositorio 3D y ábrelo. Reemplaza al anterior.</td></tr>
     <tr><td>"Bloqueado por …" al subir</td><td>No era tuyo el bloqueo. Pide que lo liberen.</td></tr>
     <tr><td>Blender: "no tiene permiso para conectarse"</td><td>Preferencias → Sistema → Red → <b>Permitir acceso en línea</b>.</td></tr>
-    <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo en la app (paso 1.5).</td></tr>
+    <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo en la app (paso 1.6).</td></tr>
     <tr><td>Blender: "Este archivo no está en la carpeta de un proyecto"</td><td>Abriste una copia de otro lado. Abre el de tu carpeta de 3D-Vault.</td></tr>
     <tr><td>Texturas rosas</td><td>Quien subió el archivo copia la imagen a la carpeta del proyecto, en Blender <b>Archivo → Datos externos → Buscar archivos faltantes</b> y <b>Hacer relativas las rutas</b> (<i>File → External Data → Find Missing Files</i> y <i>Make Paths Relative</i>), y sube de nuevo.</td></tr>
     <tr><td>Nada de lo anterior</td><td>Avisa al administrador con el mensaje exacto (una foto de la pantalla sirve).</td></tr>

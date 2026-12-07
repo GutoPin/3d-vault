@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"errors"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -471,5 +472,84 @@ func TestProgressCountsWhatWasAlreadyThere(t *testing.T) {
 	}
 	if end := b.e.CurrentStatus(ctx); end.TotalBytes != 0 || end.DoneBytes != 0 {
 		t.Fatalf("al terminar = %+v", end)
+	}
+}
+
+// Una carpeta sin marcar se queda en el servidor: lo que ya estaba se quita de la
+// PC salvo el trabajo sin subir, sin conflictos ni avisos de borrado.
+func TestExcludedFoldersStayOnServer(t *testing.T) {
+	ctx := t.Context()
+	s := newServer(t)
+	a := newPC(t, s, "juan")
+	files := map[string][]byte{"Render/final.blend": random(30_000), "Render/sub/editado.blend": random(20_000), "Render/bloqueado.blend": random(15_000), "Escenas/e.blend": random(10_000)}
+	for path, data := range files {
+		a.write(path, data)
+		if _, err := a.e.AddNew(ctx, s.project.ID, path, "Primera versión"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := newPC(t, s, "ana")
+	b.write("Render/sub/editado.blend", []byte("trabajo sin subir"))
+	b.sync()
+	if _, err := b.e.Lock(ctx, b.file("Render/bloqueado.blend").AssetID, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := b.e.SetExcluded(ctx, s.project.ID, []string{"render"}); err != nil {
+		t.Fatal(err)
+	}
+	b.sync()
+	if _, err := os.Stat(b.path("Render/final.blend")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("final.blend sigue en la PC: %v", err)
+	}
+	if string(b.read("Render/sub/editado.blend")) != "trabajo sin subir" || b.file("Render/sub/editado.blend").Status != StatusChanged {
+		t.Fatal("el trabajo sin subir no debe tocarse")
+	}
+	if !bytes.Equal(b.read("Render/bloqueado.blend"), files["Render/bloqueado.blend"]) || !b.file("Render/bloqueado.blend").LockedHere {
+		t.Fatal("lo bloqueado aquí debe quedarse")
+	}
+	views, _ := b.e.Files(ctx)
+	for _, f := range views {
+		if f.Path == "Render/final.blend" || f.Status == StatusMissing {
+			t.Fatalf("archivo que no debería verse: %+v", f)
+		}
+	}
+	if news := b.e.NewFiles(); len(news) != 0 {
+		t.Fatalf("archivos nuevos = %+v", news)
+	}
+	if conflicts, _ := b.e.Conflicts(ctx); len(conflicts) != 0 {
+		t.Fatalf("conflictos = %+v", conflicts)
+	}
+
+	for path, n := range map[string]int{"Render/nuevo.blend": 5_000, "Escenas/otra.blend": 7_000} {
+		a.write(path, random(n))
+		if _, err := a.e.AddNew(ctx, s.project.ID, path, "Otra"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var seen Status
+	b.e.http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/download") {
+			seen = b.e.CurrentStatus(ctx)
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	b.sync()
+	if seen.TotalBytes != 7_000 {
+		t.Fatalf("el avance debe contar solo lo que se baja: %+v", seen)
+	}
+	if _, err := os.Stat(b.path("Render/nuevo.blend")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("se bajó un archivo de una carpeta sin marcar")
+	}
+	if p, _ := b.e.Projects(ctx); len(p) != 1 || len(p[0].Excluded) != 1 || p[0].Dir != filepath.Join(b.root, "Mina") {
+		t.Fatalf("proyecto = %+v", p)
+	}
+
+	if err := b.e.SetExcluded(ctx, s.project.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.sync()
+	if !bytes.Equal(b.read("Render/final.blend"), files["Render/final.blend"]) || len(b.read("Render/nuevo.blend")) != 5_000 {
+		t.Fatal("al volver a marcar la carpeta no se bajó")
 	}
 }

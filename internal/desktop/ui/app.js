@@ -1,6 +1,7 @@
 // Ventana de 3D-Vault en esta PC. Lee el estado de la app cada segundo y medio y
 // llama a la API local; todo el trabajo lo hace el motor en Go.
 import { toast, ask, icon } from '/static/ui.js';
+import { folderTree, keyOf, underAny } from '/static/sync/engine.js';
 
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 1500;
@@ -25,6 +26,8 @@ function formatBytes(n) {
 }
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+const dateOf = (iso) => new Date(iso).toLocaleString('es', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const known = (iso) => iso && !iso.startsWith('0001');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 async function post(name, body = {}) {
@@ -300,7 +303,7 @@ function buildTree(files) {
     const node = [f.ProjectName, ...parts.slice(0, -1)].reduce((parent, name) => {
       parent.count++;
       const key = `${parent.key}/${name.toLowerCase()}`;
-      if (!parent.folders.has(key)) parent.folders.set(key, { key, name, folders: new Map(), files: [], count: 0 });
+      if (!parent.folders.has(key)) parent.folders.set(key, { key, name, folders: new Map(), files: [], count: 0, project: parent === root ? f.ProjectID : 0 });
       return parent.folders.get(key);
     }, root);
     node.count++;
@@ -323,14 +326,20 @@ function folderItems(node, depth, searching) {
 
 function folderItem(node, parent, depth, searching) {
   const list = el('ul', { class: 'file-tree' });
+  // En la fila del proyecto: dónde está en esta PC y cuánto ocupa.
+  const p = node.project ? state.Projects.find((x) => x.ID === node.project) : null;
   const box = el('details', { open: isOpen(node, parent, depth, searching) },
-    el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name), el('span', { class: 'meta' }, String(node.count))), list);
+    el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name),
+      p && el('span', { class: 'meta project-where', title: p.Dir }, `${formatBytes(p.LocalBytes)} · ${p.Dir}`),
+      el('span', { class: 'meta' }, String(node.count)),
+      p && el('button', { class: 'btn ghost', type: 'button', 'data-act': 'folders', 'data-id': p.ID, 'data-focus': `c${p.ID}` }, icon('folder'), 'Carpetas')), list);
   // Lo de una carpeta cerrada se dibuja al abrirla: puede haber miles de archivos.
   const fill = () => { if (box.open && !list.childElementCount) list.append(...folderItems(node, depth + 1, searching)); };
   fill();
   // No en 'toggle': llega tarde, y si la lista se redibuja antes, el clic se pierde.
   box.firstChild.addEventListener('click', (e) => {
     e.preventDefault();
+    if (e.target.closest('button')) return; // el botón Carpetas no abre ni cierra
     box.open = !box.open;
     if (!searching) openFolders.set(node.key, box.open);
     fill();
@@ -343,7 +352,8 @@ function fileItem(f, name) {
   return el('li', { class: 'file-row' },
     el('div', { class: 'change-main' },
       el('p', { class: 'change-path' }, name),
-      el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · v${f.LocalVersion || f.HeadVersion} · ${formatBytes(f.SizeBytes)}`)),
+      el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · v${f.LocalVersion || f.HeadVersion} · ${formatBytes(f.SizeBytes)}`,
+        known(f.UpdatedAt) && ` · modificado ${dateOf(f.UpdatedAt)}${f.UploadedBy ? ` por ${f.UploadedBy}` : ''}`)),
     el('div', { class: 'row-actions' },
       !f.Lock && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Bloquear ${f.Path}` }, icon('lock'), 'Bloquear'),
       f.LockedHere && el('button', { class: 'btn', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'data-changed': f.Status === 'changed' || undefined, 'aria-label': `Liberar ${f.Path}` }, icon('lock-open'), 'Liberar'),
@@ -358,7 +368,7 @@ function renderFiles(s) {
   // Lo que bloqueaste tú se ve siempre, para poder liberarlo.
   const listed = (s.Files || []).filter((f) => everything || /\.blend$/i.test(f.Path) || f.LockedHere || f.LockedElsewhere);
   const files = listed.filter((f) => !q || f.Path.toLowerCase().includes(q));
-  if (!changed('files', [files, q, everything])) return;
+  if (!changed('files', [files, q, everything, s.Projects])) return;
   $('files-sub').textContent = `${plural(listed.length, 'archivo', 'archivos')}${everything ? '' : ' .blend'} en esta PC. Bloquea un archivo antes de editarlo: así nadie más lo cambia a la vez.`;
   if (!files.length) {
     $('files').replaceChildren(el('div', { class: 'empty' }, (s.Files || []).length ? 'Ningún archivo coincide.' : 'Elige un proyecto en Proyectos para bajar sus archivos.'));
@@ -379,7 +389,12 @@ function renderProjects(s) {
   const list = s.Projects || [];
   $('projects').replaceChildren(...(list.length
     ? list.map((p) => el('li', {}, el('label', { class: 'check project-pick' },
-      el('input', { type: 'checkbox', value: p.ID, checked: p.Selected }), icon('folder'), p.Name)))
+      el('input', { type: 'checkbox', value: p.ID, checked: p.Selected }), icon('folder'),
+      el('span', {}, p.Name, el('span', { class: 'meta' }, [
+        p.Selected ? `${formatBytes(p.LocalBytes)} en ${p.Dir}` : 'No está en esta PC',
+        p.Excluded?.length ? ` · ${plural(p.Excluded.length, 'carpeta', 'carpetas')} sin sincronizar` : '',
+      ].join('')))),
+      el('button', { class: 'btn', type: 'button', 'data-act': 'folders', 'data-id': p.ID }, icon('folder'), 'Carpetas')))
     : [el('li', { class: 'empty' }, 'No tienes proyectos. Pide que te den acceso a uno.')]));
 }
 $('projects').addEventListener('change', () => { projectsDirty = true; });
@@ -392,6 +407,100 @@ $('projects-form').addEventListener('submit', async (e) => {
     render();
   }
 });
+
+// ---------- carpetas que se sincronizan en esta PC ----------
+
+// chooseFolders muestra el árbol de carpetas del proyecto en el servidor y guarda
+// las que esta PC no sincroniza. Es el mismo árbol que en la web.
+async function chooseFolders(button, projectId) {
+  let data;
+  if (!await run(button, async () => { data = await post('folders', { ProjectID: projectId }); })) return;
+  const project = state.Projects.find((p) => p.ID === projectId);
+  const tree = folderTree(data.snapshot);
+  if (!tree.children.length) {
+    toast('Este proyecto todavía no tiene carpetas: se baja entero.');
+    return;
+  }
+  const excluded = (data.excluded || []).map(keyOf);
+  const checked = new Map();
+  const parent = new Map();
+  const all = [];
+  const visit = (n, up) => {
+    for (const c of n.children) {
+      checked.set(c.key, !underAny(c.path, excluded));
+      parent.set(c.key, up);
+      all.push(c);
+      visit(c, c);
+    }
+  };
+  visit(tree, null);
+  const below = (n) => n.children.flatMap((c) => [c, ...below(c)]);
+
+  const boxes = new Map();
+  const draw = () => {
+    for (const n of all) {
+      const box = boxes.get(n.key);
+      const mixed = checked.get(n.key) && below(n).some((c) => !checked.get(c.key));
+      box.checked = checked.get(n.key) && !mixed;
+      box.indeterminate = mixed;
+    }
+    // Se guardan solo las carpetas sin marcar cuya carpeta de arriba sí lo está.
+    const out = all.filter((n) => !checked.get(n.key) && (!parent.get(n.key) || checked.get(parent.get(n.key).key)));
+    const left = tree.bytes - out.reduce((sum, n) => sum + n.bytes, 0);
+    $('folders-total').textContent = `En esta PC: ${formatBytes(left)} de ${formatBytes(tree.bytes)}.`;
+    const every = all.every((n) => checked.get(n.key));
+    $('folders-all').checked = every;
+    $('folders-all').indeterminate = !every && all.some((n) => checked.get(n.key));
+    return out;
+  };
+  const branch = (n) => {
+    const box = el('input', { type: 'checkbox', 'aria-label': n.path });
+    box.addEventListener('change', () => {
+      for (const c of [n, ...below(n)]) checked.set(c.key, box.checked);
+      // Marcar una subcarpeta marca también las que la contienen.
+      if (box.checked) for (let up = parent.get(n.key); up; up = parent.get(up.key)) checked.set(up.key, true);
+      draw();
+    });
+    boxes.set(n.key, box);
+    const label = el('span', { class: 'folder-line' }, box, el('span', { class: 'folder-name' }, n.name),
+      el('span', { class: 'sub' }, `${formatBytes(n.bytes)} · ${plural(n.files, 'archivo', 'archivos')}`));
+    if (!n.children.length) return el('li', {}, label);
+    return el('li', {}, el('details', { open: n.path.split('/').length < 2 }, el('summary', {}, label), el('ul', {}, ...n.children.map(branch))));
+  };
+  $('folders-tree').replaceChildren(el('ul', {}, ...tree.children.map(branch)));
+  $('folders-all').onchange = () => {
+    for (const n of all) checked.set(n.key, $('folders-all').checked);
+    draw();
+  };
+  draw();
+
+  $('folders-title').textContent = `${project?.Name || 'Proyecto'}: carpetas que se sincronizan`;
+  const dialog = $('folders-dialog');
+  dialog.returnValue = '';
+  dialog.showModal();
+  await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+  if (dialog.returnValue !== 'ok') return;
+  const out = draw();
+  await run(button, () => post('exclude', { ProjectID: projectId, Folders: out.map((n) => n.path) }),
+    out.length ? 'Guardado. Las carpetas sin marcar se quitan de esta PC en unos segundos.' : 'Guardado. Se sincronizan todas las carpetas.');
+}
+
+async function createProject() {
+  const dialog = $('create-dialog');
+  $('create-name').value = '';
+  dialog.returnValue = '';
+  dialog.showModal();
+  await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+  const name = $('create-name').value.trim();
+  if (dialog.returnValue !== 'ok' || !name) return;
+  let created;
+  if (await run(null, async () => { created = await post('create', { Name: name }); })) {
+    toast(`Proyecto ${created.Name} creado. Su carpeta ya está en esta PC.`);
+    drawn.projects = null;
+    projectsDirty = false;
+    render();
+  }
+}
 
 // ---------- ajustes ----------
 
@@ -454,6 +563,8 @@ const ACTIONS = {
     }
   },
   move: (b) => run(b, () => post('move', { AssetID: Number(b.dataset.id), NewPath: b.dataset.path }), 'Movido también en 3D-Vault.'),
+  folders: (b) => chooseFolders(b, Number(b.dataset.id)),
+  create: () => createProject(),
   blender: (b) => run(b, async () => {
     const { code } = await post('blender');
     $('blender-code').value = code;

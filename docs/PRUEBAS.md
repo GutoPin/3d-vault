@@ -42,6 +42,9 @@ La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa l
 | Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
 | Mira **Inicio** mientras baja | Porcentaje y GB (`32 % · 3,2 GB de 10,0 GB`) que avanzan dentro de un mismo archivo grande |
 | Mira **Archivos** | Carpetas como en la web, solo `.blend`. **Bloquear** y **Liberar** en cada fila; el reloj abre el historial en el navegador; la casilla muestra las texturas |
+| **Proyectos** → **Carpetas** en un proyecto → desmarca una carpeta → **Guardar** | Sus archivos se quitan de la PC salvo los que tienen cambios sin subir; no aparecen en **Cambios** ni como borrados. Al marcarla otra vez vuelven a bajar |
+| En **Archivos**, mira la fila del proyecto y la de un archivo | El proyecto dice cuánto pesa y su carpeta (`C:\Users\...\3D-Vault\...`); cada archivo, **modificado** con fecha y quién |
+| **Nuevo proyecto** → nombre → **Crear** | Aparece en la web para todos y su carpeta se crea en la PC |
 | Borra en la web un proyecto que no uses | Desaparece de **Proyectos** en la app; su carpeta local, si existía, queda igual |
 | Cierra la ventana | El cubo sigue junto al reloj. Clic lo vuelve a abrir; clic derecho muestra **Abrir 3D-Vault**, **Abrir la carpeta** y **Cerrar 3D-Vault** |
 | Copia un `.blend` en la carpeta del proyecto | **Cambios** lo muestra como **Nuevo**; el cubo se pone naranja |

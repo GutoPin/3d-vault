@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -102,6 +103,10 @@ type Project struct {
 	ID       int64
 	Name     string
 	Selected bool
+	// Lo que sigue no se guarda: lo completa Engine.Projects para la ventana.
+	Dir        string   // su carpeta en esta PC
+	LocalBytes int64    // lo que ocupan aquí sus archivos
+	Excluded   []string // carpetas que esta PC no sincroniza
 }
 
 // FileRecord es lo que esta PC sabe de un archivo.
@@ -272,7 +277,42 @@ func (s *Store) ForgetProject(ctx context.Context, id int64) error {
 			return fmt.Errorf("olvidar proyecto: %w", err)
 		}
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, excludedKey(id)); err != nil {
+		return fmt.Errorf("olvidar proyecto: %w", err)
+	}
 	return tx.Commit()
+}
+
+func excludedKey(projectID int64) string { return "excluidas:" + strconv.FormatInt(projectID, 10) }
+
+// Excluded devuelve las carpetas del proyecto que esta PC no sincroniza.
+func (s *Store) Excluded(ctx context.Context, projectID int64) ([]string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, excludedKey(projectID)).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return []string{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("leer las carpetas elegidas: %w", err)
+	}
+	var paths []string
+	if err := json.Unmarshal([]byte(value), &paths); err != nil {
+		return nil, fmt.Errorf("leer las carpetas elegidas: %w", err)
+	}
+	return paths, nil
+}
+
+// SetExcluded guarda las carpetas del proyecto que esta PC no sincroniza.
+func (s *Store) SetExcluded(ctx context.Context, projectID int64, paths []string) error {
+	value, err := json.Marshal(paths)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings(key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, excludedKey(projectID), string(value)); err != nil {
+		return fmt.Errorf("guardar las carpetas elegidas: %w", err)
+	}
+	return nil
 }
 
 // SetSelected elige o deja de elegir un proyecto.

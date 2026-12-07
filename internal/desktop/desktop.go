@@ -66,6 +66,7 @@ func New(o Options) http.Handler {
 		"sync": h.sync, "pause": h.pause, "lock": h.lock, "unlock": h.unlock, "upload": h.upload,
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
 		"history": h.history, "autostart": h.autostart, "quit": h.quit, "blender": h.blender,
+		"folders": h.folders, "exclude": h.exclude, "create": h.create,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -166,11 +167,12 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 
 // request es el cuerpo de cualquier acción; cada una usa sus campos.
 type request struct {
-	Server, Username, Password, Root, Comment, Path, NewPath string
-	AssetID, ProjectID, ConflictID                           int64
-	Selected                                                 []int64
-	Items                                                    []uploadItem
-	Paused, Takeover, Release, Enabled                       bool
+	Server, Username, Password, Root, Comment, Path, NewPath, Name string
+	AssetID, ProjectID, ConflictID                                 int64
+	Selected                                                       []int64
+	Folders                                                        []string
+	Items                                                          []uploadItem
+	Paused, Takeover, Release, Enabled                             bool
 }
 
 type uploadItem struct {
@@ -292,6 +294,32 @@ func (h *handler) history(ctx context.Context, req request) (any, error) {
 		return nil, err
 	}
 	return nil, agent.OpenURL(fmt.Sprintf("%s/assets/%d#historial", cfg.Server, req.AssetID))
+}
+
+// folders devuelve lo que hay en el servidor de un proyecto y las carpetas que esta
+// PC no sincroniza, para elegirlas.
+func (h *handler) folders(ctx context.Context, req request) (any, error) {
+	snap, err := h.Engine.ProjectSnapshot(ctx, req.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	projects, err := h.Engine.Projects(ctx)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(projects, func(p agent.Project) bool { return p.ID == req.ProjectID })
+	if i < 0 {
+		return nil, errors.New("ese proyecto ya no está en la lista")
+	}
+	return map[string]any{"snapshot": snap, "excluded": projects[i].Excluded}, nil
+}
+
+func (h *handler) exclude(ctx context.Context, req request) (any, error) {
+	return nil, h.Engine.SetExcluded(ctx, req.ProjectID, req.Folders)
+}
+
+func (h *handler) create(ctx context.Context, req request) (any, error) {
+	return h.Engine.CreateProject(ctx, req.Name)
 }
 
 func (h *handler) autostart(_ context.Context, req request) (any, error) {

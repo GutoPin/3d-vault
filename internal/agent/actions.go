@@ -44,7 +44,10 @@ type FileView struct {
 	HeadVersion  int64
 	SizeBytes    int64
 	Status       string
-	Lock         *rules.Lock
+	// UpdatedAt y UploadedBy son de la última versión en el servidor.
+	UpdatedAt  time.Time
+	UploadedBy string
+	Lock       *rules.Lock
 	// LockedHere: bloqueado por este usuario en esta PC.
 	LockedHere bool
 	// LockedElsewhere: bloqueado por este usuario en otra PC.
@@ -85,10 +88,18 @@ func (e *Engine) Files(ctx context.Context) ([]FileView, error) {
 		if err != nil {
 			continue
 		}
+		excluded, err := e.store.Excluded(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		outside := outsideOf(excluded)
 		seen := make(map[int64]bool)
 		if hasSnapshot {
 			for _, asset := range snap.Assets {
 				seen[asset.ID] = true
+				if _, here := byID[asset.ID]; !here && outside(asset.Path) {
+					continue // se queda en el servidor
+				}
 				views = append(views, e.viewOf(cfg, p, dir, asset, byID))
 			}
 		}
@@ -123,6 +134,8 @@ func (e *Engine) viewOf(cfg Config, p Project, dir string, asset vault.Asset, re
 		LocalPath:   filepath.Join(dir, filepath.FromSlash(asset.Path)),
 		HeadVersion: asset.HeadVersion,
 		SizeBytes:   asset.SizeBytes,
+		UpdatedAt:   asset.UpdatedAt,
+		UploadedBy:  asset.UploadedBy,
 		Lock:        asset.Lock,
 		Busy:        e.isBusy(asset.ID),
 	}
@@ -620,7 +633,75 @@ func (e *Engine) SetProjectSelection(ctx context.Context, selected []int64) erro
 func (e *Engine) Config(ctx context.Context) (Config, error) { return e.store.LoadConfig(ctx) }
 
 // Projects devuelve los proyectos conocidos, sin consultar el servidor.
-func (e *Engine) Projects(ctx context.Context) ([]Project, error) { return e.store.Projects(ctx) }
+func (e *Engine) Projects(ctx context.Context) ([]Project, error) {
+	cfg, err := e.store.LoadConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	projects, err := e.store.Projects(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range projects {
+		p := &projects[i]
+		p.Dir, _ = projectDir(cfg, p.Name)
+		if p.Excluded, err = e.store.Excluded(ctx, p.ID); err != nil {
+			return nil, err
+		}
+		records, err := e.store.Files(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range records {
+			if rec.Status != StatusMissing {
+				p.LocalBytes += rec.Size
+			}
+		}
+	}
+	return projects, nil
+}
+
+// SetExcluded guarda las carpetas de un proyecto que esta PC no sincroniza. La
+// próxima pasada libera las que ya estaban aquí, salvo el trabajo sin subir.
+func (e *Engine) SetExcluded(ctx context.Context, projectID int64, folders []string) error {
+	clean := make([]string, 0, len(folders))
+	for _, f := range folders {
+		parsed, err := rules.NormalizePath(f)
+		if err != nil {
+			return err
+		}
+		clean = append(clean, parsed.Clean)
+	}
+	if err := e.store.SetExcluded(ctx, projectID, clean); err != nil {
+		return err
+	}
+	e.Wake()
+	return nil
+}
+
+// CreateProject crea un proyecto en 3D-Vault y lo elige en esta PC.
+func (e *Engine) CreateProject(ctx context.Context, name string) (Project, error) {
+	cfg, c, err := e.clientFor(ctx)
+	if err != nil {
+		return Project{}, err
+	}
+	if _, err := projectDir(cfg, strings.TrimSpace(name)); err != nil {
+		return Project{}, errors.New("El nombre no puede tener «/» ni caracteres que Windows no acepta en una carpeta.")
+	}
+	created, err := c.CreateProject(ctx, name, "")
+	if err != nil {
+		return Project{}, err
+	}
+	if _, err := e.RefreshProjects(ctx); err != nil {
+		return Project{}, err
+	}
+	if err := e.store.SetSelected(ctx, created.ID, true); err != nil {
+		return Project{}, err
+	}
+	e.Reconnect()
+	e.Wake()
+	return Project{ID: created.ID, Name: created.Name, Selected: true}, nil
+}
 
 // Conflicts devuelve las copias apartadas que el usuario aún no revisó.
 func (e *Engine) Conflicts(ctx context.Context) ([]Conflict, error) { return e.store.Conflicts(ctx) }

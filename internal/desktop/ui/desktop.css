@@ -62,8 +62,14 @@ main#main { padding: 28px 32px 48px; max-width: 980px; width: 100%; }
 .commit .btn { justify-self: start; }
 
 .project-list { list-style: none; display: grid; gap: 4px; margin-bottom: 16px; }
-.project-pick { padding: 10px 8px; border-radius: 8px; font-weight: 500; }
-.project-pick:hover { background: var(--raised); }
+.project-list > li { display: flex; align-items: center; gap: 12px; padding-right: 8px; border-radius: 8px; }
+.project-list > li:hover { background: var(--raised); }
+.project-pick { flex: 1; min-width: 0; padding: 10px 8px; font-weight: 500; }
+.project-pick .meta { display: block; font-weight: 400; overflow-wrap: anywhere; }
+.title-actions { display: flex; gap: 8px; align-items: center; }
+.title-actions .btn, .project-list .btn, .file-tree summary .btn { white-space: nowrap; }
+.file-tree summary .project-where { margin-left: 12px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-tree summary .project-where + .meta { margin-left: auto; }
 .project-pick input { width: 18px; height: 18px; }
 
 .settings { display: grid; gap: 16px; margin-bottom: var(--gap); }
@@ -89,6 +95,10 @@ main.login { display: grid; place-items: center; min-height: 100svh; padding: 24
   main#main { padding: 20px 16px 40px; }
   .change-list > li, .file-row { flex-wrap: wrap; }
   .file-tree .file-tree { padding-left: 12px; }
+  .file-tree summary .project-where { display: none; }
 }
 .code-row { display: flex; gap: 8px; } .code-row .input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 .settings h2 { font-size: var(--fs-section); font-weight: 600; }
+.create-dialog form { display: grid; gap: 12px; }
+.create-dialog h2, .folders-dialog h2 { margin: 0; }
+.file-tree summary .file-name { white-space: nowrap; }

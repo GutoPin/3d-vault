@@ -225,6 +225,33 @@ const run = async () => {
   await a.page.uncheck('#all-files');
   await a.page.locator('.file-row', { hasText: 'ESCENA_2.blend' }).locator('[data-act=history]').click();
   await waitFor('el historial en el navegador', () => existsSync(a.opened) && /\/assets\/\d+#historial$/.test(readFileSync(a.opened, 'utf8')));
+  // Cada archivo dice cuándo cambió y quién; el proyecto, dónde está y cuánto pesa.
+  assert.match(await a.page.locator('.file-row', { hasText: 'ESCENA_2.blend' }).textContent(), /modificado \d+ .* por Guto/i);
+  assert.ok((await a.page.locator('#files summary', { hasText: 'Camiones' }).textContent()).includes(join(a.root, 'Camiones')));
+
+  // B elige no tener la carpeta escenas: se quita de su PC y lo demás sigue.
+  await syncUntil(b, 'B recibe las escenas', () => existsSync(b.file('escenas/ESCENA_2.blend')));
+  await b.page.goto(b.page.url().replace(/#.*$/, '') + '#proyectos');
+  await b.page.locator('#projects li', { hasText: 'Camiones' }).locator('[data-act=folders]').click();
+  await b.page.waitForSelector('#folders-dialog[open]');
+  await b.page.uncheck('#folders-tree input[aria-label="escenas"]');
+  assert.match(await b.page.textContent('#folders-total'), /En esta PC: .* de /);
+  await shot(b.page, 'carpetas');
+  await b.page.click('#folders-dialog [value=ok]');
+  await toast(b.page, /Guardado/);
+  await syncUntil(b, 'B libera las escenas', () => !existsSync(b.file('escenas/ESCENA_2.blend')));
+  assert.ok(existsSync(b.file('modelos/camion.blend')));
+  await waitFor('B ve la carpeta sin sincronizar', async () => /1 carpeta sin sincronizar/.test(await b.page.textContent('#projects')));
+
+  // B, que no es administradora, crea un proyecto desde la app y le llega su carpeta.
+  await b.page.goto(b.page.url().replace(/#.*$/, '') + '#proyectos');
+  await b.page.click('[data-view=proyectos] [data-act=create]');
+  await b.page.fill('#create-name', 'Planta');
+  await b.page.click('#create-dialog [value=ok]');
+  await toast(b.page, /Proyecto Planta creado/);
+  await waitFor('la carpeta del proyecto nuevo', () => existsSync(join(b.root, 'Planta')));
+  await b.page.locator('#projects li', { hasText: 'Planta' }).locator('[data-act=folders]').click();
+  await toast(b.page, /todavía no tiene carpetas/);
 
   await a.page.goto(a.page.url().replace(/#.*$/, '') + '#inicio');
   await shot(a.page, 'inicio');

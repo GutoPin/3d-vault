@@ -46,14 +46,16 @@
 
     <section data-view="archivos" hidden>
       <div class="title-row"><div><h1>Archivos</h1><p class="sub" id="files-sub"></p></div>
-        <input class="input" type="search" id="filter" placeholder="Buscar archivo" aria-label="Buscar archivo"></div>
+        <div class="title-actions"><input class="input" type="search" id="filter" placeholder="Buscar archivo" aria-label="Buscar archivo">
+        <button class="btn" type="button" data-act="create"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>Nuevo proyecto</button></div></div>
       <label class="check all-files"><input type="checkbox" id="all-files"> Ver también texturas, FBX y otros</label>
       <div id="files"></div>
     </section>
 
     <section data-view="proyectos" hidden>
-      <div class="title-row"><div><h1>Proyectos</h1><p class="sub">Marca los que quieres tener en esta PC. Se bajan enteros.</p></div>
-        <button class="btn" type="button" data-act="refresh"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"></use></svg>Actualizar lista</button></div>
+      <div class="title-row"><div><h1>Proyectos</h1><p class="sub">Marca los que quieres tener en esta PC. Con «Carpetas» eliges qué partes de cada uno se bajan.</p></div>
+        <div class="title-actions"><button class="btn" type="button" data-act="refresh"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"></use></svg>Actualizar lista</button>
+        <button class="btn" type="button" data-act="create"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>Nuevo proyecto</button></div></div>
       <form class="panel" id="projects-form">
         <ul class="project-list" id="projects"></ul>
         <div class="form-foot"><button class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#check"></use></svg>Guardar</button></div>
@@ -96,6 +98,31 @@
     <button class="btn primary big" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#log-in"></use></svg>Entrar</button>
   </form>
 </main>
+<dialog id="folders-dialog" class="panel folders-dialog" aria-labelledby="folders-title">
+  <form method="dialog">
+    <h2 id="folders-title">Elige las carpetas para sincronizar</h2>
+    <p class="sub">Las carpetas sin marcar se quedan en 3D-Vault y no se bajan a esta PC. Si ya las tenías, se quitan de esta PC para liberar espacio. Los archivos con cambios sin subir o bloqueados por ti se quedan hasta que los subas. Cada PC elige las suyas.</p>
+    <label class="check folders-all"><input type="checkbox" id="folders-all"> Seleccionar todo</label>
+    <div class="folders-tree" id="folders-tree"></div>
+    <p class="folders-total" id="folders-total" role="status"></p>
+    <div class="form-foot">
+      <button class="btn ghost" type="submit" value="">Cancelar</button>
+      <button class="btn primary" type="submit" value="ok">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="create-dialog" class="panel create-dialog" aria-labelledby="create-title">
+  <form method="dialog">
+    <h2 id="create-title">Nuevo proyecto</h2>
+    <div class="field"><label for="create-name">Nombre</label><input class="input" id="create-name" maxlength="120" autocomplete="off"></div>
+    <p class="hint">Se crea en 3D-Vault para todo el equipo y se baja a esta PC. Luego pon sus archivos en su carpeta y súbelos desde Cambios.</p>
+    <div class="form-foot">
+      <button class="btn ghost" type="submit" value="">Cancelar</button>
+      <button class="btn primary" type="submit" value="ok">Crear</button>
+    </div>
+  </form>
+</dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
 </html>
