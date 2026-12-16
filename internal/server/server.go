@@ -78,8 +78,10 @@ type Server struct {
 	lowDisk         func(free, total int64) bool
 	disk            diskCache
 	desktopPath     string
-	pending         pendingStore
-	clients         clientSeen
+	// desktopVersion: el SHA-256 de la app de escritorio, calculado al arrancar.
+	desktopVersion string
+	pending        pendingStore
+	clients        clientSeen
 }
 
 // New devuelve el manejador HTTP completo.
@@ -104,6 +106,7 @@ func New(cfg Config) (http.Handler, error) {
 		backups:         cfg.Backups,
 		lowDisk:         cfg.LowDisk,
 		desktopPath:     cfg.DesktopApp,
+		desktopVersion:  desktopVersionOf(cfg.DesktopApp),
 	}
 	if s.lowDisk == nil {
 		s.lowDisk = defaultLowDisk

@@ -3,12 +3,12 @@
 <div class="title-row">
   <div>
     <h1>Versiones</h1>
-    <p class="sub">Qué versión de Mi repositorio 3D y del complemento de Blender usa cada PC, según la última vez que habló con el servidor. La versión actual es <code>{{$d.WebVersion}}</code> para Mi repositorio 3D y <code>{{$d.BlenderVersion}}</code> para el complemento.</p>
+    <p class="sub">Qué versión de Mi repositorio 3D, del complemento de Blender y de la app de escritorio usa cada PC, según la última vez que habló con el servidor. La versión actual es <code>{{$d.WebVersion}}</code> para Mi repositorio 3D, <code>{{$d.BlenderVersion}}</code> para el complemento{{if $d.DesktopVersion}} y <code>{{$d.DesktopVersion}}</code> para la app de escritorio{{end}}.</p>
   </div>
   <a class="btn" href="/admin/versiones" data-tip="Vuelve a leer la lista. Cada PC avisa su versión al usarla">Comprobar de nuevo</a>
 </div>
 
-{{if $d.Outdated}}<p class="notice" role="status">{{plural $d.Outdated "programa desactualizado" "programas desactualizados"}}. Mi repositorio 3D se actualiza sola al recargar la página. El complemento de Blender hay que instalarlo de nuevo una vez: después se actualiza con un botón desde Blender.</p>
+{{if $d.Outdated}}<p class="notice" role="status">{{plural $d.Outdated "programa desactualizado" "programas desactualizados"}}. Mi repositorio 3D se actualiza sola al recargar la página. El complemento de Blender hay que instalarlo de nuevo una vez: después se actualiza con un botón desde Blender. La app de escritorio se actualiza sola desde la versión con actualización automática; una más vieja hay que bajarla de nuevo en esa PC.</p>
 {{else if $d.Clients}}<p class="notice ok" role="status">Todas las PCs tienen la última versión.</p>{{end}}
 
 <div class="ledger-head">

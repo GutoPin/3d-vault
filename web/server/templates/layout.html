@@ -11,7 +11,7 @@
         <td data-label="PC:">{{.PC}}</td>
         <td data-label="Versión:"><code>{{.Version}}</code> {{if .Current}}<span class="pill pos" data-tip="Tiene la última versión">Al día</span>{{else}}<span class="pill warn" data-tip="{{.Hint}}">Desactualizado</span>{{end}}</td>
         <td class="n" data-label="Visto:">{{.Ago}}</td>
-        <td class="row-actions">{{if not .Current}}{{if eq .App "blender"}}<a class="text-action" href="/blender/3dvault.zip" data-tip="Baja el complemento nuevo. En Blender: Editar → Preferencias → Complementos → ⌄ → Instalar desde el disco">Descargar complemento</a>{{else}}<a class="text-action" href="/sync" data-tip="En esa PC, abre Mi repositorio 3D y recarga la página (F5)">Abrir Mi repositorio 3D</a>{{end}}{{end}}</td>
+        <td class="row-actions">{{if not .Current}}{{if eq .App "blender"}}<a class="text-action" href="/blender/3dvault.zip" data-tip="Baja el complemento nuevo. En Blender: Editar → Preferencias → Complementos → ⌄ → Instalar desde el disco">Descargar complemento</a>{{else if eq .App "desktop"}}<a class="text-action" href="/descargar" data-tip="{{.Hint}} Si no, en esa PC baja la app y ábrela: reemplaza la anterior">Descargar app</a>{{else}}<a class="text-action" href="/sync" data-tip="En esa PC, abre Mi repositorio 3D y recarga la página (F5)">Abrir Mi repositorio 3D</a>{{end}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>

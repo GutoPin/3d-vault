@@ -24,6 +24,9 @@ import (
 // createNoWindow evita que parpadee una consola al lanzar procesos auxiliares.
 const createNoWindow = 0x08000000
 
+// canSelfUpdate: en Windows la app se instala y se reemplaza a sí misma.
+const canSelfUpdate = true
+
 func installDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "3D-Vault") }
 
 // install copia el programa a %LOCALAPPDATA%\Programs\3D-Vault (sin permisos de
@@ -31,8 +34,9 @@ func installDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Prog
 // corre desde allí no hace nada. done indica que este proceso debe terminar.
 //
 // Abrir un 3D-Vault.exe nuevo es también la forma de actualizar: cierra la copia
-// en marcha y la reemplaza.
-func install(dataDir string) (done bool, err error) {
+// en marcha y la reemplaza. Con background (la actualización automática), la copia
+// instalada arranca también sin abrir la ventana.
+func install(dataDir string, background bool) (done bool, err error) {
 	if os.Getenv("LOCALAPPDATA") == "" {
 		return false, nil
 	}
@@ -69,8 +73,11 @@ func install(dataDir string) (done bool, err error) {
 
 	// Al actualizar no se toca el inicio automático: la persona pudo haberlo apagado.
 	cmd := exec.Command(target)
-	if firstTime {
+	switch {
+	case firstTime:
 		cmd = exec.Command(target, "-recien-instalada")
+	case background:
+		cmd = exec.Command(target, agent.BackgroundFlag)
 	}
 	if err := cmd.Start(); err != nil {
 		return false, fmt.Errorf("abrir 3D-Vault instalado: %w", err)

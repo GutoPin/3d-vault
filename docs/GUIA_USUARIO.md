@@ -212,7 +212,7 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 3. Desde entonces trabaja solo en la carpeta nueva. **No copies la anterior encima**: podrías subir versiones antiguas.
 4. Borra la anterior cuando compruebes que todo está en la nueva. Mientras existan las dos, los proyectos ocupan el doble.
 
-**¿Cómo actualizo la app?** Baja el `3D-Vault.exe` nuevo de **Mi repositorio 3D** y ábrelo: cierra la versión anterior y la reemplaza.
+**¿Cómo actualizo la app?** No hace falta: se actualiza sola mientras está abierta. Si tu app es anterior al 16 de diciembre de 2026, baja el `3D-Vault.exe` nuevo de **Mi repositorio 3D** y ábrelo una vez: cierra la versión anterior y la reemplaza, y desde ahí se actualiza sola.
 
 **Se me llena el disco.** En **Proyectos**, desmarca los proyectos que no uses o pulsa **Carpetas** y desmarca las carpetas que no uses. Siguen en el servidor.
 

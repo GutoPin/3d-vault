@@ -258,7 +258,7 @@ Para otro servidor: `make deploy VPS=usuario@ip`, después de instalarlo con est
 
 **Quien usa la web no tiene que hacer nada.** Mi repositorio 3D en el navegador revisa el servidor cada minuto y, cuando ve que se actualizó, se recarga sola en cuanto no hay nada a medias (ni una subida ni un diálogo abierto). Hace falta que ya tengan una versión del 19 de noviembre de 2026 o posterior: la primera vez después de esa actualización, que recarguen la página una vez (F5) o cierren y abran la aplicación.
 
-La app de escritorio **no se actualiza sola**: si cambió, avisa a cada persona que baje `3D-Vault.exe` de nuevo desde **Mi repositorio 3D** y lo abra. Reemplaza la versión anterior sin perder nada.
+La app de escritorio **se actualiza sola**: cada hora pregunta si el servidor tiene otro `3D-Vault.exe` y, cuando no está sincronizando, se reemplaza sin abrir la ventana. En **Versiones** se ve qué PC sigue con una vieja. Excepción: las apps bajadas antes del 16 de diciembre de 2026 no saben actualizarse; en esas PCs hay que bajar `3D-Vault.exe` desde **Mi repositorio 3D** y abrirlo una última vez. Reemplaza la versión anterior sin perder nada.
 
 Para comprobar qué versión responde, desde cualquier PC:
 

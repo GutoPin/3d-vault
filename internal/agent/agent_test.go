@@ -35,7 +35,7 @@ type testServer struct {
 	ana     vault.User
 }
 
-func newServer(t *testing.T) *testServer {
+func newServer(t *testing.T, options ...func(*server.Config)) *testServer {
 	t.Helper()
 	ctx := t.Context()
 	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "vault.db"))
@@ -49,10 +49,14 @@ func newServer(t *testing.T) *testServer {
 		DB: database, Drive: fake.Client(), Folder: "carpeta-3dvault", Hub: events.NewHub(),
 		MaxFileSize: 1 << 30, Argon: auth.Params{Memory: 1024, Time: 1, Threads: 1},
 	})
-	handler, err := server.New(server.Config{
+	cfg := server.Config{
 		Service: svc, Sessions: auth.NewSessions([]byte("secreto-de-prueba-suficientemente-largo"), time.Hour),
 		Limiter: auth.NewLimiter(), Logger: slog.New(slog.DiscardHandler), InsecureCookies: true,
-	})
+	}
+	for _, o := range options {
+		o(&cfg)
+	}
+	handler, err := server.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

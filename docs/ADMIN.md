@@ -62,7 +62,7 @@ Por un canal privado:
 - **La carpeta de proyectos** es `C:\Users\NOMBRE\3D-Vault` por defecto; cada uno puede cambiarla en **Ajustes**.
 - **Avisos de Windows:** el `.exe` no lleva firma digital. SmartScreen avisa la primera vez («Más información → Ejecutar de todas formas»). En PCs con **Control inteligente de aplicaciones** activado, Windows puede bloquearlo sin opción de abrirlo; el antivirus también puede detenerlo, porque se copia a sí mismo, arranca al iniciar sesión y crea accesos directos con PowerShell. La solución de fondo es firmar el `.exe` con un certificado de firma de código. No pidas a nadie que desactive protecciones.
 - **El token** de cada PC se guarda sin cifrar en `agente.db`, dentro del perfil del usuario de Windows.
-- **Actualizar:** no se actualiza sola. Tras actualizar el servidor, cada persona baja el `.exe` de nuevo y lo abre: cierra la versión en marcha y la reemplaza. La versión instalada se ve en **Ajustes**.
+- **Actualizar:** se actualiza sola. Con la app abierta y sesión iniciada, a los 2 minutos de arrancar y después cada hora pregunta al servidor si tiene otro `.exe`; si lo tiene, lo baja y, cuando no hay nada sincronizándose, se reemplaza y vuelve a arrancar sin abrir la ventana. Tras `make deploy`, todas quedan al día en menos de una hora. **Versiones** (y **Mi cuenta** de cada persona) muestra qué versión tiene cada PC. Las apps bajadas antes del 16 de diciembre de 2026 no tienen esto: hay que bajar el `.exe` en esa PC una última vez y abrirlo. También sirve para forzarlo: abrir un `.exe` nuevo cierra la versión en marcha y la reemplaza. La versión instalada se ve en **Ajustes**.
 - **Desinstalar:** no hay desinstalador. Clic derecho en el cubo junto al reloj → **Cerrar 3D-Vault**; apaga antes **Abrir 3D-Vault al encender la PC** en Ajustes (o borra el valor del registro); borra `%LOCALAPPDATA%\Programs\3D-Vault`, `%LOCALAPPDATA%\3D-Vault` y los dos accesos directos. La carpeta de proyectos se borra aparte, si se quiere.
 
 ## Complemento de Blender
@@ -171,7 +171,7 @@ Sube tus cambios a `main` en GitHub y, desde la laptop, un solo comando hace en 
 make deploy
 ```
 
-La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor cambió y se recarga cuando no hay nada a medias. La app de escritorio no: si cambió, avisa a cada persona que baje el `.exe` de nuevo y lo abra. Detalle en `DESPLIEGUE_VPS.md`, «Para actualizar más adelante».
+La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor cambió y se recarga cuando no hay nada a medias. La app de escritorio también, en menos de una hora (las bajadas antes del 16 de diciembre de 2026, una última vez a mano). Detalle en `DESPLIEGUE_VPS.md`, «Para actualizar más adelante».
 
 ## Problemas frecuentes
 

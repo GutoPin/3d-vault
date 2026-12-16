@@ -17,17 +17,22 @@ import (
 )
 
 // Versiones de los programas de cada PC. Mi repositorio 3D avisa la suya en la cabecera
-// X-App-Version y el complemento de Blender en su User-Agent («3D-Vault
-// Blender/1.3.0»). Los que no la avisan son de antes de esto: versiones viejas.
+// X-App-Version, el complemento de Blender en su User-Agent («3D-Vault
+// Blender/1.3.0») y la app de escritorio también («3D-Vault Desktop/<sha256>»).
+// Los que no la avisan son de antes de esto: versiones viejas.
 
 const (
 	appWeb     = "web"
 	appBlender = "blender"
+	appDesktop = "desktop"
 	// clientTouch: cada cuánto se vuelve a anotar un programa que no cambió.
 	clientTouch = 5 * time.Minute
 	// clientsShown: los programas que no se ven desde hace más ya no se muestran.
 	clientsShown = 60 * 24 * time.Hour
 )
+
+// desktopAgent empieza el User-Agent de la app de escritorio; sigue su versión.
+const desktopAgent = "3D-Vault Desktop/"
 
 // blenderAddonVersion es la versión del complemento que entrega este servidor.
 var blenderAddonVersion = func() string {
@@ -69,6 +74,8 @@ func (s *Server) trackClient(r *http.Request, user vault.User) {
 		if rest, ok := strings.CutPrefix(ua, "3D-Vault Blender/"); ok {
 			version, _, _ = strings.Cut(rest, " ")
 		}
+	case strings.HasPrefix(ua, desktopAgent):
+		app, version = appDesktop, strings.TrimPrefix(ua, desktopAgent)
 	case !strings.Contains(ua, "Mozilla/"):
 		return // la herramienta de línea de comandos u otro programa
 	}
@@ -78,7 +85,7 @@ func (s *Server) trackClient(r *http.Request, user vault.User) {
 	}
 	// Algunas peticiones no traen el nombre: se queda el que ya estaba anotado.
 	name = clip(name, maxClientName)
-	version = clip(version, 40)
+	version = clip(version, 64)
 
 	now := s.now()
 	key := strconv.FormatInt(user.ID, 10) + "/" + clientID + "/" + app
@@ -123,6 +130,9 @@ func (s *Server) noteSynced(r *http.Request, userID int64) {
 
 // browserOf resume el User-Agent: «Edge en Windows», «Blender 4.2».
 func browserOf(ua, app string) string {
+	if app == appDesktop {
+		return "Windows"
+	}
 	if app == appBlender {
 		// «3D-Vault Blender/1.3.0 (Blender 4.2.3)»
 		if _, rest, ok := strings.Cut(ua, "(Blender "); ok {
@@ -160,7 +170,7 @@ func browserOf(ua, app string) string {
 // la suya para ofrecer actualizar.
 func (s *Server) apiVersion(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]string{"web": appVersion, "blender": blenderAddonVersion})
+	writeJSON(w, http.StatusOK, map[string]string{"web": appVersion, "blender": blenderAddonVersion, "desktop": s.desktopVersion})
 }
 
 // clientView es un programa tal como se muestra en Mi cuenta y en Versiones.
@@ -188,6 +198,13 @@ func (s *Server) clientViews(list []vault.SeenClient) []clientView {
 			v.Current = c.Version == blenderAddonVersion
 			if !v.Current {
 				v.Hint = "Hay que instalar el complemento nuevo (" + blenderAddonVersion + ") en Blender."
+			}
+		case appDesktop:
+			v.AppLabel = "App de escritorio"
+			v.Version = shortVersion(c.Version)
+			v.Current = c.Version == s.desktopVersion
+			if !v.Current {
+				v.Hint = "Se actualiza sola en la próxima hora si la app está abierta y no está sincronizando."
 			}
 		default:
 			v.AppLabel = "Mi repositorio 3D"
@@ -230,6 +247,7 @@ type versionsData struct {
 	Outdated       int
 	WebVersion     string
 	BlenderVersion string
+	DesktopVersion string
 }
 
 func (s *Server) versionsData(r *http.Request, userID int64) (versionsData, error) {
@@ -238,6 +256,9 @@ func (s *Server) versionsData(r *http.Request, userID int64) (versionsData, erro
 		return versionsData{}, err
 	}
 	d := versionsData{Clients: s.clientViews(list), WebVersion: shortVersion(appVersion), BlenderVersion: blenderAddonVersion}
+	if s.desktopVersion != "" {
+		d.DesktopVersion = shortVersion(s.desktopVersion)
+	}
 	for _, c := range d.Clients {
 		if !c.Current {
 			d.Outdated++

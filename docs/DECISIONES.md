@@ -324,6 +324,16 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 | No se puede crear un archivo donde hay una carpeta, ni una carpeta dentro de un archivo | En el disco no pueden convivir un archivo y una carpeta con el mismo nombre |
 | En Blender, el panel Archivos enlazados revisa cada maestro contra el servidor y su fecha en el disco cada 5 s | Mi carpeta puede bajar un maestro nuevo con la escena abierta: Blender no lo recarga solo. **Actualizar y recargar** baja solo lo que cambió y usa `Library.reload()`, sin cerrar la escena |
 
+## Actualización automática de la app (2026-12-16)
+
+| Decisión | Motivo |
+|---|---|
+| La versión de la app es el SHA-256 de su `.exe`; el servidor la calcula al arrancar y la da en `/api/version` (`desktop`) | La imagen de Docker no tiene `.git` para numerar versiones, y con el hash nunca hay que acordarse de subir un número |
+| La app pregunta a los 2 minutos de arrancar y después cada hora; baja `/api/desktop` con su token y comprueba el hash antes de usarlo | Una persona con una versión vieja no tenía cómo actualizarse sin que alguien tocara su PC |
+| Abre el `.exe` nuevo solo si no hay sincronización ni subida en curso; el nuevo reutiliza la instalación de siempre (cierra la copia, la reemplaza) y arranca con `-segundo-plano` | No interrumpe una transferencia y no abre la ventana sin que nadie la pida |
+| La app avisa su versión en el User-Agent (`3D-Vault Desktop/<hash>`) y aparece en **Versiones** y **Mi cuenta** | Para ver desde la web quién sigue con una versión vieja |
+| Las apps anteriores a esto no se actualizan solas ni aparecen en Versiones: hay que bajar el `.exe` en esa PC una última vez | No tienen el código que busca actualizaciones |
+
 ## Cambios a la especificación
 
 Ya incorporados en `PLAN.md`.

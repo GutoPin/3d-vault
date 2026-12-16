@@ -1,6 +1,10 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -31,6 +35,33 @@ func TestDesktopAppDownload(t *testing.T) {
 	if _, page := b.get("/sync"); !strings.Contains(page, `href="/descargar"`) {
 		t.Fatal("Mi repositorio 3D no ofrece la app")
 	}
+
+	// La app se actualiza sola con su token: /api/version dice qué versión hay y
+	// /api/desktop la entrega.
+	sum := sha256.Sum256([]byte("MZ programa"))
+	want := hex.EncodeToString(sum[:])
+	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/desktop"}), http.StatusUnauthorized)
+	ua := http.Header{"User-Agent": {"3D-Vault Desktop/viejo"}}
+	resp = e.do(apiCall{method: http.MethodGet, path: "/api/version", token: e.anaToken, clientID: "pc-ana", header: ua})
+	var v map[string]string
+	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil || v["desktop"] != want {
+		t.Fatalf("versión: %v %v", v, err)
+	}
+	resp = e.do(apiCall{method: http.MethodGet, path: "/api/desktop", token: e.anaToken, clientID: "pc-ana"})
+	wantStatus(t, resp, http.StatusOK)
+	raw, _ := io.ReadAll(resp.Body)
+	if string(raw) != "MZ programa" || resp.Header.Get("X-Desktop-Version") != want {
+		t.Fatalf("descarga con token: %q %q", raw, resp.Header.Get("X-Desktop-Version"))
+	}
+	ana := e.newBrowser()
+	ana.login("ana")
+	r, page := ana.get("/account")
+	wantPage(t, r, page, http.StatusOK, "App de escritorio", "Desactualizado", `href="/descargar"`)
+	resp = e.do(apiCall{method: http.MethodGet, path: "/api/version", token: e.anaToken, clientID: "pc-ana",
+		header: http.Header{"User-Agent": {"3D-Vault Desktop/" + want}}})
+	resp.Body.Close()
+	r, page = ana.get("/account")
+	wantPage(t, r, page, http.StatusOK, "App de escritorio", "Al día")
 
 	without := newEnv(t).newBrowser()
 	without.login("juan")

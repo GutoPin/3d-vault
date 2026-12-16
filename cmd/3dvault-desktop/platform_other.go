@@ -11,7 +11,10 @@ import (
 )
 
 // install solo hace algo en Windows.
-func install(string) (bool, error) { return false, nil }
+func install(string, bool) (bool, error) { return false, nil }
+
+// canSelfUpdate: fuera de Windows la app no se instala, así que tampoco se actualiza sola.
+const canSelfUpdate = false
 
 // openWindow abre la ventana en el navegador. Con -sin-ventana solo muestra la
 // dirección, para las pruebas.

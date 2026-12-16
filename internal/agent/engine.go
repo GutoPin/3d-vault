@@ -47,6 +47,8 @@ type Options struct {
 	Logger   *slog.Logger
 	// HTTP permite sustituir el cliente HTTP en tests.
 	HTTP *http.Client
+	// UserAgent identifica la app y su versión ante el servidor.
+	UserAgent string
 	// StableFor es cuánto debe llevar un archivo sin cambiar para leerlo. Evita
 	// tomar un archivo a medio guardar. Por defecto, 5 s.
 	StableFor time.Duration
@@ -115,6 +117,7 @@ type Engine struct {
 	notifier  Notifier
 	log       *slog.Logger
 	http      *http.Client
+	userAgent string
 	stableFor time.Duration
 	pollEvery time.Duration
 	rescan    time.Duration
@@ -149,6 +152,7 @@ func NewEngine(opts Options) *Engine {
 		notifier:    opts.Notifier,
 		log:         opts.Logger,
 		http:        opts.HTTP,
+		userAgent:   opts.UserAgent,
 		stableFor:   opts.StableFor,
 		pollEvery:   opts.PollEvery,
 		rescan:      opts.Rescan,
@@ -374,6 +378,7 @@ func (e *Engine) newClient(cfg Config) *client.Client {
 		Token:      cfg.Token,
 		ClientID:   cfg.ClientID,
 		ClientName: cfg.ClientName,
+		UserAgent:  e.userAgent,
 		HTTP:       e.http,
 	})
 }

@@ -81,7 +81,7 @@ func run(dir string, background, installed, noWindow bool) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("crear la carpeta de datos: %w", err)
 	}
-	if done, err := install(dir); err != nil || done {
+	if done, err := install(dir, background); err != nil || done {
 		return err
 	}
 
@@ -108,6 +108,14 @@ func run(dir string, background, installed, noWindow bool) error {
 	}
 	defer logFile.Close()
 	logger := slog.New(slog.NewTextHandler(logFile, nil))
+	// La versión que compara el servidor es el SHA-256 del propio programa.
+	self := ""
+	if exe, err := os.Executable(); err == nil {
+		self, _ = agent.FileVersion(exe)
+	}
+	if version == "dev" && self != "" {
+		version = self[:7] // como la muestra la página Versiones
+	}
 	logger.Info("arranque", slog.String("version", version))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -118,7 +126,9 @@ func run(dir string, background, installed, noWindow bool) error {
 		return err
 	}
 	defer store.Close()
-	engine := agent.NewEngine(agent.Options{Store: store, Notifier: agent.SystemNotifier{}, Logger: logger})
+	engine := agent.NewEngine(agent.Options{
+		Store: store, Notifier: agent.SystemNotifier{}, Logger: logger, UserAgent: "3D-Vault Desktop/" + self,
+	})
 
 	if installed && agent.AutostartSupported() {
 		// Recién instalada: ya corre desde su sitio definitivo, así que el registro
@@ -163,6 +173,10 @@ func run(dir string, background, installed, noWindow bool) error {
 			logger.Error("motor", slog.Any("error", err))
 		}
 	}()
+
+	if canSelfUpdate && self != "" {
+		go autoUpdate(ctx, dir, self, engine, logger)
+	}
 
 	url := w.Origin + "/?k=" + w.Secret
 	if !background {

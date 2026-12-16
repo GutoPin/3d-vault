@@ -38,6 +38,8 @@ type Config struct {
 	// ClientID identifica esta PC: los bloqueos pertenecen a una PC concreta.
 	ClientID   string
 	ClientName string
+	// UserAgent dice qué programa habla, para que el servidor anote su versión.
+	UserAgent string
 	// HTTP permite sustituir el cliente HTTP en tests.
 	HTTP *http.Client
 	// RetryDelay es la espera inicial entre reintentos. Por defecto, medio segundo.
@@ -50,6 +52,7 @@ type Client struct {
 	token      string
 	clientID   string
 	clientName string
+	userAgent  string
 	http       *http.Client
 	retryDelay time.Duration
 }
@@ -69,6 +72,7 @@ func New(cfg Config) *Client {
 		token:      cfg.Token,
 		clientID:   cfg.ClientID,
 		clientName: cfg.ClientName,
+		userAgent:  cfg.UserAgent,
 		http:       httpClient,
 		retryDelay: delay,
 	}
@@ -103,6 +107,9 @@ func (c *Client) request(ctx context.Context, timeout time.Duration, method, pat
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	if c.userAgent != "" {
+		req.Header.Set("User-Agent", c.userAgent)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -363,6 +370,9 @@ func (c *Client) Stream(ctx context.Context, projectIDs []int64, onEvent func(ki
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	req.Header.Set("Accept", "text/event-stream")
+	if c.userAgent != "" {
+		req.Header.Set("User-Agent", c.userAgent)
+	}
 
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -394,4 +404,32 @@ func (c *Client) Stream(ctx context.Context, projectIDs []int64, onEvent func(ki
 func IsUnauthorized(err error) bool {
 	var serverErr *ServerError
 	return errors.As(err, &serverErr) && serverErr.Status == http.StatusUnauthorized
+}
+
+// DesktopVersion es la versión de la app de escritorio que entrega el servidor:
+// el SHA-256 de su .exe. Vacía si el servidor no la tiene.
+func (c *Client) DesktopVersion(ctx context.Context) (string, error) {
+	var out struct {
+		Desktop string `json:"desktop"`
+	}
+	err := c.doJSON(ctx, jsonTimeout, http.MethodGet, "/api/version", nil, &out)
+	return out.Desktop, err
+}
+
+// DownloadDesktop baja la app de escritorio a w y devuelve la versión que el
+// servidor dice entregar. Quien llama debe comprobar que el contenido coincide.
+func (c *Client) DownloadDesktop(ctx context.Context, w io.Writer) (string, error) {
+	resp, cancel, err := c.request(ctx, 30*time.Minute, http.MethodGet, "/api/desktop", nil, "")
+	if err != nil {
+		return "", err
+	}
+	defer cancel()
+	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusBadRequest {
+		return "", readError(resp)
+	}
+	if _, err := io.Copy(w, resp.Body); err != nil {
+		return "", fmt.Errorf("bajar la app: %w", err)
+	}
+	return resp.Header.Get("X-Desktop-Version"), nil
 }
