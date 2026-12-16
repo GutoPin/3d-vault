@@ -511,7 +511,7 @@ type treeRow struct {
 }
 
 type projectData struct {
-	Project      vault.Project
+	Project vault.Project
 	// Notes son las notas del proyecto entero.
 	Notes        int
 	Summary      string
