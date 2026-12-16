@@ -1,0 +1,44 @@
+{{define "content"}}
+{{$in := .Data.In}}
+<div class="title-row">
+  <div>
+    <div class="crumbs"><a href="/solicitudes">Solicitudes</a></div>
+    <h1>Nueva solicitud</h1>
+    <p class="sub">Pide un modelo o un cambio. Puedes elegir quién lo hace o dejarla libre para que la tome el primero que pueda.</p>
+  </div>
+</div>
+
+<form class="panel form-grid" method="post" action="/solicitudes">
+  <div class="field wide">
+    <label for="title">¿Qué necesitas?</label>
+    <input class="input" id="title" name="title" maxlength="140" required value="{{$in.Title}}" placeholder="Por ejemplo: Camión minero 793F con tolva">
+  </div>
+  <div class="field wide">
+    <label for="body">Descripción</label>
+    <textarea class="input" id="body" name="body" rows="7" maxlength="8000" required data-mentions placeholder="Medidas, nivel de detalle, para cuándo, referencias… Escribe @ para avisarle a alguien.">{{$in.Body}}</textarea>
+  </div>
+  <div class="field">
+    <label for="assignee">Quién lo hace</label>
+    <select class="input" id="assignee" name="assignee">
+      <option value="0">Libre: que la tome quien pueda</option>
+      {{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $in.AssigneeID}} selected{{end}}>{{.DisplayName}} (@{{.Username}})</option>{{end}}
+    </select>
+  </div>
+  <div class="field">
+    <label for="project">Proyecto</label>
+    <select class="input" id="project" name="project">
+      <option value="0">Sin proyecto</option>
+      {{range .Data.Projects}}<option value="{{.ID}}"{{if eq .ID $in.ProjectID}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+  </div>
+  <div class="field wide">
+    <label for="folder">Carpeta donde se hace</label>
+    <input class="input" id="folder" name="folder" maxlength="500" value="{{$in.Folder}}" placeholder="Por ejemplo: Modelos/Camiones">
+    <span class="hint">Opcional. Dentro del proyecto elegido: ahí deja el modelador el archivo.</span>
+  </div>
+  <div class="wide form-foot">
+    <a class="btn ghost" href="/solicitudes">Cancelar</a>
+    <button class="btn primary" type="submit">{{icon "check"}}Crear solicitud</button>
+  </div>
+</form>
+{{end}}

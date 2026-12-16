@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="title-row">
+  <div>
+    <h1>Solicitudes</h1>
+    <p class="sub">Pedidos de modelos a los modeladores. Quien pide la crea; un modelador la toma, la hace en su carpeta y la marca <b>por revisar</b>; quien pidió la da por <b>resuelta</b>.</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="/solicitudes/nueva">{{icon "plus"}}Nueva solicitud</a></div>
+</div>
+
+<nav class="tabs" aria-label="Ver solicitudes">
+  {{range .Data.Tabs}}<a href="{{.Href}}"{{if .Selected}} aria-selected="true"{{end}}>{{.Label}}<span>{{.Count}}</span></a>{{end}}
+</nav>
+
+<div class="panel table-panel">
+  {{if .Data.Requests}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Qué se pide</th><th>Estado</th><th>Quién la hace</th><th>Pidió</th><th class="n">Último cambio</th></tr></thead>
+      <tbody>
+      {{range .Data.Requests}}
+        <tr>
+          <td><a class="name" href="/solicitudes/{{.ID}}">{{.Title}}</a>{{if .ProjectName}}<span class="sub path">{{.ProjectName}}{{if .Folder}} / {{.Folder}}{{end}}</span>{{end}}</td>
+          <td data-label="Estado:">{{template "request-status" .}}</td>
+          <td data-label="La hace:">{{if .Assignee}}{{if eq .AssigneeID $.User.ID}}<b>Tú</b>{{else}}{{.Assignee}}{{end}}{{else}}<span class="free">Libre</span>{{end}}</td>
+          <td data-label="Pidió:">{{if eq .CreatedBy $.User.ID}}Tú{{else}}{{.Author}}{{end}}</td>
+          <td class="n nowrap">{{when .UpdatedAt}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty">No hay solicitudes aquí.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{define "request-status"}}<span class="pill{{if eq .Status "resuelta"}} pos{{else if eq .Status "por_revisar"}} warn{{else if eq .Status "abierta"}} neg{{end}}">{{.StatusLabel}}</span>{{end}}

@@ -1,0 +1,41 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="title-row">
+  <div>
+    <div class="crumbs"><a href="/projects/{{$d.Project.ID}}">{{$d.Project.Name}}</a>{{range $d.Crumbs}}<span>/</span><a href="{{.Href}}">{{.Name}}</a>{{end}}</div>
+    <h1>Notas{{if $d.Path}} de {{if $d.IsFile}}este archivo{{else}}esta carpeta{{end}}{{else}} del proyecto{{end}}</h1>
+    <p class="sub">{{if $d.Path}}<span class="path">{{$d.Path}}</span>. {{end}}Indicaciones para quien trabaje aquí. Escribe <b>@</b> y el nombre para avisarle a alguien: le llega en <b>Avisos</b>.</p>
+  </div>
+  <div class="actions">
+    {{if $d.IsFile}}<a class="btn" href="/assets/{{$d.AssetID}}">Ver el archivo</a>{{end}}
+    <a class="btn" href="/solicitudes/nueva?proyecto={{$d.Project.ID}}{{if and $d.Path (not $d.IsFile)}}&amp;carpeta={{$d.Path}}{{end}}">Pedir un modelo aquí</a>
+  </div>
+</div>
+
+{{if not $d.Project.Archived}}
+<form class="panel note-form" method="post" action="/projects/{{$d.Project.ID}}/notas">
+  <input type="hidden" name="ruta" value="{{$d.Path}}">
+  <div class="field">
+    <label for="note-body">Nueva nota</label>
+    <textarea class="input" id="note-body" name="body" rows="4" maxlength="4000" required data-mentions placeholder="Por ejemplo: @ana usa la escala real y nombra los objetos en inglés.">{{$d.Draft}}</textarea>
+  </div>
+  <div class="form-foot"><button class="btn primary" type="submit">{{icon "check"}}Guardar nota</button></div>
+</form>
+{{end}}
+
+<div class="ledger-head" id="notas"><h2>{{plural (len $d.Notes) "nota" "notas"}}</h2></div>
+{{if $d.Notes}}
+<ul class="note-list">
+  {{range $d.Notes}}
+  <li class="panel note">
+    <div class="note-head"><b>{{.Author}}</b> <span class="sub">{{when .CreatedAt}}</span>
+      {{if or (eq .CreatedBy $.User.ID) $.User.IsAdmin}}<form method="post" action="/notas/{{.ID}}/borrar" data-confirm="¿Borrar esta nota?"><button class="text-action" type="submit">{{icon "trash-2"}}Borrar</button></form>{{end}}
+    </div>
+    <p class="note-body">{{mentions .Body $.User.Username}}</p>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">Todavía no hay notas aquí.</p>
+{{end}}
+{{end}}

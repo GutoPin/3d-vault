@@ -66,7 +66,7 @@ func New(o Options) http.Handler {
 		"sync": h.sync, "pause": h.pause, "lock": h.lock, "unlock": h.unlock, "upload": h.upload,
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
 		"history": h.history, "autostart": h.autostart, "quit": h.quit, "blender": h.blender,
-		"folders": h.folders, "exclude": h.exclude, "create": h.create,
+		"folders": h.folders, "exclude": h.exclude, "create": h.create, "web": h.web,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -284,6 +284,22 @@ func (h *handler) move(ctx context.Context, req request) (any, error) {
 
 func (h *handler) dismiss(ctx context.Context, req request) (any, error) {
 	return nil, h.Engine.DismissConflict(ctx, req.ConflictID)
+}
+
+// webPages son las páginas de la web que la app abre desde su menú.
+var webPages = map[string]bool{"/solicitudes": true, "/avisos": true}
+
+// web abre en el navegador una página de la web: Solicitudes o Avisos, que
+// viven allí para que funcionen igual en cualquier PC.
+func (h *handler) web(ctx context.Context, req request) (any, error) {
+	if !webPages[req.Path] {
+		return nil, errors.New("página no válida")
+	}
+	cfg, err := h.Engine.Config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return nil, agent.OpenURL(cfg.Server + req.Path)
 }
 
 // history abre en el navegador la ficha del archivo, con sus versiones: descargarlas

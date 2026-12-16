@@ -17,6 +17,7 @@
     {{if and $asset.Lock (ne $asset.Lock.UserID $.User.ID)}}
     <form method="post" action="/assets/{{$asset.ID}}/request-unlock"><button class="btn" type="submit" title="Le llega un aviso a {{$asset.Lock.DisplayName}}">{{icon "hand"}}Pedir que lo libere</button></form>
     {{end}}
+    <a class="btn" href="{{notesHref .Data.Project.ID $asset.Path}}" data-tip="Indicaciones para quien trabaje en este archivo. Escribe @usuario para avisarle.">{{icon "pencil"}}Notas{{if .Data.Notes}} ({{.Data.Notes}}){{end}}</a>
     {{if .Data.CanRender}}<button class="btn" type="button" data-render-send="{{$asset.ID}}" data-tip="Manda este archivo y lo que usa a la PC de render">Enviar a render</button>{{end}}
     <a class="btn primary" href="/versions/{{$asset.HeadVersionID}}/download" data-tip="Descarga la última versión a tu PC (no la sincroniza)">Descargar v{{$asset.HeadVersion}}</a>
   </div>

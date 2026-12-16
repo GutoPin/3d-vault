@@ -178,6 +178,14 @@ Pulsa el nombre de un archivo para abrir su ficha, o en la app, en **Archivos**,
 - **Carpetas vacías:** se crean desde el menú de la izquierda y llegan a cada PC.
 - **Borrar un proyecto:** en su página, **Borrar proyecto**. Se recupera en **Todos los proyectos → Proyectos borrados**. Desaparece también de la app; las copias que ya están en las PCs no se tocan.
 
+## Notas, menciones y solicitudes (en la web)
+
+- **Notas.** En un proyecto, cada carpeta tiene **Notas** y cada archivo un botón **Notas** en su ficha. Sirven para dejar indicaciones: «usa la escala real», «la cabina va aparte». Las del proyecto entero están en el botón **Notas** de arriba.
+- **Menciones.** Escribe **@** y elige a la persona de la lista (por ejemplo `@ana`). Le llega un aviso en **Avisos**, en el menú de la izquierda, con un número mientras no lo lea. Tu nombre aparece resaltado.
+- **Solicitudes.** Para pedir un modelo: **Solicitudes → Nueva solicitud**. Escribe qué necesitas, elige quién lo hace o déjala **libre**, y si quieres el proyecto y la carpeta donde se hace. El modelador pulsa **Tomarla yo**, trabaja en esa carpeta y, cuando termina, **Marcar por revisar**. Quien la pidió la marca **Resuelta** o la **Devuelve** si falta algo. Dentro de cada solicitud se pueden escribir mensajes.
+- En la app de escritorio, **Solicitudes** y **Avisos** abren esas páginas en el navegador.
+- Las carpetas muestran cuándo se subió lo último que tienen dentro, en la web (**Última subida**) y en la app (**modificado**).
+
 ## Sin la app (Mac u otra PC)
 
 En Mac, o en una PC donde no puedes instalar la app, **Mi repositorio 3D** sincroniza una carpeta desde **Google Chrome** o **Microsoft Edge**:

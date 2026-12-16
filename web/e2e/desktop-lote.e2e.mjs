@@ -137,7 +137,7 @@ const run = async () => {
   const a = await window('a', 'guto', 'contraseña-larga-1');
   mkdirSync(join(a.root, 'Camiones', 'modelos'), { recursive: true });
   const names = ['uno.blend', 'dos.blend', 'tres.blend'];
-  for (const n of names) writeFileSync(a.file(`modelos/${n}`), randomBytes(64 << 20));
+  for (const n of names) writeFileSync(a.file(`modelos/${n}`), randomBytes(24 << 20));
   await syncUntil(a, 'A ve los tres archivos', async () => (await a.page.locator('#count-cambios').textContent()) === '3');
 
   // Subir los tres de una vez: Marcar todo y un comentario.
@@ -155,6 +155,12 @@ const run = async () => {
   }
   await toast(a.page, /3 archivos subidos/);
   await waitFor('el avance se oculta al terminar', async () => a.page.locator('#upload-progress').isHidden());
+
+  // En Archivos, la carpeta dice cuándo se subió lo último que tiene dentro.
+  await a.page.goto(a.page.url().replace(/#.*$/, '') + '#archivos');
+  await a.page.waitForSelector('.folder-date');
+  assert.match(await a.page.locator('.folder-date').first().textContent(), /modificado/);
+  await shot(a.page, 'archivos-fechas');
 
   // Borrar dos en la PC y luego en 3D-Vault de una vez.
   for (const n of names.slice(0, 2)) rmSync(a.file(`modelos/${n}`));

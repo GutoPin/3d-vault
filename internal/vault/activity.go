@@ -148,6 +148,17 @@ func describeActivity(action, detail string, restoredFrom int64) (text, note str
 		return "forzó el desbloqueo", detail
 	case actionRequestUnlock:
 		return "pidió a " + detail + " que lo liberara", ""
+	case actionAddNote:
+		return "dejó una nota en " + detail, ""
+	case actionDeleteNote:
+		if detail == "" {
+			return "borró una nota del proyecto", ""
+		}
+		return "borró una nota en " + detail, ""
+	case actionCreateRequest:
+		return "pidió «" + detail + "»", ""
+	case actionRequestStatus:
+		return "cambió una solicitud", detail
 	}
 	return action, detail
 }

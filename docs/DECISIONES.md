@@ -361,3 +361,13 @@ Ya incorporados en `PLAN.md`.
 - **Versión vieja en la memoria de Blender:** B tiene v7 abierta, Mi carpeta instala v8, B bloquea y guarda. Se sube una v9 sin los cambios de v8. La página avisa al bloquear, pero solo el complemento de Blender puede cerrarlo del todo. Por eso es lo primero de la Fase 4.
 - **Pestaña cerrada:** quien cierre Mi carpeta trabaja con archivos que pueden quedar atrasados. El bloqueo lo protege: al bloquear, la página baja la última versión antes de que edite.
 - **Agentes muy atrasados y `purge`:** una versión purgada ya no tiene manifiesto. Mi carpeta lo tolera bajando el archivo completo.
+
+## Notas, menciones y solicitudes (2026-12-16)
+
+| Decisión | Motivo |
+|---|---|
+| Notas, avisos y solicitudes viven en la web; la app solo enlaza a ellas | Muchos modeladores siguen con una app que no se actualiza sola: la web les llega a todos sin instalar nada |
+| Las notas se guardan por ruta (proyecto, carpeta o archivo), no por id de archivo | Una carpeta con archivos no tiene fila propia; una nota sigue en su lugar aunque el archivo se vuelva a subir |
+| Una mención es `@usuario` (el nombre de la cuenta); avisa solo a cuentas activas y nunca a quien escribe | Es lo que la gente ya conoce de otras apps, y el usuario es único |
+| Solicitud: abierta → en curso → por revisar → resuelta, con «devolver» y «volver a abrir»; cualquiera puede pedir y tomar | No hay rol de «desarrollador»: no hace falta crear uno para pedir |
+| La fecha de una carpeta es la última subida de lo que tiene dentro | Es lo que muestra el Explorador de Windows como «fecha de modificación» |

@@ -704,3 +704,26 @@ ul.setup-rules { list-style: disc; }
 @media (max-width: 640px) {
   ol.setup-how, ul.setup-rules, .setup-detail, .setup-actions, .setup-tip { margin-left: 0; }
 }
+
+/* ---------- notas, avisos y solicitudes ---------- */
+.nav-count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--warning); color: #fff; font-size: var(--fs-small); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.note-form { display: grid; gap: 12px; margin-bottom: var(--gap); }
+.note-form .form-foot { display: flex; justify-content: flex-end; }
+.note-list { display: grid; gap: 10px; list-style: none; padding: 0; }
+.note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.note-head form { margin-left: auto; }
+.note-head .sub { color: var(--muted); font-size: var(--fs-small); }
+.note-body { overflow-wrap: anywhere; line-height: 1.5; }
+.note.unseen { border-color: var(--warning); }
+.note-event { padding: 2px var(--card-pad); font-size: var(--fs-small); }
+.note-event .sub { color: var(--muted); }
+.mention { padding: 0 3px; border-radius: 4px; background: var(--active); font-weight: 500; }
+.mention.me { background: var(--pill-warning-bg); color: var(--pill-warning-ink); font-weight: 600; }
+.folder-zip.has-notes { color: var(--warning); }
+.note-mark { margin-left: 8px; }
+.assign-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: var(--gap) 0 0; }
+.assign-row .input { width: auto; min-width: 200px; }
+.mention-menu { position: absolute; z-index: 50; min-width: 220px; max-height: 240px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+.mention-menu li { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.mention-menu li[aria-selected="true"], .mention-menu li:hover { background: var(--active); }
+.mention-menu .sub { color: var(--muted); font-size: var(--fs-small); }

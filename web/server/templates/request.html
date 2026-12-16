@@ -1,0 +1,60 @@
+{{define "content"}}
+{{$r := .Data.Request}}
+<div class="title-row">
+  <div>
+    <div class="crumbs"><a href="/solicitudes">Solicitudes</a></div>
+    <h1>{{$r.Title}}</h1>
+    <p class="sub">Pedida por {{if .Data.IsMine}}ti{{else}}{{$r.Author}}{{end}}, {{when $r.CreatedAt}}.</p>
+  </div>
+  <div class="actions">
+    {{if ne $r.Status "resuelta"}}
+      {{if not .Data.IsTaker}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="tomar"><button class="btn{{if not $r.Assignee}} primary{{end}}" type="submit"{{if $r.Assignee}} data-confirm="La tiene {{$r.Assignee}}. ¿Tomarla tú?"{{end}}>{{icon "hand"}}Tomarla yo</button></form>{{end}}
+      {{if and (ne $r.Status "por_revisar") (or .Data.IsTaker .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="terminar"><button class="btn{{if .Data.IsTaker}} primary{{end}}" type="submit" data-tip="El modelo está listo: le llega un aviso a quien la pidió">{{icon "eye"}}Marcar por revisar</button></form>{{end}}
+      {{if or .Data.IsMine $.User.IsAdmin}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="resolver"><button class="btn{{if eq $r.Status "por_revisar"}} primary{{end}}" type="submit">{{icon "circle-check"}}Marcar resuelta</button></form>{{end}}
+      {{if and (eq $r.Status "por_revisar") (or .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit" data-tip="Falta algo: vuelve a quien la hace">{{icon "rotate-ccw"}}Devolver</button></form>{{end}}
+    {{else}}
+      <form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit">{{icon "rotate-ccw"}}Volver a abrir</button></form>
+    {{end}}
+  </div>
+</div>
+
+<section class="facts" aria-label="Datos de la solicitud">
+  <div class="fact"><div class="label">Estado</div><div class="value">{{template "request-status" $r}}</div></div>
+  <div class="fact"><div class="label">Quién la hace</div><div class="value">{{if $r.Assignee}}{{if .Data.IsTaker}}Tú{{else}}{{$r.Assignee}}{{end}}{{else}}<span class="free">Libre</span>{{end}}</div></div>
+  <div class="fact"><div class="label">Dónde</div><div class="value">{{if $r.ProjectName}}<a href="/projects/{{$r.ProjectID}}">{{$r.ProjectName}}</a>{{if $r.Folder}} / <a class="path" href="{{notesHref $r.ProjectID $r.Folder}}">{{$r.Folder}}</a>{{end}}{{else}}<span class="free">Sin proyecto</span>{{end}}</div></div>
+  <div class="fact"><div class="label">Último cambio</div><div class="value">{{when $r.UpdatedAt}}</div></div>
+</section>
+
+<div class="panel note"><p class="note-body">{{mentions $r.Body $.User.Username}}</p></div>
+
+{{if ne $r.Status "resuelta"}}
+<form class="assign-row" method="post" action="/solicitudes/{{$r.ID}}/accion">
+  <input type="hidden" name="accion" value="asignar">
+  <label for="assignee">Pasársela a</label>
+  <select class="input" id="assignee" name="assignee">
+    <option value="0">Nadie: dejarla libre</option>
+    {{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $r.AssigneeID}} selected{{end}}>{{.DisplayName}}</option>{{end}}
+  </select>
+  <button class="btn" type="submit">Asignar</button>
+</form>
+{{end}}
+
+<div class="ledger-head" id="mensajes"><h2>Mensajes</h2></div>
+{{if $r.Comments}}
+<ul class="note-list">
+  {{range $r.Comments}}
+  {{if .IsEvent}}<li class="note-event"><span class="sub">{{.EventText}} · {{when .CreatedAt}}</span></li>
+  {{else}}<li class="panel note"><div class="note-head"><b>{{.Author}}</b> <span class="sub">{{when .CreatedAt}}</span></div><p class="note-body">{{mentions .Body $.User.Username}}</p></li>{{end}}
+  {{end}}
+</ul>
+{{end}}
+<form class="panel note-form" method="post" action="/solicitudes/{{$r.ID}}/mensajes">
+  <div class="field">
+    <label for="msg">Escribir un mensaje</label>
+    <textarea class="input" id="msg" name="body" rows="3" maxlength="4000" required data-mentions placeholder="Dudas, avances, dónde dejaste el archivo… Escribe @ para avisarle a alguien."></textarea>
+  </div>
+  <div class="form-foot"><button class="btn primary" type="submit">Enviar</button></div>
+</form>
+{{end}}
+
+{{define "request-status"}}<span class="pill{{if eq .Status "resuelta"}} pos{{else if eq .Status "por_revisar"}} warn{{else if eq .Status "abierta"}} neg{{end}}">{{.StatusLabel}}</span>{{end}}

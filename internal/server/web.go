@@ -49,6 +49,8 @@ func loadPages() (*pageSet, error) {
 		"linkKind":      linkKind,
 		"plural":        plural,
 		"icon":          icon,
+		"mentions":      withMentions,
+		"notesHref":     notesHref,
 		"appVersion":    func() string { return appVersion },
 		"sub":           func(a, b int) int { return a - b },
 		"dict": func(kv ...any) map[string]any {
@@ -60,7 +62,7 @@ func loadPages() (*pageSet, error) {
 		},
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
-	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup"} {
+	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup", "notes", "notices", "requests", "request-new", "request"} {
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(web.Files,
 			"server/templates/layout.html", "server/templates/"+name+".html")
 		if err != nil {
@@ -124,7 +126,11 @@ type pageData struct {
 	DiskAlert *diskAlert
 	// Setup: lo que le falta de la puesta al día, para el aviso de arriba.
 	Setup *setupStatus
-	Data  any
+	// Notices son los avisos sin leer; Requests, las solicitudes que esperan a
+	// quien mira. Van como número en el menú.
+	Notices  int
+	Requests int
+	Data     any
 }
 
 // render ejecuta la plantilla en memoria para no enviar una página a medias.
@@ -146,6 +152,12 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 			page.DiskAlert = s.diskAlert()
 		}
 		page.Flash = s.takeFlash(w, r)
+		if n, err := s.svc.UnseenNotices(r.Context(), user.ID); err == nil {
+			page.Notices = n
+		}
+		if n, err := s.svc.PendingRequests(r.Context(), user.ID); err == nil {
+			page.Requests = n
+		}
 		if s.setupActive(user) && page.Active != "setup" {
 			st, err := s.setupFor(r.Context(), user.ID)
 			if err != nil {
@@ -253,6 +265,17 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/account/password", s.webChangePassword)
 		r.Post("/account/tokens/{id}/revoke", s.webRevokeToken)
 		r.Get("/activity", s.webActivity)
+		r.Get("/avisos", s.webNotices)
+		r.Get("/usuarios.json", s.webMentionUsers)
+		r.Get("/solicitudes", s.webRequests)
+		r.Get("/solicitudes/nueva", s.webNewRequest)
+		r.Post("/solicitudes", s.webCreateRequest)
+		r.Get("/solicitudes/{id}", s.webRequest)
+		r.Post("/solicitudes/{id}/accion", s.webChangeRequest)
+		r.Post("/solicitudes/{id}/mensajes", s.webCommentRequest)
+		r.Get("/projects/{id}/notas", s.webNotes)
+		r.Post("/projects/{id}/notas", s.webAddNote)
+		r.Post("/notas/{id}/borrar", s.webDeleteNote)
 		r.Get("/guia", s.webGuide)
 		r.Get("/puesta-al-dia", s.webSetup)
 		r.Get("/search", s.webSearch)
@@ -480,10 +503,17 @@ type treeRow struct {
 	Empty bool
 	// Pending son los cambios sin subir de este archivo en las PCs.
 	Pending []pendingMark
+	// Updated y UpdatedBy: la última subida dentro de una carpeta (en un archivo
+	// está en Asset). Notes: cuántas notas tiene ese lugar.
+	Updated   time.Time
+	UpdatedBy string
+	Notes     int
 }
 
 type projectData struct {
 	Project      vault.Project
+	// Notes son las notas del proyecto entero.
+	Notes        int
 	Summary      string
 	Tabs         []tabData
 	State        string
@@ -606,10 +636,43 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 	for _, pc := range pcs {
 		data.MinePending = data.MinePending || pc.Mine
 	}
-	for i := range data.Rows {
-		if !data.Rows[i].Folder {
-			data.Rows[i].Pending = byPath[strings.ToLower(data.Rows[i].Asset.Path)]
+	// La última subida dentro de cada carpeta, como la «fecha de modificación»
+	// de una carpeta en el Explorador.
+	type latest struct {
+		at time.Time
+		by string
+	}
+	newest := map[string]latest{}
+	for _, asset := range snap.Assets {
+		dir := asset.Path
+		for {
+			cut := strings.LastIndex(dir, "/")
+			if cut < 0 {
+				break
+			}
+			dir = dir[:cut]
+			key := rules.FoldKey(dir)
+			if asset.UpdatedAt.After(newest[key].at) {
+				newest[key] = latest{asset.UpdatedAt, asset.UploadedBy}
+			}
 		}
+	}
+	notes, err := s.svc.NoteCounts(r.Context(), id)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	data.Notes = notes[""]
+	for i := range data.Rows {
+		row := &data.Rows[i]
+		if row.Folder {
+			key := rules.FoldKey(strings.TrimSuffix(row.Prefix, "/"))
+			row.Updated, row.UpdatedBy = newest[key].at, newest[key].by
+			row.Notes = notes[key]
+			continue
+		}
+		row.Pending = byPath[strings.ToLower(row.Asset.Path)]
+		row.Notes = notes[rules.FoldKey(row.Asset.Path)]
 	}
 	// La pestaña de enlaces rotos solo aparece si hay alguno, o si está elegida.
 	if len(broken) > 0 || state == stateBroken {
@@ -713,6 +776,8 @@ type assetData struct {
 	Links vault.AssetLinks
 	// CanRender muestra «Enviar a render»: es un .blend y la página está configurada.
 	CanRender bool
+	// Notes son las notas de este archivo.
+	Notes int
 }
 
 func (s *Server) webAsset(w http.ResponseWriter, r *http.Request) {
@@ -761,6 +826,9 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		CanForce:    asset.Lock != nil && asset.Lock.UserID != user.ID && user.IsAdmin,
 		Preview:     s.assetPreview(r.Context(), asset),
 		Thumbs:      s.historyThumbs(r.Context(), asset, versions),
+	}
+	if counts, err := s.svc.NoteCounts(r.Context(), asset.ProjectID); err == nil {
+		data.Notes = counts[rules.FoldKey(asset.Path)]
 	}
 	s.render(w, r, status, "asset", pageData{Title: data.FileName, ActiveProject: asset.ProjectID, Error: errorMessage, Data: data})
 }

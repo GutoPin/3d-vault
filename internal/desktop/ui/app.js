@@ -366,8 +366,11 @@ function buildTree(files) {
     const node = [f.ProjectName, ...parts.slice(0, -1)].reduce((parent, name) => {
       parent.count++;
       const key = `${parent.key}/${name.toLowerCase()}`;
-      if (!parent.folders.has(key)) parent.folders.set(key, { key, name, folders: new Map(), files: [], count: 0, project: parent === root ? f.ProjectID : 0 });
-      return parent.folders.get(key);
+      if (!parent.folders.has(key)) parent.folders.set(key, { key, name, folders: new Map(), files: [], count: 0, updated: '', by: '', project: parent === root ? f.ProjectID : 0 });
+      const child = parent.folders.get(key);
+      // Lo último que se subió dentro: la «fecha de modificación» de la carpeta.
+      if (known(f.UpdatedAt) && f.UpdatedAt > child.updated) [child.updated, child.by] = [f.UpdatedAt, f.UploadedBy || ''];
+      return child;
     }, root);
     node.count++;
     node.files.push({ f, name: parts.at(-1) });
@@ -394,6 +397,7 @@ function folderItem(node, parent, depth, searching) {
   const box = el('details', { open: isOpen(node, parent, depth, searching) },
     el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name),
       p && el('span', { class: 'meta project-where', title: p.Dir }, `${formatBytes(p.LocalBytes)} · ${p.Dir}`),
+      node.updated && el('span', { class: 'meta folder-date', title: `Lo último que se subió aquí${node.by ? `, por ${node.by}` : ''}` }, `modificado ${dateOf(node.updated)}`),
       el('span', { class: 'meta' }, String(node.count)),
       p && el('button', { class: 'btn ghost', type: 'button', 'data-act': 'folders', 'data-id': p.ID, 'data-focus': `c${p.ID}` }, icon('folder'), 'Carpetas')), list);
   // Lo de una carpeta cerrada se dibuja al abrirla: puede haber miles de archivos.
@@ -620,6 +624,7 @@ const ACTIONS = {
     await run(b, () => post('unlock', { AssetID: Number(b.dataset.id) }), 'Liberado.');
   },
   recover: (b) => run(b, () => post('recover', { AssetID: Number(b.dataset.id) }), 'Recuperado.'),
+  web: (b) => run(b, () => post('web', { Path: b.dataset.path }), 'Abierto en el navegador.'),
   delete: async (b) => {
     if (await ask(`¿Borrar ${b.dataset.path} en 3D-Vault para todos? Se puede recuperar desde la web.`, { ok: 'Borrar', danger: true })) {
       await run(b, () => post('delete', { AssetID: Number(b.dataset.id) }), 'Borrado en 3D-Vault.');
