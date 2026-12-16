@@ -174,6 +174,11 @@ func (e *Engine) CurrentStatus(ctx context.Context) Status {
 	e.mu.Lock()
 	status.Online = e.online
 	status.CurrentFile = e.current
+	status.UploadFile = e.uploading
+	status.UploadIndex, status.UploadCount = e.uploadIndex, e.uploadCount
+	if status.CurrentFile == "" {
+		status.CurrentFile = e.uploading
+	}
 	status.LastSync = e.lastSync
 	status.Errors = slices.Clone(e.syncErrors)
 	status.Activity = slices.Clone(e.activity)
@@ -326,6 +331,7 @@ func (e *Engine) Upload(ctx context.Context, assetID int64, comment string, rele
 		return vault.CommitResult{}, err
 	}
 	_ = dir
+	defer e.markUploading(rec.Path)()
 
 	// Se mira antes de leer: si cambia durante la subida, la fecha ya no coincidirá
 	// y el archivo volverá a marcarse como pendiente.
@@ -368,6 +374,28 @@ func (e *Engine) Upload(ctx context.Context, assetID int64, comment string, rele
 	}
 	e.Wake()
 	return result, nil
+}
+
+// UploadBatch anota qué archivo de la tanda se sube (index de count); 0 y 0 la
+// dan por terminada. Solo sirve para mostrar el avance en el panel.
+func (e *Engine) UploadBatch(index, count int) {
+	e.mu.Lock()
+	e.uploadIndex, e.uploadCount = index, count
+	e.mu.Unlock()
+}
+
+// markUploading anota el archivo que se sube y devuelve con qué limpiarlo.
+func (e *Engine) markUploading(path string) func() {
+	e.mu.Lock()
+	e.uploading = path
+	e.mu.Unlock()
+	return func() {
+		e.mu.Lock()
+		if e.uploading == path {
+			e.uploading = ""
+		}
+		e.mu.Unlock()
+	}
 }
 
 // finishTransfer deja el progreso limpio tras una subida, aunque falle.
@@ -444,6 +472,7 @@ func (e *Engine) AddNew(ctx context.Context, projectID int64, relPath, comment s
 		delete(e.busyPaths, path.Key)
 		e.mu.Unlock()
 	}()
+	defer e.markUploading(path.Clean)()
 
 	info, err := os.Stat(target)
 	if err != nil {

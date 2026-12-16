@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop build-measure check test-web e2e test-blender test-blender-e2e guia-pdf deploy
+.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop e2e-desktop-lote build-measure check test-web e2e test-blender test-blender-e2e guia-pdf deploy
 
 # Limitado a 2 núcleos y prioridad baja: la máquina de desarrollo es modesta.
 LIMITS := GOMAXPROCS=2 nice -n 19
@@ -31,6 +31,10 @@ build-desktop-windows:
 
 e2e-desktop: build-server build-drivefake build-desktop
 	cd web/e2e && npm ci --silent && nice -n 19 node desktop.e2e.mjs
+
+# Solo subir y borrar varios a la vez desde Cambios (más corta que e2e-desktop).
+e2e-desktop-lote: build-server build-drivefake build-desktop
+	cd web/e2e && npm ci --silent && nice -n 19 node desktop-lote.e2e.mjs
 
 # Google Drive falso para las pruebas de extremo a extremo.
 build-drivefake:

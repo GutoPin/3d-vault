@@ -112,6 +112,7 @@ function render() {
   $('who').textContent = s.DisplayName;
   renderHero(s);
   renderChanges(s);
+  renderUpload(s);
   renderFiles(s);
   renderProjects(s);
   renderSettings(s);
@@ -204,6 +205,10 @@ const KIND = {
   missing: ['Borrado en esta PC', 'trash-2', 'neg'],
 };
 
+// Se marcan para subir (nuevo o cambiado) o para borrar en 3D-Vault (borrado en la PC).
+const uploadKind = (r) => (r.kind === 'changed' || r.kind === 'new') && !r.blocked;
+const pickable = (r) => uploadKind(r) || r.kind === 'missing';
+
 function renderChanges(s) {
   const rows = changeRows(s);
   if (!changed('changes', rows)) return;
@@ -215,16 +220,15 @@ function renderChanges(s) {
     updateCommit(rows);
     return;
   }
-  const uploadable = rows.filter((r) => (r.kind === 'changed' || r.kind === 'new') && !r.blocked);
+  const markable = rows.filter(pickable);
   const all = el('input', { type: 'checkbox', id: 'pick-all', 'aria-label': 'Marcar todo',
-    checked: uploadable.length > 0 && uploadable.every((r) => selected.has(r.key)), disabled: !uploadable.length });
+    checked: markable.length > 0 && markable.every((r) => selected.has(r.key)), disabled: !markable.length });
   $('changes').replaceChildren(el('ul', { class: 'panel change-list' },
     el('li', { class: 'change-head' }, el('label', { class: 'check' }, all, 'Marcar todo')),
     rows.map((r) => {
       const [label, mark, tone] = KIND[r.kind];
-      const pickable = (r.kind === 'changed' || r.kind === 'new') && !r.blocked;
-      const box = pickable
-        ? el('input', { type: 'checkbox', 'data-key': r.key, checked: selected.has(r.key), 'aria-label': `Subir ${r.path}` })
+      const box = pickable(r)
+        ? el('input', { type: 'checkbox', 'data-key': r.key, checked: selected.has(r.key), 'aria-label': `${r.kind === 'missing' ? 'Borrar' : 'Subir'} ${r.path}` })
         : el('span', { class: 'box-gap' });
       return el('li', { class: 'change-row' }, box,
         el('div', { class: 'change-main' },
@@ -239,18 +243,51 @@ function renderChanges(s) {
   updateCommit(rows);
 }
 
+// renderUpload muestra en Cambios el avance de la subida: qué archivo de la tanda,
+// cuál y cuánto lleva. Antes de subir, la app calcula la huella del archivo: ahí
+// la barra no tiene porcentaje.
+function renderUpload(s) {
+  const st = s.Status;
+  const box = $('upload-progress');
+  const on = Boolean(st.UploadFile || st.UploadCount);
+  box.hidden = !on;
+  if (!on) return;
+  const step = st.UploadCount > 1 ? `Subiendo ${st.UploadIndex} de ${st.UploadCount}` : 'Subiendo';
+  const bar = $('up-bar');
+  $('up-file').textContent = st.UploadFile || '';
+  if (st.UploadFile && st.TotalBytes > 0) {
+    const done = Math.min(st.DoneBytes, st.TotalBytes);
+    $('up-title').textContent = `${step} · ${Math.floor(100 * done / st.TotalBytes)} %`;
+    $('up-bytes').textContent = ` · ${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`;
+    bar.max = st.TotalBytes;
+    bar.value = done;
+  } else {
+    $('up-title').textContent = st.UploadFile ? `${step} · preparando el archivo…` : `${step}…`;
+    $('up-bytes').textContent = '';
+    bar.removeAttribute('value'); // sin valor: barra en movimiento
+  }
+}
+
 function updateCommit(rows = changeRows(state)) {
-  const n = rows.filter((r) => selected.has(r.key)).length;
-  $('commit').hidden = !rows.some((r) => (r.kind === 'changed' || r.kind === 'new') && !r.blocked);
+  const n = rows.filter((r) => uploadKind(r) && selected.has(r.key)).length;
+  $('commit').hidden = !rows.some(uploadKind);
   const btn = $('commit-btn');
   btn.replaceChildren(icon('upload'), n ? `Subir ${plural(n, 'archivo', 'archivos')}` : 'Marca qué subir');
   btn.disabled = n === 0;
+
+  const gone = rows.filter((r) => r.kind === 'missing' && selected.has(r.key)).length;
+  $('bulk-delete').hidden = !rows.some((r) => r.kind === 'missing');
+  const del = $('delete-btn');
+  if (!del.classList.contains('busy')) {
+    del.replaceChildren(icon('trash-2'), gone ? `Borrar ${plural(gone, 'archivo', 'archivos')} en 3D-Vault` : 'Marca qué borrar en 3D-Vault');
+    del.disabled = gone === 0;
+  }
 }
 
 $('changes').addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'pick-all') {
-    for (const r of changeRows(state)) if ((r.kind === 'changed' || r.kind === 'new') && !r.blocked) t.checked ? selected.add(r.key) : selected.delete(r.key);
+    for (const r of changeRows(state)) if (pickable(r)) t.checked ? selected.add(r.key) : selected.delete(r.key);
     $('changes').querySelectorAll('input[data-key]').forEach((b) => { b.checked = t.checked; });
   } else if (t.dataset.key) {
     t.checked ? selected.add(t.dataset.key) : selected.delete(t.dataset.key);
@@ -260,7 +297,7 @@ $('changes').addEventListener('change', (e) => {
 
 $('commit').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const rows = changeRows(state).filter((r) => selected.has(r.key));
+  const rows = changeRows(state).filter((r) => uploadKind(r) && selected.has(r.key));
   const items = rows.map((r) => r.kind === 'new' ? { ProjectID: r.n.ProjectID, Path: r.n.Path } : { AssetID: r.f.AssetID });
   let results = [];
   const ok = await run($('commit-btn'), async () => {
@@ -277,6 +314,32 @@ $('commit').addEventListener('submit', async (e) => {
     drawn.changes = null;
     render();
   }
+});
+
+// Borrar en 3D-Vault, de una vez, lo marcado que se borró en esta PC. Va a la
+// Papelera del proyecto: se puede recuperar desde la web.
+$('delete-btn').addEventListener('click', async () => {
+  const rows = changeRows(state).filter((r) => r.kind === 'missing' && selected.has(r.key));
+  if (!rows.length) return;
+  const names = rows.slice(0, 5).map((r) => r.path).join(', ') + (rows.length > 5 ? ` y ${rows.length - 5} más` : '');
+  const question = `¿Borrar ${plural(rows.length, 'archivo', 'archivos')} en 3D-Vault para todos? (${names}). Quedan en la Papelera del proyecto y se pueden recuperar desde la web.`;
+  if (!await ask(question, { ok: 'Borrar', danger: true })) return;
+  const failed = [];
+  await run($('delete-btn'), async () => {
+    for (const r of rows) {
+      try {
+        await post('delete', { AssetID: r.f.AssetID });
+        selected.delete(r.key);
+      } catch (err) {
+        failed.push(`${r.path}: ${err.message}`);
+      }
+    }
+  });
+  const done = rows.length - failed.length;
+  if (done) toast(`${plural(done, 'archivo borrado', 'archivos borrados')} en 3D-Vault.`);
+  for (const f of failed) toast(f, 'error');
+  drawn.changes = null;
+  render();
 });
 
 // ---------- archivos ----------

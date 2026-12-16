@@ -32,8 +32,17 @@
     </section>
 
     <section data-view="cambios" hidden>
-      <div class="title-row"><div><h1>Cambios</h1><p class="sub">Lo que hay en esta PC y no en 3D-Vault. Marca lo que quieres subir.</p></div></div>
+      <div class="title-row"><div><h1>Cambios</h1><p class="sub">Lo que cambió en esta PC y aún no está en 3D-Vault. Marca lo que quieres subir o borrar.</p></div></div>
       <div id="changes"></div>
+      <div class="panel upload-progress" id="upload-progress" role="status" hidden>
+        <p><b id="up-title"></b><span id="up-bytes"></span></p>
+        <p class="sub" id="up-file"></p>
+        <progress id="up-bar" aria-label="Avance de la subida"></progress>
+      </div>
+      <div class="panel bulk-delete" id="bulk-delete" hidden>
+        <p class="sub">Lo borrado en esta PC sigue en 3D-Vault. Márcalo arriba para borrarlo también allí, de una vez.</p>
+        <button class="btn danger big" type="button" id="delete-btn"></button>
+      </div>
       <form class="panel commit" id="commit" hidden>
         <div class="field">
           <label for="comment">¿Qué cambiaste?</label>

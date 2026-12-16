@@ -17,6 +17,13 @@ main#main { padding: 28px 32px 48px; max-width: 980px; width: 100%; }
 .hero-progress { display: grid; gap: 8px; }
 .hero-progress p { color: var(--muted); font-variant-numeric: tabular-nums; }
 .hero-progress b { color: var(--text); font-size: var(--fs-section); }
+.bulk-delete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: var(--card-pad); margin-top: var(--gap); }
+.bulk-delete .sub { flex: 1 1 260px; color: var(--muted); }
+.upload-progress { display: grid; gap: 8px; padding: var(--card-pad); margin-top: var(--gap); }
+.upload-progress p { color: var(--muted); font-variant-numeric: tabular-nums; }
+.upload-progress b { color: var(--text); font-size: var(--fs-section); }
+.upload-progress .sub { overflow-wrap: anywhere; }
+.upload-progress progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #errors { display: grid; gap: 8px; margin-top: var(--gap); }
 #errors .notice { display: flex; align-items: center; gap: 10px; margin: 0; }

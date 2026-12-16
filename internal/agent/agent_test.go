@@ -557,3 +557,34 @@ func TestExcludedFoldersStayOnServer(t *testing.T) {
 		t.Fatal("al volver a marcar la carpeta no se bajó")
 	}
 }
+
+// Mientras se sube, el panel sabe qué archivo es, cuánto lleva y su lugar en la
+// tanda; al terminar no queda nada.
+func TestUploadShowsFileAndProgress(t *testing.T) {
+	ctx := t.Context()
+	s := newServer(t)
+	a := newPC(t, s, "juan")
+	data := random(50_000)
+	a.write("Escenas/camion.blend", data)
+	var seen []Status
+	a.e.http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPut {
+			seen = append(seen, a.e.CurrentStatus(ctx))
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	a.e.UploadBatch(2, 3)
+	if _, err := a.e.AddNew(ctx, s.project.ID, "Escenas/camion.blend", "Primera versión"); err != nil {
+		t.Fatal(err)
+	}
+	a.e.UploadBatch(0, 0)
+	if len(seen) == 0 {
+		t.Fatal("la subida no pasó por el transporte de la app")
+	}
+	if st := seen[0]; st.UploadFile != "Escenas/camion.blend" || st.UploadIndex != 2 || st.UploadCount != 3 || st.TotalBytes != 50_000 || st.State != StateTransfer {
+		t.Fatalf("durante la subida = %+v", st)
+	}
+	if end := a.e.CurrentStatus(ctx); end.UploadFile != "" || end.UploadCount != 0 || end.TotalBytes != 0 {
+		t.Fatalf("al terminar = %+v", end)
+	}
+}

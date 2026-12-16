@@ -85,6 +85,11 @@ type Status struct {
 	CurrentFile string
 	DoneBytes   int64
 	TotalBytes  int64
+	// UploadFile es el archivo que se sube ahora; UploadIndex de UploadCount, su
+	// lugar en la tanda que se pidió desde Cambios.
+	UploadFile  string
+	UploadIndex int
+	UploadCount int
 	LastSync    time.Time
 	Errors      []string
 	Activity    []Activity
@@ -143,6 +148,9 @@ type Engine struct {
 	watcher     *fsnotify.Watcher
 	doneBytes   atomic.Int64
 	totalBytes  atomic.Int64
+	uploading   string
+	uploadIndex int
+	uploadCount int
 }
 
 // NewEngine devuelve un Engine.

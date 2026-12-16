@@ -376,7 +376,9 @@ func (h *handler) upload(ctx context.Context, req request) (any, error) {
 		Error   string
 	}
 	out := make([]result, 0, len(req.Items))
-	for _, it := range req.Items {
+	defer h.Engine.UploadBatch(0, 0)
+	for n, it := range req.Items {
+		h.Engine.UploadBatch(n+1, len(req.Items))
 		res := result{Path: it.Path}
 		var err error
 		if it.AssetID == 0 {

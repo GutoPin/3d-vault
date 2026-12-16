@@ -84,7 +84,7 @@ En **Cambios**:
 |---|---|---|
 | **Nuevo** | Un archivo que solo está en tu PC | Márcalo y súbelo si es del proyecto |
 | **Cambiado** | Lo guardaste y el servidor aún no lo tiene | Súbelo |
-| **Borrado en esta PC** | Lo borraste o lo moviste en el Explorador | **Recuperar** lo trae de vuelta. **Borrar en 3D-Vault** lo borra para todos (queda en la Papelera del proyecto) |
+| **Borrado en esta PC** | Lo borraste o lo moviste en el Explorador | **Recuperar** lo trae de vuelta. **Borrar en 3D-Vault** lo borra para todos (queda en la Papelera del proyecto). Para varios a la vez, márcalos y pulsa **Borrar N archivos en 3D-Vault** |
 | **Renombrado o movido** | Le cambiaste el nombre o la carpeta | **Mover también en 3D-Vault**: conserva su historial y llega así a todos |
 
 Borrar un archivo en tu PC **nunca** lo borra del servidor por sí solo: la app espera a que lo confirmes.
@@ -201,7 +201,7 @@ No uses la app y la pestaña en la misma PC a la vez con la misma carpeta.
 
 **Borré un archivo sin querer.** En **Cambios**, pulsa **Recuperar**.
 
-**Quiero borrarlo de verdad.** Bórralo de tu carpeta y en **Cambios** pulsa **Borrar en 3D-Vault**. Desaparece para todos y queda en la **Papelera** del proyecto.
+**Quiero borrarlo de verdad.** Bórralo de tu carpeta y en **Cambios** pulsa **Borrar en 3D-Vault**; si son varios, márcalos (o **Marcar todo**) y pulsa **Borrar N archivos en 3D-Vault**. Desaparece para todos y queda en la **Papelera** del proyecto.
 
 **Le cambié el nombre a un archivo.** En **Cambios**, pulsa **Mover también en 3D-Vault**: conserva todas sus versiones.
 
