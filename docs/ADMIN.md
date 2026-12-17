@@ -8,8 +8,8 @@ Para quien instala y mantiene el servidor. La guía de los modeladores está en 
 |---|---|
 | **Servidor** (`3dvault-server`) | Un programa en Docker, detrás de Caddy, que pone HTTPS. Guarda en su volumen `data` la base de datos: usuarios, proyectos, versiones, bloqueos y actividad |
 | **Google Drive** | Guarda el contenido de los archivos: cada versión es un archivo entero en la carpeta **3D-Vault** de una sola cuenta de Google, la dueña. Solo el servidor tiene la llave (el refresh token); las PCs suben a una sesión de subida que abre el servidor y bajan a través del servidor |
-| **App de escritorio** (`3D-Vault.exe`, Windows) | Mantiene una carpeta de cada PC igual que el servidor, aunque la ventana esté cerrada. Se baja de la web con sesión iniciada |
-| **Web** | Proyectos, historial, vistas previas, `.zip`, actividad, usuarios y espacio. **Mi repositorio 3D** ofrece la app y, sin ella (Mac), sincroniza una carpeta desde Chrome o Edge |
+| **App de escritorio** (`3D-Vault.exe`, Windows) | Mantiene una carpeta de cada PC igual que el servidor, aunque la ventana esté cerrada. Es lo único que sincroniza. También muestra solicitudes, avisos y versiones. Se baja de la web con sesión iniciada |
+| **Web** | Proyectos, historial, vistas previas, `.zip`, subir archivos sueltos, actividad, solicitudes, horas, panel, usuarios y espacio. **App de escritorio** (`/sync`) baja la app y el complemento de Blender. La web no sincroniza carpetas |
 | **Complemento de Blender** | Bloquear, guardar, subir y actualizar sin salir de Blender |
 
 `3dvault-cli` es una herramienta de comandos para pruebas. Los modeladores no la necesitan.
@@ -32,12 +32,24 @@ Sin las variables de Drive el servidor no arranca.
 
 ## Usuarios y proyectos
 
-- **Usuarios** (menú Administración): crear cuentas, desactivarlas y cambiar contraseñas. Cambiar una contraseña cierra las sesiones de esa persona y desconecta sus apps y su Blender.
+- **Usuarios** (menú Administración): crear cuentas, desactivarlas y cambiar contraseñas. Cambiar una contraseña cierra las sesiones de esa persona y desconecta sus apps y su Blender. En la fila de cada persona cambias su nombre y su rol; siempre queda al menos un administrador activo.
+- **Roles:** **modelador**, **desarrollador** y **admin**. Los tres trabajan igual con los archivos. Desarrollador y admin además crean y asignan solicitudes y editan el plan de un proyecto (descripción, horas estimadas y fecha de entrega). Solo el admin ve el Panel, los reportes de todos y el menú Administración. Al crear una cuenta se elige el rol; por defecto, modelador.
+- **Perfil:** cada persona pone su nombre visible y su teléfono en **Mi cuenta → Perfil**. El teléfono es para avisos por WhatsApp, que todavía no se envían.
 - **Contraseñas:** no tienen mínimo de caracteres. Tras 20 intentos fallidos con una cuenta (o 60 en total) desde la misma conexión, hay que esperar unos 2 minutos. Conviene poner contraseñas largas igualmente: la web es pública.
-- **Quién tiene la app:** toda cuenta activa puede bajarla. Al **desactivar** una cuenta, su app deja de sincronizar y pide entrar de nuevo. Los archivos que ya estaban en esa PC **no se borran**: si alguien se va, pídele que borre su carpeta de 3D-Vault.
+- **Quién tiene la app:** toda cuenta activa puede bajarla. Al **desactivar** una cuenta, se liberan sus bloqueos (así no siguen sumando horas ni frenan a nadie), su app deja de sincronizar y pide entrar de nuevo. Los archivos que ya estaban en esa PC **no se borran**: si alguien se va, pídele que borre su carpeta de 3D-Vault.
 - **Proyectos:** cualquiera puede crearlos desde **Todos los proyectos**. El nombre del proyecto es el nombre de su carpeta en cada PC.
 - **Desbloqueo forzado:** la página **Bloqueos** (menú Administración) lista los bloqueos de todos los proyectos, con persona, PC y desde cuándo; los de más de 2 días aparecen destacados. **Forzar desbloqueo** está ahí y en la ficha del archivo, y queda registrado. Úsalo solo si la persona no puede liberarlo; si tenía cambios sin subir, quedan solo en su PC.
 - **Descargar un proyecto:** en la página del proyecto, **Descargar todo (.zip)** baja la última versión de cada archivo con sus carpetas; cada carpeta tiene su propio **Descargar .zip**. El .zip se arma mientras baja, así que el navegador no muestra el tamaño total.
+
+## Solicitudes, horas y panel
+
+- **Solicitudes:** cada una tiene horas estimadas, fecha de entrega y el % de avance que marca quien la hace (al pasarla a «por revisar» o resolverla queda en 100 %). Pasado el día de entrega sale **Atrasada**. Estados: abierta → en curso → por revisar → resuelta. Cualquiera puede tomar una libre. La marca «por revisar» quien la hace o quien la pidió; solo quien la pidió, o el admin, la da por resuelta o la devuelve.
+- **Avisos:** llegan por menciones con @, por solicitudes asignadas o cambiadas y cuando alguien pide que le liberen un archivo. Se ven en la campana de la web y en la app, que además los muestra como avisos de Windows.
+- **Horas (Mi trabajo):** se miden solas mientras una persona tiene un archivo bloqueado, y solo dentro de la jornada. Si tiene varios archivos bloqueados a la vez, el tiempo se reparte entre ellos. Cada rato se carga a la solicitud de esa persona cuya carpeta contiene el archivo. Un bloqueo olvidado fuera de la jornada no suma; lo que no se mide (una reunión, trabajo sin bloquear) cada uno lo corrige por día, con un motivo; solo hoy o días pasados. El admin elige a quién mirar y corrige a cualquiera.
+- **Jornada:** de lunes a viernes, de 9:00 a 18:00 por defecto. Se cambia en **Panel → Jornada**, y el cambio recalcula también las semanas pasadas. La jornada se cuenta en la zona horaria `TZ` del `.env` (por ejemplo `TZ=America/Lima`): con `TZ=UTC`, el horario de 9:00 a 18:00 cae en otras horas y las cuentas salen mal. **Antes de desplegar, comprueba que el `.env` de producción tiene `TZ`.**
+- **Panel** (`/panel`, solo admin): horas del equipo, versiones subidas y solicitudes resueltas, comparadas con la semana pasada hasta el mismo momento. Cada proyecto con su avance, horas usadas contra estimadas, entrega y semáforo; cada persona con sus horas, versiones y solicitudes; gráficos de horas por día y de subidas por semana, y las últimas subidas.
+- **Semáforo:** **Atrasado** si pasó la fecha de entrega sin llegar al 100 %. **En riesgo** si alguna solicitud abierta está atrasada, o si el tiempo transcurrido desde que se creó el proyecto va más de 15 puntos por delante del avance. Si no, **A tiempo**. Un proyecto sin fecha sale **Sin fecha** (o **En riesgo** si tiene solicitudes atrasadas), y uno sin fecha ni solicitudes, **Sin solicitudes**. El avance del proyecto es el de sus solicitudes, pesado por sus horas estimadas.
+- **Reportes** (`/reportes`, desde el Panel o desde **Mi trabajo → Mi reporte**): una semana o un mes, por persona y por proyecto, con el periodo anterior al lado. Se bajan en CSV para Excel o se imprimen. Cada persona ve solo lo suyo; el admin, todo.
 
 ## Sesiones
 
@@ -53,7 +65,7 @@ Por un canal privado:
 
 ## App de escritorio
 
-- **Se baja** en `https://TU_DOMINIO/descargar` (botón **Descargar 3D-Vault** en Mi repositorio 3D), solo con sesión. La imagen de Docker la compila con `DOMAIN` como servidor por defecto.
+- **Se baja** en `https://TU_DOMINIO/descargar` (botón **Descargar 3D-Vault** en la página **App de escritorio**), solo con sesión. La imagen de Docker la compila con `DOMAIN` como servidor por defecto.
 - **Se instala sola** al abrirla, sin permisos de administrador:
   - el programa, en `%LOCALAPPDATA%\Programs\3D-Vault\`;
   - sus datos, en `%LOCALAPPDATA%\3D-Vault\`: `agente.db` (configuración, token y estado) y `3d-vault.log` (el registro, útil para diagnosticar);
@@ -67,9 +79,9 @@ Por un canal privado:
 
 ## Complemento de Blender
 
-El servidor lo entrega en `/blender/3dvault.zip` (botón **Complemento de Blender** en Mi repositorio 3D), siempre en la versión del servidor. Si cambió, el panel de Blender lo avisa con un botón para bajar el nuevo.
+El servidor lo entrega en `/blender/3dvault.zip` (botón **Complemento de Blender** en **App de escritorio**), siempre en la versión del servidor. Si cambió, el panel de Blender lo avisa con un botón para bajar el nuevo.
 
-- Se conecta con un **código** que genera la app (**Ajustes → Blender**) o la web: lleva la dirección del servidor, un token propio y la identidad de esa PC. Con el código de la app, un bloqueo hecho en la app vale en Blender y al revés. Blender no guarda contraseñas.
+- Se conecta con un **código** que genera la app (**Ajustes → Blender**): lleva la dirección del servidor, un token propio y la identidad de esa PC. Un bloqueo hecho en la app vale en Blender y al revés. Blender no guarda contraseñas.
 - Cada código es un token («Blender · PC»), visible y revocable en **Mi cuenta → Mis conexiones** de esa persona.
 - Necesita *Permitir acceso en línea* (Preferencias → Sistema → Red) y Blender 4.2 o posterior.
 - Para subir, exige tener el bloqueo: así nunca reemplaza una versión de otro.
@@ -107,7 +119,7 @@ rsync -a --rsync-path="sudo rsync" USUARIO@IP_DEL_VPS:/srv/3d-vault-backup/ ~/co
 
 ## Restaurar
 
-Con el servidor detenido. Regenera la época del servidor, así que los navegadores piden el estado completo al reconectar. Después de restaurar, comprueba en una PC con la app que lo que muestra coincide con la web.
+Con el servidor detenido. Regenera la época del servidor, así que las apps piden el estado completo al reconectar. Después de restaurar, comprueba en una PC con la app que lo que muestra coincide con la web.
 
 ```sh
 sudo docker compose stop server
@@ -171,7 +183,7 @@ Sube tus cambios a `main` en GitHub y, desde la laptop, un solo comando hace en 
 make deploy
 ```
 
-La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor cambió y se recarga cuando no hay nada a medias. La app de escritorio también, en menos de una hora (las bajadas antes del 16 de diciembre de 2026, una última vez a mano). Detalle en `DESPLIEGUE_VPS.md`, «Para actualizar más adelante».
+La web no necesita nada: cada página que se abre ya es la nueva. La app de escritorio se actualiza sola en menos de una hora (las bajadas antes del 16 de diciembre de 2026, una última vez a mano). Detalle en `DESPLIEGUE_VPS.md`, «Para actualizar más adelante».
 
 ## Problemas frecuentes
 
@@ -184,16 +196,16 @@ La web se actualiza sola: Mi repositorio 3D en el navegador ve que el servidor c
 | La app no acepta una carpeta que ya existe, o hay que pasarla a otro disco | Ver «Cambiar la carpeta de una PC», abajo |
 | Archivos `*.conflicto-*` en una PC | Alguien editó sin bloquear. La copia es su trabajo: decidan qué conservar y borren la copia |
 | Alguien no puede subir: «Bloqueado por X» | X tiene el bloqueo. Que lo libere, o fuerza el desbloqueo |
-| En la web: «Abre esta página en Microsoft Edge o Google Chrome» | Mi repositorio 3D sin la app necesita Chrome o Edge y HTTPS |
-| En la web: «Ya está abierta en otra pestaña» | Hay otra pestaña de Mi repositorio 3D abierta en ese navegador |
+| Las horas de alguien no cuadran | Se miden con los archivos bloqueados dentro de la jornada. Que corrija el día en **Mi trabajo**, o corrígelo tú. Si todas salen corridas unas horas, revisa `TZ` en `.env` |
+| Un modelador no puede crear una solicitud | Es lo esperado: crean y asignan solo desarrollador y admin. Cámbiale el rol en **Usuarios** si hace falta |
 
 ## Cambiar la carpeta de una PC
 
 La app usa `C:\Users\USUARIO\3D-Vault` desde que se entra. **Cambiar carpeta** (Ajustes) mueve lo que hay a una carpeta que no exista, y solo dentro del mismo disco.
 
-Para usar una carpeta que ya tiene archivos (por ejemplo, la que se usaba con la web) o pasarla a otro disco:
+Para usar una carpeta que ya tiene archivos (por ejemplo, la que alguien sincronizaba antes desde el navegador) o pasarla a otro disco:
 
-1. Sube todo lo pendiente de **las dos** carpetas, libera los bloqueos y cierra Blender y la pestaña de **Mi repositorio 3D**.
+1. Sube todo lo pendiente de la carpeta de la app, libera los bloqueos y cierra Blender.
 2. En la app, **Ajustes → Pausar la sincronización**.
 3. Para otro disco: mueve la carpeta con el Explorador. Para usar una que ya existe: comprueba que en la de la app no quede trabajo y **cámbiale el nombre** (por ejemplo `3D-Vault-app`), sin borrarla.
 4. En **Ajustes**, escribe la ruta que quieres y pulsa **Cambiar carpeta**. Quita la pausa.

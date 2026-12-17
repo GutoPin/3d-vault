@@ -74,6 +74,8 @@ v2 no es un guardado real de v1: son dos escenas distintas, así que esto valida
 
 ## Cambio de plan: sincronización desde el navegador (2026-11-06)
 
+**Reemplazada el 2026-12-17:** solo la app de escritorio sincroniza (ver «Solo la app sincroniza, roles y horas»). Se deja como historia.
+
 **Problema.** El responsable del proyecto advirtió que un `.exe` repartido a los modeladores deja de abrirse a los pocos días. Un binario sin firmar choca con SmartScreen, con Smart App Control en Windows 11 (bloquea sin opción de saltarlo) y con falsos positivos de Defender, frecuentes en binarios Go. Firmarlo exige un certificado de pago y una validación de identidad de varios días, y los usuarios no saben usar la terminal.
 
 **Decisión.** La sincronización pasa a la web: la página **Mi carpeta** (`/sync`) usa la File System Access API de Edge y Chrome para leer y escribir una carpeta que el usuario elige una vez. No hay nada que instalar ni que Windows pueda bloquear. Se eligió entre tres opciones: carpeta conectada en la web (elegida), solo subir y bajar archivos sueltos desde la web, o seguir con el `.exe` firmado.
@@ -238,7 +240,7 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 | FastCDC adaptado en `internal/chunker`, sin depender de `jotfs/fastcdc-go` | Licencia Apache 2.0. Última versión de 2020 y un error de concurrencia abierto: modifica una tabla global al crear cada instancia |
 | Parámetros fijos y sin semilla en FastCDC | La semilla protege frente a ataques de huella por tamaño de trozo, algo que no aplica a un sistema interno. Los cortes quedan fijados por `TestGoldenCuts` |
 | El complemento avisa si el archivo está comprimido y ofrece guardarlo sin comprimir | Ver "Guardados consecutivos": comprimido, una edición de geometría sube casi todo el archivo |
-| Sincronización en el navegador con File System Access API, en lugar del agente `.exe` | Ver "Cambio de plan". Sin instalar nada, sin firma |
+| Sincronización en el navegador con File System Access API, en lugar del agente `.exe` | Ver "Cambio de plan". Sin instalar nada, sin firma. **Reemplazada el 2026-12-17**: solo sincroniza la app; las filas sobre Mi carpeta quedan como historia |
 | JavaScript propio sin dependencias ni compilación: `core.js` (corte y SHA-256), `engine.js` (sincronización, sin DOM) y `app.js` (interfaz) | Pocas líneas. `engine.js` funciona con cualquier carpeta del navegador, lo que permite probarlo con OPFS |
 | SHA-256 incremental en JavaScript para el archivo completo y nativo (`crypto.subtle`) para cada trozo | `crypto.subtle` no es incremental y un `.blend` no cabe en memoria |
 | Estado local en IndexedDB: versión, hash, tamaño y fecha de cada archivo. Un archivo con el mismo tamaño y fecha se da por igual | Igual que el agente. Si cambia, se recalcula el hash antes de decidir |
@@ -255,7 +257,7 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 | Un manifiesto solo se borra si ninguna versión lo usa | Protege a las versiones restauradas, que comparten el de su origen |
 | `gc` borra primero las filas y después los archivos | Si se corta, quedan archivos sin fila, inofensivos, que recoge el siguiente `gc` |
 | `purge` y `gc` solo con el servidor detenido | Una subida en curso tiene trozos que aún no referencia ningún manifiesto |
-| Mi carpeta se puede instalar como aplicación (manifiesto, sin service worker) y Edge la abre al iniciar sesión | Es lo más parecido al agente de bandeja sin instalar un `.exe`. `launch_handler: focus-existing` evita una segunda ventana, que chocaría con el candado de pestaña |
+| Mi carpeta se puede instalar como aplicación (manifiesto, sin service worker) y Edge la abre al iniciar sesión (**reemplazada el 2026-12-17**: ya no hay sincronización en el navegador) | Es lo más parecido al agente de bandeja sin instalar un `.exe`. `launch_handler: focus-existing` evita una segunda ventana, que chocaría con el candado de pestaña |
 | Arrastrar y soltar copia a la carpeta del proyecto y luego sube con un solo comentario | Usa `getAsFileSystemHandle`, que conserva las carpetas. Si el destino existe, pregunta antes de reemplazar |
 | Subir todo usa un comentario para todos los archivos y los sube de uno en uno | Más simple de seguir y de reintentar que en paralelo |
 | Avisos de escritorio solo con la ventana en segundo plano | Con la página a la vista ya se ve en la actividad |
@@ -268,7 +270,7 @@ Producción sirve los mismos archivos web que `main`, así que corre la versión
 | Imágenes inline solo PNG, JPEG y WebP. SVG nunca | Un SVG puede llevar scripts |
 | three 0.170.0 incluido en el binario, con los `from 'three'` reescritos a rutas relativas | Sin CDN y sin relajar la CSP para scripts. La CSP solo añade `data:` y `blob:` en imágenes y conexiones, que necesitan los cargadores de `.glb` y `.fbx` |
 | Sin miniatura en la lista del proyecto | Probada: descuadraba los nombres y a 32 px no se distinguía |
-| Complemento de Blender sin agente local: habla con el servidor con un token | No hay programa instalado con el que hablar. El código de conexión lo genera Mi carpeta con la sesión del navegador, así Blender no ve la contraseña |
+| Complemento de Blender sin agente local: habla con el servidor con un token | No hay programa instalado con el que hablar. El código de conexión lo genera Mi carpeta con la sesión del navegador, así Blender no ve la contraseña. **Desde el 2026-12-17 el código solo lo genera la app** (Ajustes → Blender) |
 | El código lleva la identidad de PC (`X-Client-Id`) de Mi carpeta | Un bloqueo hecho en Blender vale en Mi carpeta y al revés: son la misma PC |
 | El complemento corta los trozos en Python con numpy (incluido en Blender), con los mismos cortes que Go y JavaScript | Una ventana de 22 bytes calculada por duplicación en 5 pasadas: 85 MiB/s, unos 25 s para 2 GB. `test_vault.py` fija la misma huella y lo compara con FastCDC byte a byte |
 | Subir desde Blender exige tener el bloqueo, y la versión base es la última | Blender no sabe qué versión bajó Mi carpeta. Con el bloqueo nadie pudo subir encima |
@@ -359,15 +361,31 @@ Ya incorporados en `PLAN.md`.
 - **Cuenta desactivada:** su app deja de sincronizar, pero los archivos que ya estaban en esa PC se quedan.
 
 - **Versión vieja en la memoria de Blender:** B tiene v7 abierta, Mi carpeta instala v8, B bloquea y guarda. Se sube una v9 sin los cambios de v8. La página avisa al bloquear, pero solo el complemento de Blender puede cerrarlo del todo. Por eso es lo primero de la Fase 4.
-- **Pestaña cerrada:** quien cierre Mi carpeta trabaja con archivos que pueden quedar atrasados. El bloqueo lo protege: al bloquear, la página baja la última versión antes de que edite.
+- ~~**Pestaña cerrada:** quien cierre Mi carpeta trabaja con archivos que pueden quedar atrasados. El bloqueo lo protege: al bloquear, la página baja la última versión antes de que edite.~~ Ya no aplica desde el 2026-12-17: solo sincroniza la app, que sigue con la ventana cerrada.
 - **Agentes muy atrasados y `purge`:** una versión purgada ya no tiene manifiesto. Mi carpeta lo tolera bajando el archivo completo.
 
 ## Notas, menciones y solicitudes (2026-12-16)
 
 | Decisión | Motivo |
 |---|---|
-| Notas, avisos y solicitudes viven en la web; la app solo enlaza a ellas | Muchos modeladores siguen con una app que no se actualiza sola: la web les llega a todos sin instalar nada |
+| Notas, avisos y solicitudes viven en la web; la app solo enlaza a ellas (**reemplazada el 2026-12-17**: la app los muestra dentro) | Muchos modeladores siguen con una app que no se actualiza sola: la web les llega a todos sin instalar nada |
 | Las notas se guardan por ruta (proyecto, carpeta o archivo), no por id de archivo | Una carpeta con archivos no tiene fila propia; una nota sigue en su lugar aunque el archivo se vuelva a subir |
 | Una mención es `@usuario` (el nombre de la cuenta); avisa solo a cuentas activas y nunca a quien escribe | Es lo que la gente ya conoce de otras apps, y el usuario es único |
-| Solicitud: abierta → en curso → por revisar → resuelta, con «devolver» y «volver a abrir»; cualquiera puede pedir y tomar | No hay rol de «desarrollador»: no hace falta crear uno para pedir |
+| Solicitud: abierta → en curso → por revisar → resuelta, con «devolver» y «volver a abrir»; cualquiera puede pedir y tomar (**reemplazada el 2026-12-17**: pedir y asignar quedan para admin y desarrollador) | No hay rol de «desarrollador»: no hace falta crear uno para pedir |
 | La fecha de una carpeta es la última subida de lo que tiene dentro | Es lo que muestra el Explorador de Windows como «fecha de modificación» |
+
+## Solo la app sincroniza, roles y horas (2026-12-17)
+
+| Decisión | Motivo |
+|---|---|
+| Solo la app de escritorio sincroniza. Se borra la sincronización del navegador (`static/sync`, unas 2 200 líneas) y su prueba `make e2e`. `/sync` pasa a ser **App de escritorio**: bajar la app y el complemento, mis PCs y mis solicitudes pendientes. La web sigue subiendo archivos desde el proyecto o la ficha | La app ya sincroniza con la ventana cerrada, deja de solo lectura lo que no editas y se actualiza sola (2026-12-16). El navegador solo sincronizaba con la pestaña abierta y pedía permiso para la carpeta en cada sesión. A cambio, Mac se queda sin sincronizar y usa la web |
+| El código de Blender solo se genera en la app (**Ajustes → Blender**) | Con la app, Blender y la app son la misma PC (2026-12-01) |
+| Roles **admin**, **modelador** y **desarrollador** (migración `0011_trabajo.sql`: `role` en lugar de `is_admin`; los admins siguen siéndolo). Los tres trabajan igual con los archivos. Crear y asignar solicitudes y editar el plan de un proyecto: admin y desarrollador. Administrar: solo admin. Siempre queda un admin activo | Las solicitudes pasan a llevar horas, fecha y avance: las reparte quien planifica, no cualquiera. Reemplaza «cualquiera puede pedir» (2026-12-16) |
+| Solo quien pidió la solicitud (o el admin) la resuelve o la devuelve; la marca por revisar quien la hace o quien la pidió. La regla está en el servidor, no solo en los botones (`abd7565`) | Antes la regla estaba solo en los botones |
+| Horas medidas solas: corren mientras una persona tiene un archivo bloqueado, solo dentro de la jornada (lunes a viernes, 9:00 a 18:00 por defecto, en `meta` clave `jornada`; el admin la cambia en **Panel → Jornada** y recalcula también las semanas pasadas). Varios archivos bloqueados a la vez se reparten el tiempo. El rato se carga a la solicitud de esa persona cuya carpeta contiene el archivo | Bloquear antes de editar ya es la regla 1, así que nadie tiene que acordarse de un cronómetro. La jornada evita que un bloqueo olvidado de noche o el fin de semana sume. Límite: mide el bloqueo, no Blender abierto (`shortcut:` en `worktime.go`) |
+| Cada persona corrige un día con un motivo; el admin corrige a cualquiera. No se corrigen días futuros. Al desactivar una cuenta se liberan sus bloqueos (`abd7565`) | Lo que no se mide (reuniones, trabajo sin bloquear) se anota a mano y queda explicado. Una cuenta desactivada no debe seguir sumando horas ni frenar archivos |
+| La zona horaria de la jornada es `TZ`; `.env.example` trae `TZ=America/Lima` | Con `UTC`, la jornada de 9 a 18 caería en otras horas |
+| La app muestra solicitudes y avisos dentro (pestañas **Solicitudes** y **Avisos**), con avisos de Windows: consulta cada 30 s y recuerda el último mostrado. También versiones (guardar una copia, volver a una versión), «Pedir que lo libere» y borrar varios en **Archivos**. Reemplaza «la app solo enlaza a ellas» (2026-12-16) | Desde el 2026-12-16 la app se actualiza sola: el motivo para dejar esto solo en la web («muchos tienen una app que no se actualiza») ya no vale |
+| Panel (solo admin) con semáforo por proyecto: **Atrasado** si pasó la entrega sin llegar al 100 %; **En riesgo** si alguna solicitud abierta está atrasada o si el tiempo transcurrido desde que se creó el proyecto va más de 15 puntos por delante del avance; si no, **A tiempo**. El avance es el de sus solicitudes, pesado por sus horas estimadas (1 h si no tienen) | Una regla simple que se puede explicar en una línea (`statusOf` en `internal/server/panel.go`) |
+| Reportes por semana o mes, por persona y por proyecto, con el periodo anterior, CSV e impresión. Cada uno ve solo lo suyo; el admin, todo | Las horas ya se miden; el reporte las junta por periodo y el CSV las lleva a Excel |
+| El perfil guarda el teléfono (solo dígitos y código de país) para avisos por WhatsApp, que **todavía no se envían** | Se pide el dato ahora; el envío queda pendiente |

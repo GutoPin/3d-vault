@@ -104,7 +104,7 @@ sudo mkdir -p /srv/3d-vault-backup
 sudo chown 65532:65532 /srv/3d-vault-backup
 ```
 
-Si quieres las fechas en tu hora local, cambia `TZ` en `.env`, por ejemplo `TZ=America/Santiago`.
+Revisa `TZ` en `.env`: debe ser la zona horaria del equipo, por ejemplo `TZ=America/Lima`. Con ella se muestran las fechas, se hace la copia nocturna y se cuenta la jornada de **Mi trabajo** (de 9:00 a 18:00). Con `TZ=UTC`, esas horas caen en otro momento del día y las cuentas salen mal.
 
 Ahora, con `nano .env`, copia los tres valores de Google que tienes en tu laptop en `data/drive.env`: `GOOGLE_DRIVE_OAUTH_CLIENT_ID`, `GOOGLE_DRIVE_OAUTH_CLIENT_SECRET` y `GOOGLE_DRIVE_OAUTH_REDIRECT_URI`. Pásalos a mano, por SSH: no los pegues en chats ni los subas a git.
 
@@ -176,14 +176,14 @@ sudo docker compose up -d server
 
 ## 10. Crea cuentas y proyectos, en la web
 
-- **Usuarios:** una cuenta por persona. Toda cuenta activa puede bajar e instalar la app.
+- **Usuarios:** una cuenta por persona, con su rol: **modelador**, **desarrollador** (además crea y asigna solicitudes) o **admin**. Toda cuenta activa puede bajar e instalar la app.
 - **Todos los proyectos:** crea el proyecto.
 
 ## 11. Prueba antes de invitar a nadie
 
 En una PC con Windows:
 
-1. Entra a `https://TU_DOMINIO`, abre **Mi repositorio 3D** y pulsa **Descargar 3D-Vault**.
+1. Entra a `https://TU_DOMINIO`, abre **App de escritorio** y pulsa **Descargar 3D-Vault**.
 2. Abre el `.exe`. Anota qué avisa Windows (SmartScreen, Control inteligente de aplicaciones, antivirus): es lo que verán los modeladores.
 3. Entra con tu usuario, marca el proyecto, copia un `.blend` dentro de su carpeta y súbelo desde **Cambios**.
 4. En otra PC, o con otra cuenta, instala la app y comprueba que el archivo baja solo, sin abrir la ventana.
@@ -256,9 +256,11 @@ docker compose ps
 
 Para otro servidor: `make deploy VPS=usuario@ip`, después de instalarlo con esta guía desde el paso 2.
 
-**Quien usa la web no tiene que hacer nada.** Mi repositorio 3D en el navegador revisa el servidor cada minuto y, cuando ve que se actualizó, se recarga sola en cuanto no hay nada a medias (ni una subida ni un diálogo abierto). Hace falta que ya tengan una versión del 19 de noviembre de 2026 o posterior: la primera vez después de esa actualización, que recarguen la página una vez (F5) o cierren y abran la aplicación.
+**Antes de desplegar, comprueba que el `.env` de producción tiene `TZ`** con la zona del equipo (`grep ^TZ= .env` en `~/3d-vault/deploy`). Si falta o dice `UTC`, corrígelo: las horas de **Mi trabajo** se cuentan en esa zona.
 
-La app de escritorio **se actualiza sola**: cada hora pregunta si el servidor tiene otro `3D-Vault.exe` y, cuando no está sincronizando, se reemplaza sin abrir la ventana. En **Versiones** se ve qué PC sigue con una vieja. Excepción: las apps bajadas antes del 16 de diciembre de 2026 no saben actualizarse; en esas PCs hay que bajar `3D-Vault.exe` desde **Mi repositorio 3D** y abrirlo una última vez. Reemplaza la versión anterior sin perder nada.
+**Quien usa la web no tiene que hacer nada:** cada página que abre ya es la nueva.
+
+La app de escritorio **se actualiza sola**: cada hora pregunta si el servidor tiene otro `3D-Vault.exe` y, cuando no está sincronizando, se reemplaza sin abrir la ventana. En **Versiones** se ve qué PC sigue con una vieja. Excepción: las apps bajadas antes del 16 de diciembre de 2026 no saben actualizarse; en esas PCs hay que bajar `3D-Vault.exe` desde **App de escritorio** y abrirlo una última vez. Reemplaza la versión anterior sin perder nada.
 
 Para comprobar qué versión responde, desde cualquier PC:
 
@@ -300,6 +302,8 @@ Desde esta versión, los archivos se guardan en Google Drive y el servidor **no 
 Desde entonces, `make deploy` funciona como siempre.
 
 ## Arreglo del 19 de noviembre de 2026: carpetas y archivos que faltaban
+
+**Ya no aplica.** Desde el 17 de diciembre de 2026 el navegador no sincroniza: solo la app. Se deja como registro.
 
 **Qué pasaba.** Mi repositorio 3D recuerda, en cada navegador, qué archivos y carpetas había en la última pasada. Si un modelador pulsaba **Cambiar** carpeta, o movía o borraba la carpeta del proyecto en el Explorador, lo que faltaba en la carpeta nueva se tomaba como borrado por él:
 

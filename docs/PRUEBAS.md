@@ -22,13 +22,11 @@ Guía para probarlo a mano antes de dárselo al equipo. Cada prueba dice qué ha
 
 2. **Archivos de prueba:** `C:\Users\Augusto\Documents\3D-Vault-archivos-prueba`. Para generarlos de nuevo: `python web/blender/generar_pruebas.py CARPETA`, con el módulo `bpy` (ver "Pruebas automáticas").
 
-3. **Dos "PCs" en una sola:** una ventana normal de Edge como **PC A** y una ventana InPrivate (Ctrl+Shift+N) como **PC B**, cada una con su usuario y su carpeta. InPrivate no comparte sesión, carpeta ni estado con la ventana normal.
+3. **Dos PCs:** solo la app sincroniza, así que cada "PC" es una app. **PC A** es la app en Windows (sección 0). **PC B** es otra PC con Windows o, en WSL, una segunda app con sus propios datos: `make build-desktop` y `./bin/3dvault-desktop -datos ./data/pc-b -sin-ventana`, que muestra la dirección de su ventana para abrirla en el navegador. Cada una entra con su usuario.
 
 4. Abre `http://localhost:8080`, entra como `admin` y:
-   - En **Usuarios**, crea una segunda cuenta, por ejemplo `ana`.
+   - En **Usuarios**, crea `ana` con rol **Modelador** y `dev` con rol **Desarrollador**.
    - En **Todos los proyectos**, crea el proyecto `Camiones`.
-
-5. Crea dos carpetas vacías: `C:\Users\Augusto\Documents\3D-Vault-A` y `...\3D-Vault-B`.
 
 ## 0. App de escritorio (Windows)
 
@@ -36,12 +34,15 @@ La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa l
 
 | Paso | Debe pasar |
 |---|---|
-| Baja `3D-Vault.exe` desde **Mi repositorio 3D** y ábrelo desde Descargas | Anota el aviso de Windows (SmartScreen, Control inteligente de aplicaciones, antivirus). Tras **Ejecutar de todas formas**, se instala sin pedir administrador |
+| Baja `3D-Vault.exe` desde **App de escritorio** y ábrelo desde Descargas | Anota el aviso de Windows (SmartScreen, Control inteligente de aplicaciones, antivirus). Tras **Ejecutar de todas formas**, se instala sin pedir administrador |
 | Mira el Escritorio y el menú Inicio | Acceso directo **3D-Vault** con el icono del cubo |
 | Se abre la ventana | Ventana propia de Edge, sin pestañas ni barra de direcciones, con **Entra con tu usuario** |
 | Entra (en **Servidor**, `http://localhost:8080` si pruebas en local) y marca un proyecto en **Proyectos** | El proyecto baja a `C:\Users\TU_USUARIO\3D-Vault` |
-| Mira **Inicio** mientras baja | Porcentaje y GB (`32 % · 3,2 GB de 10,0 GB`) que avanzan dentro de un mismo archivo grande |
-| Mira **Archivos** | Carpetas como en la web, solo `.blend`. **Bloquear** y **Liberar** en cada fila; el reloj abre el historial en el navegador; la casilla muestra las texturas |
+| Mira **Inicio** y cambia de pestaña mientras baja | Arriba, en todas las pestañas, porcentaje, GB, velocidad y tiempo restante (`42 % · 1,2 GB de 3,0 GB · 8,5 MB/s · quedan 4 min`), que avanzan dentro de un mismo archivo grande |
+| Mira **Archivos** | Carpetas como en la web, solo `.blend`. **Bloquear** y **Liberar** en cada fila; la casilla muestra las texturas |
+| El reloj de un archivo con varias versiones → **Guardar una copia** de la v1 | Aparece `nombre (v1).blend` junto al archivo; el archivo no cambia |
+| **Volver a esta versión** en la v1 | Pregunta, crea una versión nueva con el contenido de la v1 y llega a las demás PCs |
+| Marca dos archivos (o **Seleccionar todo**) → **Borrar en 3D-Vault (2)** | Una sola pregunta y un resumen por archivo. Van a la Papelera del proyecto |
 | **Proyectos** → **Carpetas** en un proyecto → desmarca una carpeta → **Guardar** | Sus archivos se quitan de la PC salvo los que tienen cambios sin subir; no aparecen en **Cambios** ni como borrados. Al marcarla otra vez vuelven a bajar |
 | En **Archivos**, mira la fila del proyecto y la de un archivo | El proyecto dice cuánto pesa y su carpeta (`C:\Users\...\3D-Vault\...`); cada archivo, **modificado** con fecha y quién |
 | **Nuevo proyecto** → nombre → **Crear** | Aparece en la web para todos y su carpeta se crea en la PC |
@@ -60,23 +61,20 @@ La app solo acepta `https://` o `localhost`. Contra el servidor de WSL, activa l
 
 | Paso | Debe pasar |
 |---|---|
-| PC A: **Mi repositorio 3D → Elegir carpeta** → `3D-Vault-A` → aceptar los dos permisos | Aparece "Proyectos en esta PC" |
-| Marcar `Camiones` | Se crea `3D-Vault-A\Camiones`. La tabla dice que el proyecto no tiene archivos |
-| Abrir `3D-Vault-archivos-prueba\proyecto-camiones`, seleccionar `modelos`, `exportados` y `render`, y **arrastrarlas sobre la tabla** | Se copian a `3D-Vault-A\Camiones` y se abre el diálogo "Agregar lo que arrastraste (6)" |
-| Aceptar con el comentario propuesto | "Listo: 6 archivo(s) subidos." Aparecen 6 archivos **Al día**, sin `camion.blend1` ni `~bloqueo.tmp` |
-| PC B (InPrivate, usuario `ana`): Mi repositorio 3D → `3D-Vault-B` → marcar `Camiones` | Pregunta "Se descargarán 6 archivo(s)" con el tamaño total. Al aceptar, los 6 quedan Al día en `3D-Vault-B\Camiones` |
+| PC A: en **Proyectos**, marca `Camiones` → **Guardar** | Se crea la carpeta `Camiones` dentro de la carpeta de 3D-Vault |
+| Copia `modelos`, `exportados` y `render` de `3D-Vault-archivos-prueba\proyecto-camiones` dentro de `Camiones` | **Cambios** muestra 6 archivos **Nuevo**, sin `camion.blend1` ni `~bloqueo.tmp` |
+| Escribe un comentario y sube los 6 | El aviso dice cuántos se subieron; en la web salen como v1 |
+| PC B (usuario `ana`): marca `Camiones` | Bajan los 6 y quedan **Al día** |
 
-## 1b. Elegir carpetas (sincronización selectiva)
+## 1b. Elegir carpetas
 
 | Paso | Debe pasar |
 |---|---|
-| PC B marca un proyecto por primera vez | Antes de bajar nada pregunta qué carpetas quiere, con el peso de cada una y el total que quedará en la PC |
-| Desmarcar una subcarpeta | Su carpeta madre queda con marca intermedia; el total baja |
-| PC B: **Carpetas…** → desmarcar `texturas` → **Guardar** | Se borra de la carpeta de B. Junto al proyecto: "Solo en el servidor: N archivo(s)". En el servidor y en A sigue igual |
-| PC A sube un archivo a `texturas` | No se baja en B |
-| PC B edita un archivo, sin subirlo, y desmarca su carpeta | Ese archivo se queda, con el aviso "Su carpeta no se sincroniza en esta PC"; los demás de la carpeta se borran de B |
-| Desmarcar una carpeta vacía | Se quita de B, pero no del servidor |
-| Volver a marcar `texturas` | Se baja otra vez |
+| PC B: **Proyectos → Carpetas** en `Camiones` | Cada carpeta con lo que pesa y, abajo, cuánto quedará en la PC |
+| Desmarca `render` → **Guardar** | Se quita de PC B. En el servidor y en PC A sigue igual |
+| PC A sube un archivo a `render` | No se baja en PC B |
+| PC B edita un archivo sin subirlo y desmarca su carpeta | Ese archivo se queda; los demás de la carpeta se quitan de PC B |
+| Vuelve a marcar `render` | Se baja otra vez |
 
 ## 2. Vistas previas
 
@@ -94,60 +92,63 @@ Abre cada archivo desde **Camiones** en el menú, o con su nombre en la tabla.
 
 | Paso | Debe pasar |
 |---|---|
-| PC A: **Bloquear** en `modelos/camion.blend` | "Bloqueado por ti". En PC B, en segundos y sin tocar nada: "Bloqueado por Guto" (o tu nombre) |
-| PC A: copiar `para-versiones\camion_v2_mas_detalle.blend` sobre `3D-Vault-A\Camiones\modelos\camion.blend`, reemplazándolo | Al volver a la pestaña: **Cambios sin subir** y el título de la pestaña empieza por "(1)" |
-| **Subir…**, comentario "Más detalle", dejar marcado Liberar | "Subido como v2. Se reutilizó el 93 % del archivo." |
-| PC B, sin hacer nada | En unos segundos, `camion.blend` pasa a v2. La ficha muestra la miniatura con faros y "3,5 MB (7,4 %)" en el historial |
-
-Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.blend` y luego reemplázalo por `camion_comprimido_v2.blend`. Debe reutilizar menos (en esta pareja, cerca del 85 % frente al 93 %). En una edición de geometría más repartida, medimos que comprimido sube el 97 % del archivo y sin comprimir el 1,4 %.
+| PC A: **Archivos** → **Bloquear** en `modelos/camion.blend` | **Lo editas tú**. En PC B, en segundos y sin tocar nada: **Lo edita** con tu nombre, y el archivo queda de solo lectura |
+| PC A: copia `para-versiones\camion_v2_mas_detalle.blend` encima de `Camiones\modelos\camion.blend` | **Cambios** lo muestra como **Cambiado** y el cubo se pone naranja |
+| Comentario "Más detalle", deja marcado **Liberar los bloqueos al terminar** y sube | v2 en la web y el bloqueo se libera |
+| PC B, sin hacer nada | En unos segundos, `camion.blend` pasa a v2. La ficha web muestra la miniatura con faros |
 
 ## 4. Bloqueos y conflictos
 
 | Paso | Debe pasar |
 |---|---|
-| PC A bloquea `camion.blend`. PC B modifica su copia (por ejemplo, copia encima `camion_v2…` o ábrelo en Blender y guárdalo con un cambio) | En B: **Cambios sin subir**, con "Bloqueado por …" |
-| PC B: **Subir…** | Error: "Bloqueado por … desde …". No se crea versión |
-| PC A sube una versión nueva (paso 3 con otro archivo) | En B: el archivo de B queda como `camion.conflicto-ana-AAAAMMDD-HHMM.blend` junto al original, que pasa a la versión de A. No se pierde nada |
-| PC B: **Liberar** en un archivo bloqueado por A | No aparece el botón: solo A puede liberar. El admin puede **Forzar desbloqueo** en la ficha |
-| PC B: **Pedir que lo libere** | En A, al momento: "Ana necesita …" y aviso de escritorio aunque esté a la vista. Repetirlo antes de 5 minutos da error |
+| Con `camion.blend` libre, PC B lo cambia sin bloquear. PC A lo bloquea, lo cambia y sube | En PC B, su copia queda como `camion.conflicto-…blend` junto al original, que pasa a la versión de A. **Inicio** lo avisa con **Entendido** |
+| PC A bloquea. PC B intenta subir un cambio a ese archivo | No le deja: "Bloqueado por …". No se crea versión |
+| PC B, en **Archivos**: **Pedir que lo libere** | En PC A: aviso de Windows en menos de un minuto y, en **Avisos**, el pedido arriba con **Liberar**. Repetirlo antes de 5 minutos da error |
+| Admin: **Forzar desbloqueo** en la ficha | Se libera y queda en Actividad |
 
 ## 5. Renombrar, borrar, recuperar
 
 | Paso | Debe pasar |
 |---|---|
-| PC B: renombrar en el Explorador `rueda.stl` → `rueda_trasera.stl` | **Renombrado o movido**, con "Antes: exportados/rueda.stl" |
-| **Mover en el servidor** | La ficha conserva el historial. En PC A, `rueda.stl` desaparece y aparece `rueda_trasera.stl` |
-| PC B: borrar `render\camion_render.png` | En segundos: **Borrado en tu PC: falta confirmar**, aviso arriba y número junto a Mi repositorio 3D en el menú. En el servidor y en PC A sigue estando |
-| **Descargar** | Vuelve a la carpeta |
-| **Subir cambios** | El diálogo dice qué se borra. Desaparece para todos, las carpetas lo quitan si no tenía cambios y queda en la Papelera |
+| PC B: renombra en el Explorador `rueda.stl` → `rueda_trasera.stl` | **Cambios**: **Renombrado o movido** |
+| **Mover también en 3D-Vault** | La ficha conserva el historial. En PC A, `rueda.stl` pasa a `rueda_trasera.stl` |
+| PC B: borra `render\camion_render.png` | **Cambios**: **Borrado en esta PC**. En el servidor y en PC A sigue estando |
+| **Recuperar** | Vuelve a la carpeta |
+| Bórralo otra vez → **Borrar en 3D-Vault** | Desaparece para todos y queda en la Papelera del proyecto |
 
-## 6. Facilidades
+## 6. Solicitudes, avisos, horas y panel
 
 | Prueba | Debe pasar |
 |---|---|
-| Copiar a la carpeta 2 o 3 archivos nuevos y pulsar **Subir cambios (N)** | Un solo comentario para todos |
-| **Pausar** y copiar un archivo nuevo | No cambia nada hasta **Reanudar** |
-| Escribir en el buscador o marcar **Solo lo que necesita algo de mí** | La tabla se filtra |
-| Cerrar la pestaña y volver a abrir `/sync` | Pide **Permitir y sincronizar**. Al aceptar, el estado sigue igual y no se vuelve a bajar nada |
-| **Instalar** (o menú ⋯ → Aplicaciones → Instalar) | Se abre en su ventana. En `edge://apps`, clic derecho → Iniciar automáticamente al iniciar sesión |
-| **Activar avisos**, minimizar la ventana y subir una versión desde la otra PC | Aviso de Windows: "… actualizado a vN por …" |
-| Abrir `/sync` en otra pestaña de la misma ventana | "Ya está abierta en otra pestaña" |
-| Ficha de un archivo → **Subir nueva versión**, en Firefox si lo tienes | Sube sin carpeta conectada. Mi repositorio 3D baja la versión nueva |
-| Proyecto → **Agregar archivos**, con carpeta `pruebas` | Aparecen como `pruebas/…` |
+| Como `ana` (modelador): **Solicitudes** | No hay **Nueva solicitud**. `/solicitudes/nueva` dice que solo un desarrollador o el administrador pueden crearlas |
+| Como `dev`: **Nueva solicitud** para `ana`, en `Camiones` carpeta `modelos`, 4 h estimadas y fecha de ayer | A `ana` le llega el aviso en la campana de la web y en la app (**Avisos** y aviso de Windows). La solicitud dice **Atrasada** |
+| PC de `ana`, pestaña **Solicitudes**: avance 50 → **Guardar avance** | `dev` ve 50 % en la web |
+| `ana`: **Marcar por revisar** | Queda en 100 % y a `dev` le llega un aviso. `ana` no tiene **Resolver** ni **Devolver** |
+| `dev`: **Devolver**, y luego `ana` termina y `dev` la marca **Resuelta** | Vuelve a en curso; después, resuelta |
+| `ana` bloquea `modelos/camion.blend` un día laborable dentro de la jornada, espera unos minutos y lo libera | **Mi trabajo** muestra esos minutos en `Camiones`, cargados a la solicitud |
+| Bloquea dos archivos a la vez durante un rato | El tiempo se reparte entre los dos, sin contar doble |
+| **Mi trabajo → Correcciones**: día, proyecto, `1,5` y un motivo | Suma 1,5 h ese día. Con una fecha de mañana, error |
+| Admin: **Usuarios** → desactiva a `ana` con un archivo bloqueado | Sus bloqueos se liberan; su app pide entrar de nuevo |
+| Admin: **Panel** | KPIs contra la semana pasada, `Camiones` con avance, horas contra estimadas y semáforo, personas, gráficos y últimas subidas. En **Jornada**, cambia la hora de salida: se recalculan también las semanas pasadas |
+| **Reportes**: semana y mes, **Bajar CSV**, imprimir | Por persona y por proyecto, con el periodo anterior al lado. Como `ana`, solo lo suyo |
+| Arriba, **Ctrl K** (o **/**) → `clave`, `informe`, `camion` | Lleva a **Cambiar contraseña** y a **Reportes**, y encuentra `camion.blend` |
+| Proyecto: marca dos archivos → **Descargar .zip**; después **Mover a la papelera** | El .zip trae los dos. Van a la papelera, salvo los bloqueados por otra persona, que el aviso nombra |
+| **Papelera**: marca los dos → **Recuperar los marcados** | Vuelven a su carpeta y a las PCs |
+| Ficha de un archivo → **Subir nueva versión**, en cualquier navegador | La app de PC A baja la versión nueva |
 
 ## 7. Complemento de Blender
 
 | Paso | Debe pasar |
 |---|---|
-| PC A: Mi repositorio 3D → Comodidades → Conectar Blender → **Descarga el complemento** | Se baja `3dvault-blender.zip` |
+| Web: **App de escritorio → Complemento de Blender** | Se baja el `.zip` del complemento |
 | Blender: Editar → Preferencias → Complementos → ⌄ → **Instalar desde el disco** → el `.zip` | Aparece "3D-Vault" activado |
-| Mi repositorio 3D: **Generar código** → **Copiar** → pegar en "Código de conexión" → **Probar conexión** | "Conectado como …". Si dice que no tiene permiso: Preferencias → Sistema → Red → Permitir acceso en línea |
-| Abrir `3D-Vault-A\Camiones\modelos\camion.blend`, tecla **N** → pestaña **3D-Vault** | `camion.blend`, "Versión 2 · al día" y el estado del bloqueo. Sin botones de revisar, enlazar, arreglar ni versiones |
+| App de PC A: **Ajustes → Blender → Generar código** → pegar en "Código de conexión" → **Probar conexión** | "Conectado como …". Si dice que no tiene permiso: Preferencias → Sistema → Red → Permitir acceso en línea |
+| Abrir `Camiones\modelos\camion.blend` desde la carpeta de PC A, tecla **N** → pestaña **3D-Vault** | `camion.blend`, "Versión 2 · al día" y el estado del bloqueo. Sin botones de revisar, enlazar, arreglar ni versiones |
 | Si en PC B hay una versión más nueva o el archivo está bloqueado por B | Al abrirlo, una ventana avisa |
-| **Bloquear**, mover un objeto, **Guardar y subir** | Pide el comentario, guarda y sube. Mi repositorio 3D de PC A lo muestra como suyo (misma PC) y PC B recibe la versión |
+| **Bloquear**, mover un objeto, **Guardar y subir** | Pide el comentario, guarda y sube. La app de PC A lo muestra como suyo (misma PC) y PC B recibe la versión |
 | Guardar (Ctrl+S) sin tener el bloqueo | Aviso: "guardaste sin bloquear" |
 | Con una versión más nueva en el servidor: **Actualizar a vN** | Baja la versión y la abre. Si tenías cambios propios, antes guarda la copia `*.conflicto-*` |
-| Con el archivo bloqueado por otro: **Pedir que lo libere** | Le llega el aviso en su Mi repositorio 3D |
+| Con el archivo bloqueado por otro: **Pedir que lo libere** | Le llega el aviso en su app (**Avisos** y aviso de Windows) y en la campana de la web |
 | Con el archivo abierto en Blender, subir una versión desde la otra PC y esperar medio minuto | Ventana en Blender: "… subió la vN de este archivo" |
 | Bloquear en la app con el archivo abierto en Blender | El panel lo muestra solo en medio minuto |
 
@@ -163,14 +164,13 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 | Subir la escena y abrir su ficha en la web | **Archivos enlazados**: el maestro **En 3D-Vault**, el de Descargas **Fuera de 3D-Vault**. En la lista, "1 enlace roto" y la pestaña **Con enlaces rotos** |
 | Ficha del maestro | **Lo usan**: la escena |
 | **Descargar con todo lo que usa (.zip)** y abrir la escena descomprimida | Se ve el camión enlazado |
-| PC B cambia el maestro y lo sube, con la escena abierta en PC A y Mi repositorio 3D abierto | En A, en el Outliner, vista Blender File: clic derecho en el maestro → **Recargar** muestra el cambio sin cerrar la escena |
+| PC B cambia el maestro y lo sube, con la escena abierta en PC A | En A, en el Outliner, vista Blender File: clic derecho en el maestro → **Recargar** muestra el cambio sin cerrar la escena |
 | Menú de la izquierda: flecha junto a `Camiones` | Se despliegan sus carpetas y archivos; el archivo abierto queda marcado |
 | Ícono de carpeta con + sobre `Camiones` → `ASSETS` → Enter | `ASSETS` aparece "vacía" en el menú y en la tabla, y en segundos en la carpeta de PC A y PC B |
-| PC B: crear en el Explorador `Camiones\RENDERS` | Aparece en la web como carpeta vacía |
 | Web: **Renombrar** `ASSETS` → `MAQUINAS` | El diálogo dice cuántos archivos se mueven y qué escenas pierden sus enlaces. En PC A y B se mueve la carpeta sin descargar nada |
 | Web: **Borrar** `MAQUINAS` | Los archivos van a la **Papelera** del proyecto y se quitan de las PCs. **Recuperar** uno lo devuelve a su carpeta y a las PCs |
 | Con un archivo de dentro bloqueado por otra persona: **Renombrar** o **Borrar** | El diálogo lo avisa y no deja continuar |
-| PC B: borrar `RENDERS` en el Explorador | Desaparece de la web y de PC A. Una carpeta con archivos no se borra |
+| PC B: borra en el Explorador una carpeta con archivos | **Cambios** muestra sus archivos como **Borrado en esta PC**; en la web siguen hasta confirmarlo |
 
 ## 9. Cuenta, actividad y búsqueda
 
@@ -200,18 +200,13 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 
 | Lo que ves | Causa | Qué hacer |
 |---|---|---|
-| No se puede elegir Documentos o el Escritorio | El navegador no deja dar acceso a carpetas del sistema | Elige una carpeta dentro |
-| "Abre esta página en Microsoft Edge o Google Chrome" | Firefox y Safari no tienen acceso a carpetas | Usa Edge, o la subida desde la ficha |
-| Desde otra PC de la red (`http://192.168.x.x:8080`) no aparece Mi repositorio 3D | Sin HTTPS, el navegador solo permite carpetas en `localhost` | Para probar con compañeros hace falta HTTPS: el VPS con dominio |
+| La app no acepta `http://192.168.x.x:8080` | Solo acepta `https://` o `localhost` | Para probar con compañeros hace falta HTTPS: el VPS con dominio |
 | `http://localhost:8080` no abre desde Windows | WSL no reenvía el puerto | Reinicia WSL (`wsl --shutdown`) o revisa `localhostForwarding` en `.wslconfig` |
-| Pide permiso cada vez que abres la página | Es lo normal del navegador | **Permitir siempre** si lo ofrece, o instalarla como aplicación |
-| "Bloqueado por ti en Navegador" en Mi repositorio 3D | Bloqueaste desde la **ficha** web, que cuenta como otra PC | **Traer el bloqueo a esta PC**. Para el día a día, bloquea desde Mi repositorio 3D o Blender |
-| La sincronización se detiene tras un rato sin usar Edge | Las pestañas inactivas de Edge "se duermen" | Instálala como aplicación, o en `edge://settings/system` añade el sitio a "Nunca poner en suspensión" |
+| **Lo editas en otra PC** en la app | Bloqueaste desde la **ficha** web, que cuenta como otra PC | **Traer aquí**. Para el día a día, bloquea desde la app o Blender |
 | Un archivo en "Error: … caracteres no permitidos / nombre reservado" | Nombres que Windows o el servidor rechazan: terminados en punto o espacio, `CON`, `NUL`… | Renómbralo |
 | Dos archivos que solo difieren en mayúsculas | El servidor los trata como el mismo | Renombra uno |
 | "Un archivo está en uso" | Otro programa lo tiene abierto mientras se reemplaza | Se reintenta solo |
-| Se corta la subida (cerraste la pestaña) | — | Al volver a subir, solo envía los trozos que faltaban |
-| "Tu sesión terminó" | Venció `SESSION_HOURS` | Entrar de nuevo; vuelve a Mi repositorio 3D |
+| "Tu sesión terminó" en la web | Venció `SESSION_HOURS` | Entrar de nuevo; vuelve a la página donde estabas |
 | Blender: "La conexión ya no es válida" | Se cambió la contraseña de ese usuario (revoca los tokens) | Generar un código nuevo |
 | El visor pide "Cargar de todos modos" | El modelo pasa de 200 MB | Es un aviso, no un error |
 | Un `.gltf` muestra error "la geometría está en un archivo .bin aparte" | El visor no pide archivos aparte | Exporta como `.glb` |
@@ -220,8 +215,9 @@ Comparación opcional con Comprimir: agrega `para-versiones\camion_comprimido.bl
 
 ```sh
 make check                    # go vet y todos los tests de Go
-make test-web                 # cortes en JavaScript idénticos a Go, SHA-256
-make e2e                      # dos navegadores contra un servidor real (Node y Chromium de Playwright)
+make test-web                 # SHA-256 y subida web, y las palabras de «Buscar o ir a…» (Node)
+make e2e-desktop              # dos apps de escritorio contra un servidor real
+make e2e-desktop-lote         # solo subir y borrar varios a la vez desde Cambios
 make test-blender PY=...      # núcleo del complemento: cortes idénticos (Python con numpy)
 make test-blender-e2e PY=...  # el complemento dentro de Blender contra el servidor
 ```

@@ -54,7 +54,7 @@
   </div>
   <div class="small">
     <p><b>Qué es:</b> el lugar de la empresa donde están todos los archivos de cada proyecto, con todas sus versiones. La app <b>3D-Vault</b> mantiene una carpeta de tu PC igual que el servidor: lo que sube un compañero te llega solo.</p>
-    <p><b>Qué necesitas:</b> una PC con Windows 10 u 11 (en Mac, la web con Chrome). La dirección de 3D-Vault, tu usuario y tu contraseña (te los da el administrador). Blender 4.2 o más nuevo.</p>
+    <p><b>Qué necesitas:</b> una PC con Windows 10 u 11 (en Mac no hay app: desde la web puedes mirar, bajar y subir archivos). La dirección de 3D-Vault, tu usuario y tu contraseña (te los da el administrador). Blender 4.2 o más nuevo.</p>
   </div>
 </section>
 
@@ -66,16 +66,16 @@
     <li>Abre Edge o Chrome. Escribe la dirección de 3D-Vault.</li>
     <li>Escribe tu usuario y contraseña. <span class="btn">Entrar</span>.</li>
     <li>Abajo a la izquierda, pulsa <b>tu nombre</b> (dice "Mi cuenta").</li>
-    <li>En <b>Cambiar mi contraseña</b>: la actual y la nueva dos veces (mínimo 10 letras).</li>
+    <li>En <b>Cambiar mi contraseña</b>: la actual y la nueva dos veces.</li>
   </ol>
 
   <h3>1.2 Bajar e instalar la app</h3>
   <ol>
-    <li>En el menú de la izquierda: <b>Mi repositorio 3D</b> → <span class="btn">Descargar 3D-Vault</span>. Solo se baja con la sesión iniciada.</li>
+    <li>En el menú de la izquierda: <b>App de escritorio</b> → <span class="btn">Descargar 3D-Vault</span>. Solo se baja con la sesión iniciada.</li>
     <li>Abre <code>3D-Vault.exe</code> desde Descargas.</li>
     <li>Se instala sola en tu usuario, sin pedir permisos de administrador. Crea el acceso directo <b>3D-Vault</b> en el Escritorio y en el menú Inicio, y se abre sola al encender la PC.</li>
   </ol>
-  <figure><img src="img/web-mi-repositorio.png" style="width:66%"><figcaption>Mi repositorio 3D, en la web: aquí se bajan la app y el complemento de Blender.</figcaption></figure>
+  <figure><img src="img/web-mi-repositorio.png" style="width:66%"><figcaption>App de escritorio, en la web: aquí se bajan la app y el complemento de Blender.</figcaption></figure>
   <div class="rule"><b>Si Windows avisa</b>El programa es interno y no lleva firma digital, así que Windows puede decir <b>«Windows protegió tu PC»</b>: pulsa <b>Más información → Ejecutar de todas formas</b>. Si no te da esa opción (por ejemplo, lo bloquea el <b>Control inteligente de aplicaciones</b>) o el antivirus lo detiene, <b>no desactives nada</b>: avisa al administrador.</div>
 </section>
 
@@ -103,14 +103,17 @@
     <li><b>Junto al reloj de Windows</b> hay un cubo. Su color dice cómo va todo: <b>verde</b> al día, <b>azul</b> subiendo o bajando, <b>naranja</b> cambios sin subir, <b>rojo</b> hay un problema, <b>gris</b> en pausa o sin conectar.</li>
     <li><b>Clic</b> en el cubo abre la ventana. <b>Clic derecho</b>: Abrir 3D-Vault, Abrir la carpeta, Cerrar 3D-Vault.</li>
     <li><b>Cerrar la ventana no detiene nada</b>: la app sigue recibiendo cambios. Solo para si eliges <b>Cerrar 3D-Vault</b>.</li>
+    <li>Mientras sube o baja algo, arriba, en todas las pantallas, ves el avance, la velocidad y cuánto falta.</li>
   </ul>
   <figure><img src="img/inicio.png" style="width:66%"><figcaption>Inicio: el estado en grande y lo último que pasó.</figcaption></figure>
   <table>
     <tr><th style="width:22%">Pantalla</th><th>Para qué</th></tr>
     <tr><td><b>Inicio</b></td><td>Estado y cuánto falta (GB y %), <span class="btn">Sincronizar ahora</span>, <span class="btn">Pausar</span>, <span class="btn">Abrir carpeta</span></td></tr>
     <tr><td><b>Cambios</b></td><td>Lo que hay en tu PC y no en 3D-Vault. Marcas, comentas y subes</td></tr>
-    <tr><td><b>Archivos</b></td><td>Tus <code>.blend</code> en sus carpetas: quién los edita, cuándo cambiaron y quién los subió. Bloquear, liberar y ver versiones. En la fila del proyecto, cuánto pesa y dónde está en tu PC. Las texturas y lo demás se ven con la casilla de arriba</td></tr>
+    <tr><td><b>Archivos</b></td><td>Tus <code>.blend</code> en sus carpetas: quién los edita, cuándo cambiaron y quién los subió. Bloquear, liberar, pedir que lo liberen y ver versiones. Marca varios para borrarlos de una vez. En la fila del proyecto, cuánto pesa y dónde está en tu PC. Las texturas y lo demás se ven con la casilla de arriba</td></tr>
     <tr><td><b>Proyectos</b></td><td>Qué proyectos tener en esta PC, qué carpetas de cada uno (<span class="btn">Carpetas</span>) y <span class="btn">Nuevo proyecto</span></td></tr>
+    <tr><td><b>Solicitudes</b></td><td>Lo que te piden: tomar una libre, marcar tu avance (%), <span class="btn">Marcar por revisar</span> y los mensajes</td></tr>
+    <tr><td><b>Avisos</b></td><td>Menciones, cambios en tus solicitudes y archivos que alguien te pide liberar. También salen como avisos de Windows</td></tr>
     <tr><td><b>Ajustes</b></td><td>La carpeta, el código de Blender, abrir al encender la PC, pausar y cerrar</td></tr>
   </table>
 </section>
@@ -118,7 +121,7 @@
 <section class="page">
   <h3>1.6 Conectar Blender</h3>
   <ol>
-    <li>En la web, <b>Mi repositorio 3D</b> → <span class="btn">Complemento de Blender</span>. Baja un <code>.zip</code>. <b>No lo descomprimas.</b></li>
+    <li>En la web, <b>App de escritorio</b> → <span class="btn">Complemento de Blender</span>. Baja un <code>.zip</code>. <b>No lo descomprimas.</b></li>
     <li>Abre Blender → <b>Editar → Preferencias → Complementos</b> (<i>Edit → Preferences → Add-ons</i>).</li>
     <li>Arriba a la derecha, la flecha <b>⌄</b> → <b>Instalar desde disco…</b> (<i>Install from Disk…</i>) → elige el <code>.zip</code>.</li>
     <li>En <b>Preferencias → Sistema → Red</b>, marca <b>Permitir acceso en línea</b> (<i>System → Network → Allow Online Access</i>).</li>
@@ -175,17 +178,18 @@
   <h2>4. Si el archivo lo tiene otra persona</h2>
   <ol>
     <li>Dice <b>Lo edita Ana</b>. En tu PC queda de solo lectura: puedes abrirlo para mirar, <b>no lo edites</b>.</li>
-    <li>Si lo necesitas: <span class="btn">Pedir que lo libere</span> en la web o en Blender. A Ana le llega un aviso.</li>
+    <li>Si lo necesitas: <span class="btn">Pedir que lo libere</span> en la app (<b>Archivos</b>), en la web o en Blender. A Ana le llega un aviso.</li>
     <li>Cuando Ana lo libera y sube, te llega su versión sola. Ahí lo bloqueas tú.</li>
   </ol>
   <p>Si dice <b>Lo editas en otra PC</b> (es tuyo, pero de otra PC): <span class="btn">Traer aquí</span>. En la otra PC queda de solo lectura.</p>
 
   <h2>5. Versiones anteriores</h2>
   <ol>
-    <li>En la app, <b>Archivos</b> → el <b>reloj</b> junto al archivo. Se abre su <b>ficha</b> en la web (ahí también: pulsa el nombre del archivo).</li>
-    <li>En <b>Historial</b>: cada versión con quién, cuándo, el comentario y su miniatura.</li>
-    <li><b>Descargar</b>: baja esa versión. <b>Restaurar</b>: crea una versión nueva igual a esa (no borra nada).</li>
+    <li>En la app, <b>Archivos</b> → el <b>reloj</b> junto al archivo. Ves cada versión con quién la subió, cuándo y su comentario.</li>
+    <li><span class="btn">Guardar una copia</span>: deja esa versión junto al archivo, como <code>camion (v3).blend</code>. El tuyo no se toca.</li>
+    <li><span class="btn">Volver a esta versión</span>: crea una versión nueva igual a esa y llega a todos. No borra nada.</li>
   </ol>
+  <p><b>En la web</b>, pulsa el nombre del archivo para abrir su <b>ficha</b>: el historial con la miniatura de cada versión, <b>Descargar</b> y <b>Restaurar</b>.</p>
   <p><b>Modelos .glb, .fbx, .obj, .stl:</b> la ficha los muestra en 3D. Arrastra para girar, rueda para acercar.</p>
 </section>
 
@@ -201,22 +205,32 @@
 
   <h2>7. Buscar y mirar (en la web)</h2>
   <ul>
-    <li><b>Buscar archivos</b> (arriba a la izquierda): busca en todos los proyectos. Da igual mayúsculas y acentos.</li>
+    <li><b>Buscar o ir a…</b> (arriba, o <span class="key">Ctrl</span> + <span class="key">K</span>): busca archivos, proyectos, personas y solicitudes. Da igual mayúsculas y tildes. Al lado, la campana con tus avisos.</li>
     <li><b>Actividad</b>: quién subió, bloqueó o movió qué, y cuándo.</li>
-    <li><b>Mi cuenta</b>: tus bloqueos de todos los proyectos (puedes liberarlos ahí) y tus conexiones de Blender.</li>
-    <li>En un proyecto: <span class="btn">Descargar todo (.zip)</span> baja la última versión de todo, con carpetas.</li>
+    <li><b>Mi cuenta</b>: tu nombre y tu teléfono (<b>Perfil</b>), tus bloqueos de todos los proyectos (puedes liberarlos ahí) y tus conexiones de Blender.</li>
+    <li>En un proyecto: <span class="btn">Descargar todo (.zip)</span> baja la última versión de todo, con carpetas. Para bajar solo algunos, márcalos y pulsa <span class="btn">Descargar .zip</span>.</li>
     <li>En la app, <b>Archivos</b> tiene su propio buscador.</li>
   </ul>
 </section>
 
 <section class="page">
-  <h2>8. Qué significa cada estado</h2>
+  <h2>8. Solicitudes, avisos y horas</h2>
+  <ul>
+    <li><b>Solicitudes</b>: los modelos que te piden. Las crea y asigna el administrador o un desarrollador, con horas estimadas y fecha de entrega. En la app o en la web: <span class="btn">Tomarla</span> si está libre, marca cuánto llevas (%) y, al terminar, <span class="btn">Marcar por revisar</span>. Quien la pidió la da por resuelta o te la devuelve. Si pasa la fecha, dice <b>Atrasada</b>.</li>
+    <li><b>Avisos</b>: te llegan cuando te mencionan con <b>@</b>, cuando te asignan una solicitud o cuando alguien te pide que liberes un archivo. Salen en la app (y como aviso de Windows) y en la campana de la web.</li>
+    <li><b>Tus horas</b> se cuentan solas mientras tienes un archivo bloqueado, solo en la jornada (de lunes a viernes, de 9:00 a 18:00). Si el archivo está en la carpeta de una solicitud tuya, se cargan a esa solicitud. Las ves en la web, en <b>Mi trabajo</b>. Si algo no cuadra (una reunión, trabajo sin bloquear), corrige ese día ahí, con el motivo. Solo se corrigen días que ya pasaron o el de hoy.</li>
+  </ul>
+  <div class="rule"><b>Libera al terminar</b>Mientras un archivo siga bloqueado, te suma horas cada día de la jornada.</div>
+</section>
+
+<section class="page">
+  <h2>9. Qué significa cada estado</h2>
   <table>
     <tr><th style="width:30%">Dice</th><th style="width:35%">Significa</th><th>Haces</th></tr>
     <tr><td><b>Al día</b></td><td>Tienes la última versión</td><td>Nada</td></tr>
     <tr><td><b>Lo editas tú</b></td><td>Lo bloqueaste en esta PC</td><td>Trabaja, sube, libera</td></tr>
     <tr><td><b>Lo editas en otra PC</b></td><td>Es tuyo, en otra PC</td><td><span class="btn">Traer aquí</span></td></tr>
-    <tr><td><b>Lo edita Ana</b></td><td>Lo tiene Ana</td><td>No lo edites. <span class="btn">Pedir que lo libere</span> (web o Blender)</td></tr>
+    <tr><td><b>Lo edita Ana</b></td><td>Lo tiene Ana</td><td>No lo edites. <span class="btn">Pedir que lo libere</span> (app, web o Blender)</td></tr>
     <tr><td><b>Bajando…</b></td><td>Llega una versión nueva</td><td>Espera</td></tr>
     <tr><td><b>Nuevo</b></td><td>Solo está en tu PC</td><td>Súbelo en <b>Cambios</b></td></tr>
     <tr><td><b>Cambiado</b></td><td>Guardaste y el servidor no lo tiene</td><td>Súbelo en <b>Cambios</b></td></tr>
@@ -225,7 +239,7 @@
     <tr><td>Cubo <b>rojo</b> / aviso en <b>Inicio</b></td><td>Algo falló</td><td>Lee el mensaje. Si sigue, avisa</td></tr>
   </table>
 
-  <h2>9. Si algo choca</h2>
+  <h2>10. Si algo choca</h2>
   <p>Si cambiaste un archivo <b>sin bloquearlo</b> y otra persona subió una versión antes, 3D-Vault <b>no borra tu trabajo</b>:</p>
   <ol>
     <li>Guarda tu copia junto al original con un nombre como <code>camion.conflicto-20261106-1043.blend</code>.</li>
@@ -236,7 +250,7 @@
 </section>
 
 <section class="page">
-  <h2>10. Problemas y qué hacer</h2>
+  <h2>11. Problemas y qué hacer</h2>
   <table>
     <tr><th style="width:40%">Pasa esto</th><th>Haz esto</th></tr>
     <tr><td>«Windows protegió tu PC» al abrir el <code>.exe</code></td><td><b>Más información → Ejecutar de todas formas</b>. Si no aparece esa opción, avisa al administrador.</td></tr>
@@ -245,8 +259,8 @@
     <tr><td>El cubo está rojo</td><td>Abre la ventana: <b>Inicio</b> dice qué pasa. Si es la red, se reintenta sola.</td></tr>
     <tr><td>Blender no deja guardar: el archivo es de solo lectura</td><td>No lo tienes bloqueado. En la app, <b>Archivos</b> → <span class="btn">Bloquear</span>, y en Blender <b>Archivo → Revertir</b>.</td></tr>
     <tr><td>La PC se queda sin espacio</td><td><b>Proyectos</b> → desmarca los que no uses. Siguen en el servidor.</td></tr>
-    <tr><td>Antes usaba la web con otra carpeta</td><td>La app no la mira, pero no se borra. En la web, sube lo que falte y libera tus bloqueos; cierra la pestaña y trabaja solo en la nueva. <b>No copies la anterior encima.</b> Bórrala cuando todo esté en la nueva.</td></tr>
-    <tr><td>Actualizar la app</td><td>Se actualiza sola. Si es anterior al 16 de diciembre de 2026, baja el <code>3D-Vault.exe</code> nuevo de Mi repositorio 3D y ábrelo una vez.</td></tr>
+    <tr><td>Antes sincronizaba desde el navegador</td><td>El navegador ya no sincroniza. La carpeta de antes no se borra, pero la app no la mira. Si quieres que la app use esa carpeta, pide ayuda al administrador. <b>No copies la anterior encima de la nueva.</b></td></tr>
+    <tr><td>Actualizar la app</td><td>Se actualiza sola. Si es anterior al 16 de diciembre de 2026, baja el <code>3D-Vault.exe</code> nuevo de <b>App de escritorio</b> y ábrelo una vez.</td></tr>
     <tr><td>"Bloqueado por …" al subir</td><td>No era tuyo el bloqueo. Pide que lo liberen.</td></tr>
     <tr><td>Blender: "no tiene permiso para conectarse"</td><td>Preferencias → Sistema → Red → <b>Permitir acceso en línea</b>.</td></tr>
     <tr><td>Blender: "La conexión ya no es válida"</td><td>Cambiaste la contraseña. Genera un código nuevo en la app (paso 1.6).</td></tr>
@@ -256,7 +270,7 @@
   </table>
 
   <h3>Sin la app (Mac u otra PC)</h3>
-  <p>En Mac, o donde no puedas instalar la app, usa la web en Chrome o Edge: <b>Mi repositorio 3D</b> → <span class="btn">Elegir carpeta</span> (una carpeta propia, no Documentos ni el Escritorio directamente) → acepta <b>Ver archivos</b> y <b>Guardar cambios</b> → marca los proyectos. <b>Deja la pestaña abierta</b>: solo sincroniza mientras está abierta. No uses la app y la pestaña con la misma carpeta.</p>
+  <p>Solo la app sincroniza una carpeta. En Mac, o donde no puedas instalarla, usa la web: mira el historial, baja archivos o un <code>.zip</code>, y sube con <b>Agregar archivos o carpetas</b> en el proyecto o <b>Subir nueva versión</b> en la ficha. Bloquea el archivo en su ficha antes de subir una versión nueva.</p>
 </section>
 
 <section class="page">
@@ -287,7 +301,7 @@
       <h3>Lo tiene otro</h3>
       <ol>
         <li>No lo edites.</li>
-        <li><span class="btn">Pedir que lo libere</span> (web o Blender).</li>
+        <li><span class="btn">Pedir que lo libere</span> (app, web o Blender).</li>
       </ol>
       <h3>Al final del día</h3>
       <ol>
