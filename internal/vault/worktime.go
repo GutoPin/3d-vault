@@ -259,7 +259,7 @@ func requestFor(reqs []Request, userID, projectID int64, path string, at time.Ti
 		if r.AssigneeID != userID || r.ProjectID != projectID || r.CreatedAt.After(at) {
 			continue
 		}
-		if r.Status == RequestResolved && r.UpdatedAt.Before(at) {
+		if r.Status == RequestResolved && r.ResolvedAt.Before(at) {
 			continue
 		}
 		if r.Folder != "" && !strings.HasPrefix(strings.ToLower(path), strings.ToLower(r.Folder)+"/") {
@@ -278,7 +278,7 @@ func (s *Service) WorkLog(ctx context.Context, from, to time.Time) ([]WorkSlice,
 	if err != nil {
 		return nil, err
 	}
-	reqs, err := s.ListRequests(ctx, RequestFilter{Status: "todas"})
+	reqs, err := s.ListRequests(ctx, RequestFilter{Status: "todas", All: true})
 	if err != nil {
 		return nil, err
 	}
@@ -346,13 +346,17 @@ func (s *Service) AddAdjustment(ctx context.Context, actor rules.Actor, userID, 
 	if userID != actor.UserID && !actor.IsAdmin {
 		return &rules.Error{Code: rules.CodeForbidden, Message: "Solo puedes corregir tus propias horas."}
 	}
-	if _, err := time.ParseInLocation(time.DateOnly, day, time.Local); err != nil {
+	d, err := time.ParseInLocation(time.DateOnly, day, time.Local)
+	if err != nil {
 		return invalidInput("La fecha no es válida.")
+	}
+	if d.After(s.now()) {
+		return invalidInput("No se pueden corregir días que aún no llegan.")
 	}
 	if minutes == 0 || minutes < -24*60 || minutes > 24*60 {
 		return invalidInput("La corrección va de -24 a 24 horas, sin ser cero.")
 	}
-	note, err := checkText(note, "el motivo", 300)
+	note, err = checkText(note, "el motivo", 300)
 	if err != nil {
 		return err
 	}

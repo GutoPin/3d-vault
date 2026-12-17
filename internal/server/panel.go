@@ -144,7 +144,7 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
-	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas"})
+	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas", All: true})
 	if err != nil {
 		s.webFail(w, r, err)
 		return
@@ -211,9 +211,9 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 			if q.Late(now) {
 				late++
 			}
-		} else if !q.UpdatedAt.Before(monday) {
+		} else if !q.ResolvedAt.Before(monday) {
 			resolvedWeek++
-		} else if !q.UpdatedAt.Before(prevFrom) && q.UpdatedAt.Before(prevTo) {
+		} else if !q.ResolvedAt.Before(prevFrom) && q.ResolvedAt.Before(prevTo) {
 			resolvedPrev++
 		}
 	}
@@ -288,7 +288,7 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 				row.Open++
 				progress += q.Progress
 				working++
-			} else if !q.UpdatedAt.Before(monthStart) {
+			} else if !q.ResolvedAt.Before(monthStart) {
 				row.Resolved++
 			}
 		}

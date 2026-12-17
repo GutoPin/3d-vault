@@ -312,8 +312,8 @@ func hashData(size int) []byte {
 	return data[:size]
 }
 
-// TestGoldenCutsWeb fija los cortes de web/server/static/sync/core.js. Tiene la
-// misma huella en web/sync_test.mjs: si una cambia, la web y el servidor dejan
+// TestGoldenCutsWeb fija los cortes de web/server/static/core.js. Tiene la
+// misma huella en web/core_test.mjs: si una cambia, la web y el servidor dejan
 // de deduplicar entre sí.
 func TestGoldenCutsWeb(t *testing.T) {
 	t.Parallel()

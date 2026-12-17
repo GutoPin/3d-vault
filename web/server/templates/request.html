@@ -13,7 +13,7 @@
       {{if or .Data.IsMine $.User.IsAdmin}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="resolver"><button class="btn{{if eq $r.Status "por_revisar"}} primary{{end}}" type="submit">{{icon "circle-check"}}Marcar resuelta</button></form>{{end}}
       {{if and (eq $r.Status "por_revisar") (or .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit" data-tip="Falta algo: vuelve a quien la hace">{{icon "rotate-ccw"}}Devolver</button></form>{{end}}
     {{else}}
-      <form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit">{{icon "rotate-ccw"}}Volver a abrir</button></form>
+      {{if or .Data.IsMine $.User.IsAdmin}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit">{{icon "rotate-ccw"}}Volver a abrir</button></form>{{end}}
     {{end}}
   </div>
 </div>

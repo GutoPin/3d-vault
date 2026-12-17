@@ -46,8 +46,14 @@ func TestAuthenticate(t *testing.T) {
 		t.Fatalf("usuario inexistente: ok=%v err=%v", ok, err)
 	}
 
+	locked := e.newAsset("a.blend").Asset
+	e.mustLock(e.juan, locked.ID)
 	if err := e.svc.SetActive(e.ctx, e.admin.UserID, e.juan.UserID, false); err != nil {
 		t.Fatalf("SetActive: %v", err)
+	}
+	// Lo que tenía bloqueado queda libre: si no, seguiría sumando horas.
+	if head := e.mustHead(locked.ID); head.Lock != nil {
+		t.Fatalf("bloqueo de una cuenta desactivada: %+v", head.Lock)
 	}
 	if _, ok, err := e.svc.Authenticate(e.ctx, "juan", "contraseña-larga"); err != nil || ok {
 		t.Fatalf("desactivado: ok=%v err=%v", ok, err)

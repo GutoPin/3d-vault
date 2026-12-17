@@ -133,7 +133,12 @@ func TestRequestLifecycle(t *testing.T) {
 	if n, _ := e.svc.PendingRequests(e.ctx, e.ana.UserID); n != 0 {
 		t.Fatalf("pendientes de Ana tras terminar = %d", n)
 	}
-	if req, err = e.svc.ChangeRequest(e.ctx, e.admin, req.ID, RequestResolve, 0); err != nil || req.Status != RequestResolved {
+	// Darla por buena o devolverla solo puede quien la pidió (o el admin).
+	_, err = e.svc.ChangeRequest(e.ctx, e.ana, req.ID, RequestResolve, 0)
+	wantRule(t, err, rules.CodeForbidden)
+	_, err = e.svc.ChangeRequest(e.ctx, e.ana, req.ID, RequestReopen, 0)
+	wantRule(t, err, rules.CodeForbidden)
+	if req, err = e.svc.ChangeRequest(e.ctx, e.admin, req.ID, RequestResolve, 0); err != nil || req.Status != RequestResolved || req.ResolvedAt.IsZero() {
 		t.Fatalf("resolver = %+v, %v", req, err)
 	}
 	full, err := e.svc.GetRequest(e.ctx, req.ID)

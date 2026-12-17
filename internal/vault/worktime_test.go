@@ -92,10 +92,15 @@ func TestWorkLog(t *testing.T) {
 	if _, err := exec(`UPDATE requests SET created_at = ? WHERE id = ?`, millis(monday), req.ID); err != nil {
 		t.Fatal(err)
 	}
+	// Un día que aún no llega no se corrige.
+	wantRule(t, e.svc.AddAdjustment(e.ctx, e.ana, e.ana.UserID, e.project.ID, "2030-01-07", 30, "x"), rules.CodeInvalidInput)
+	realNow := e.svc.now
+	e.svc.now = func() time.Time { return monday.AddDate(0, 0, 1) }
 	if err := e.svc.AddAdjustment(e.ctx, e.ana, e.ana.UserID, e.project.ID, "2030-01-07", 30, "Reunión con el cliente"); err != nil {
 		t.Fatal(err)
 	}
 	wantRule(t, e.svc.AddAdjustment(e.ctx, e.ana, e.juan.UserID, e.project.ID, "2030-01-07", 30, "x"), rules.CodeForbidden)
+	e.svc.now = realNow
 
 	log, err := e.svc.WorkLog(e.ctx, monday, monday.AddDate(0, 0, 1))
 	if err != nil {

@@ -109,7 +109,7 @@ func (s *Server) reportData(r *http.Request) (reportData, error) {
 	if err != nil {
 		return d, err
 	}
-	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas"})
+	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas", All: true})
 	if err != nil {
 		return d, err
 	}
@@ -183,7 +183,7 @@ func (s *Server) reportData(r *http.Request) (reportData, error) {
 				p.Advanced++
 			}
 		}
-		if q.Status == vault.RequestResolved && !q.UpdatedAt.Before(d.From) && q.UpdatedAt.Before(d.To) && mine(q.AssigneeID) {
+		if q.Status == vault.RequestResolved && !q.ResolvedAt.Before(d.From) && q.ResolvedAt.Before(d.To) && mine(q.AssigneeID) {
 			if p := people[q.AssigneeID]; p != nil {
 				p.Resolved++
 			}

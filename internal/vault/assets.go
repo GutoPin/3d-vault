@@ -613,6 +613,37 @@ func (s *Service) Unlock(ctx context.Context, actor rules.Actor, assetID int64, 
 	return nil
 }
 
+// releaseLocksOf libera, como desbloqueo forzado, todo lo que tiene bloqueado una persona.
+func (s *Service) releaseLocksOf(ctx context.Context, tx *sql.Tx, actor rules.Actor, userID int64) error {
+	rows, err := tx.QueryContext(ctx, `SELECT asset_id FROM locks WHERE user_id = ?`, userID)
+	if err != nil {
+		return fmt.Errorf("consultar bloqueos: %w", err)
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		asset, err := loadAsset(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.releaseLock(ctx, tx, actor, asset, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) releaseLock(ctx context.Context, tx *sql.Tx, actor rules.Actor, asset Asset, forced bool) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE asset_id = ?`, asset.ID); err != nil {
 		return fmt.Errorf("liberar bloqueo: %w", err)

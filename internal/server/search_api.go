@@ -49,7 +49,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 			n++
 		}
 	}
-	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas"})
+	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas", All: true})
 	if err != nil {
 		s.writeError(w, r, err)
 		return

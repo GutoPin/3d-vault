@@ -16,6 +16,9 @@ ALTER TABLE requests ADD COLUMN estimate_minutes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE requests ADD COLUMN due_at INTEGER;
 -- El avance que declara quien hace la solicitud.
 ALTER TABLE requests ADD COLUMN progress INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100);
+-- Cuándo se resolvió: updated_at también cambia con cada mensaje.
+ALTER TABLE requests ADD COLUMN resolved_at INTEGER;
+UPDATE requests SET resolved_at = updated_at WHERE status = 'resuelta';
 
 -- Un aviso de «necesito este archivo» apunta al archivo.
 ALTER TABLE notices ADD COLUMN asset_id INTEGER REFERENCES assets(id);

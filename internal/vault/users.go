@@ -281,7 +281,7 @@ func (s *Service) Authenticate(ctx context.Context, username, password string) (
 // SetActive activa o desactiva una cuenta. Sus bloqueos siguen vigentes hasta que
 // un admin los fuerce: pueden proteger trabajo sin subir.
 func (s *Service) SetActive(ctx context.Context, actorID, userID int64, active bool) error {
-	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		target, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, userID))
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFound("El usuario")
@@ -301,12 +301,22 @@ func (s *Service) SetActive(ctx context.Context, actorID, userID int64, active b
 		if _, err := tx.ExecContext(ctx, `UPDATE users SET is_active = ? WHERE id = ?`, active, userID); err != nil {
 			return fmt.Errorf("actualizar usuario: %w", err)
 		}
+		if !active {
+			// Sus bloqueos se liberan: nadie más podría tocar esos archivos y seguirían sumando horas.
+			if err := s.releaseLocksOf(ctx, tx, rules.Actor{UserID: actorID, IsAdmin: true}, userID); err != nil {
+				return err
+			}
+		}
 		detail := target.Username + ": desactivado"
 		if active {
 			detail = target.Username + ": activado"
 		}
 		return s.addActivity(ctx, tx, activityEntry{userID: actorID, action: actionUpdateUser, detail: detail})
 	})
+	if err == nil && !active {
+		s.hub.Notify()
+	}
+	return err
 }
 
 // UpdateUser cambia el nombre visible y el rol de una cuenta (lo hace el admin).

@@ -49,6 +49,8 @@ const (
 
 var errCannotAssign = &rules.Error{Code: rules.CodeForbidden, Message: "Solo un desarrollador o el administrador pueden crear y asignar solicitudes."}
 
+var errNotRequester = &rules.Error{Code: rules.CodeForbidden, Message: "Solo quien la pidió o el administrador pueden darla por resuelta o devolverla."}
+
 // Request es un pedido de trabajo a los modeladores.
 type Request struct {
 	ID          int64
@@ -69,7 +71,9 @@ type Request struct {
 	DueAt           time.Time
 	// Progress es el % que declara quien la hace; resuelta = 100.
 	Progress int
-	Comments []RequestComment
+	// ResolvedAt: cuándo se resolvió; cero si no está resuelta.
+	ResolvedAt time.Time
+	Comments   []RequestComment
 }
 
 // Open dice si todavía hay trabajo pendiente.
@@ -224,24 +228,27 @@ func checkActiveUser(ctx context.Context, tx *sql.Tx, id int64) error {
 
 const requestColumns = `r.id, r.title, r.body, coalesce(r.project_id, 0), coalesce(p.name, ''), r.folder,
 	coalesce(r.assignee_id, 0), coalesce(a.display_name, ''), r.status, r.created_by, c.display_name, r.created_at, r.updated_at,
-	r.estimate_minutes, coalesce(r.due_at, 0), r.progress`
+	r.estimate_minutes, coalesce(r.due_at, 0), r.progress, coalesce(r.resolved_at, 0)`
 
 const requestFrom = ` FROM requests r JOIN users c ON c.id = r.created_by
 	LEFT JOIN users a ON a.id = r.assignee_id LEFT JOIN projects p ON p.id = r.project_id `
 
 func scanRequest(row scanner) (Request, error) {
 	var (
-		r                 Request
-		created, upd, due int64
+		r                           Request
+		created, upd, due, resolved int64
 	)
 	err := row.Scan(&r.ID, &r.Title, &r.Body, &r.ProjectID, &r.ProjectName, &r.Folder, &r.AssigneeID, &r.Assignee,
-		&r.Status, &r.CreatedBy, &r.Author, &created, &upd, &r.EstimateMinutes, &due, &r.Progress)
+		&r.Status, &r.CreatedBy, &r.Author, &created, &upd, &r.EstimateMinutes, &due, &r.Progress, &resolved)
 	if err != nil {
 		return Request{}, err
 	}
 	r.CreatedAt, r.UpdatedAt = fromMillis(created), fromMillis(upd)
 	if due != 0 {
 		r.DueAt = fromMillis(due)
+	}
+	if resolved != 0 {
+		r.ResolvedAt = fromMillis(resolved)
 	}
 	return r, nil
 }
@@ -292,6 +299,7 @@ type RequestFilter struct {
 	AssigneeID int64
 	CreatedBy  int64
 	Free       bool // solo las que nadie tomó
+	All        bool // sin el tope de 500: para sumar horas y avance
 }
 
 // ListRequests devuelve solicitudes, la que cambió más recientemente primero.
@@ -317,9 +325,13 @@ func (s *Service) ListRequests(ctx context.Context, f RequestFilter) ([]Request,
 	if f.Free {
 		where += ` AND r.assignee_id IS NULL`
 	}
+	limit := ` LIMIT 500`
+	if f.All {
+		limit = ""
+	}
 	out := []Request{}
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT `+requestColumns+requestFrom+where+` ORDER BY r.updated_at DESC, r.id DESC LIMIT 500`, args...)
+		rows, err := tx.QueryContext(ctx, `SELECT `+requestColumns+requestFrom+where+` ORDER BY r.updated_at DESC, r.id DESC`+limit, args...)
 		if err != nil {
 			return fmt.Errorf("listar solicitudes: %w", err)
 		}
@@ -405,6 +417,9 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 			message = me + " se la asignó a " + name + "."
 			notify = []int64{assigneeID}
 		case RequestDone:
+			if r.AssigneeID != actor.UserID && r.CreatedBy != actor.UserID && !actor.IsAdmin {
+				return &rules.Error{Code: rules.CodeForbidden, Message: "Solo quien la hace puede marcarla por revisar."}
+			}
 			if r.Status == RequestResolved {
 				return invalidInput("La solicitud ya está resuelta.")
 			}
@@ -415,10 +430,16 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 			message = me + " la marcó como lista para revisar."
 			notify = []int64{r.CreatedBy}
 		case RequestResolve:
+			if r.CreatedBy != actor.UserID && !actor.IsAdmin {
+				return errNotRequester
+			}
 			status = RequestResolved
 			message = me + " la marcó como resuelta."
 			notify = []int64{r.CreatedBy, r.AssigneeID}
 		case RequestReopen:
+			if r.CreatedBy != actor.UserID && !actor.IsAdmin {
+				return errNotRequester
+			}
 			status = RequestWorking
 			if assignee == 0 {
 				status = RequestOpen
@@ -433,8 +454,12 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 			progress = 100
 		}
 		now := millis(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, assignee_id = ?, progress = ?, updated_at = ? WHERE id = ?`,
-			status, nullableID(assignee), progress, now, id); err != nil {
+		var resolved any // NULL salvo al resolverla
+		if status == RequestResolved {
+			resolved = now
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, assignee_id = ?, progress = ?, updated_at = ?, resolved_at = ? WHERE id = ?`,
+			status, nullableID(assignee), progress, now, resolved, id); err != nil {
 			return fmt.Errorf("cambiar la solicitud: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO request_comments(request_id, user_id, body, created_at) VALUES (?, ?, ?, ?)`,
