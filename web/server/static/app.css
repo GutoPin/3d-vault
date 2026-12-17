@@ -734,3 +734,12 @@ ul.setup-rules { list-style: disc; }
 /* ---------- avance ---------- */
 progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; margin-top: 4px; accent-color: var(--accent); }
 .fact progress.meter { max-width: none; }
+
+/* ---------- mi trabajo ---------- */
+.week-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
+.hours-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.hours-table th, .hours-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.hours-table .n { text-align: right; }
+.hours-table thead th { font-weight: 600; color: var(--muted); font-size: .85em; }
+.hours-table .today { color: var(--accent); }
+.hours-table tfoot th, .hours-table tfoot td { border-bottom: 0; font-weight: 600; }

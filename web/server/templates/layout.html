@@ -51,6 +51,7 @@
     <form class="side-search" method="get" action="/search" role="search"><input class="input" type="search" name="q" placeholder="Buscar archivos" aria-label="Buscar archivos en todos los proyectos"></form>
     <a class="nav-item" data-tip="Tu carpeta en esta PC: baja lo nuevo de los demás y te dice qué tienes sin subir" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>{{icon "folder-sync"}}Mi repositorio 3D</a>
     <a class="nav-item" data-tip="Quién subió, bloqueó o borró qué, y cuándo" href="/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>{{icon "activity"}}Actividad</a>
+    <a class="nav-item" data-tip="Tus horas de la semana, tus solicitudes y corregir un día" href="/mi-trabajo"{{if eq .Active "work"}} aria-current="page"{{end}}>{{icon "clock"}}Mi trabajo</a>
     <a class="nav-item" data-tip="Pedidos de modelos: crea uno, tómalo o márcalo como resuelto" href="/solicitudes"{{if eq .Active "requests"}} aria-current="page"{{end}}>{{icon "hand"}}Solicitudes{{if .Requests}}<span class="nav-count" aria-label="{{.Requests}} esperándote">{{.Requests}}</span>{{end}}</a>
     <a class="nav-item" data-tip="Cuando alguien te menciona con @ o te asigna una solicitud" href="/avisos"{{if eq .Active "notices"}} aria-current="page"{{end}}>{{icon "info"}}Avisos{{if .Notices}}<span class="nav-count" aria-label="{{.Notices}} sin leer">{{.Notices}}</span>{{end}}</a>
     <a class="nav-item" data-tip="Paso a paso de cómo trabajar con 3D-Vault" href="/guia"{{if eq .Active "guide"}} aria-current="page"{{end}}>{{icon "book-open"}}Guía</a>
@@ -95,3 +96,5 @@
 {{- end}}
 </body>
 </html>
+
+{{define "request-status"}}<span class="pill {{if eq .Status "resuelta"}}pos{{else if eq .Status "por_revisar"}}wait{{else if eq .Status "abierta"}}warn{{else}}info{{end}}">{{.StatusLabel}}</span>{{end}}

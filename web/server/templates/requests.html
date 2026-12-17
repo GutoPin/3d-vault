@@ -37,4 +37,3 @@
 </div>
 {{end}}
 
-{{define "request-status"}}<span class="pill{{if eq .Status "resuelta"}} pos{{else if eq .Status "por_revisar"}} warn{{else if eq .Status "abierta"}} neg{{end}}">{{.StatusLabel}}</span>{{end}}

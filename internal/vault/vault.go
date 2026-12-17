@@ -103,6 +103,10 @@ type Project struct {
 	// PurgedAt dice cuándo el administrador vació el proyecto borrado (purge
 	// --project): ya no tiene versiones y no se puede recuperar.
 	PurgedAt *time.Time `json:"purged_at,omitempty"`
+	// EstimateMinutes: horas estimadas del proyecto (0 = la suma de sus
+	// solicitudes). DueAt: fecha de entrega (cero = sin fecha).
+	EstimateMinutes int64     `json:"estimate_minutes"`
+	DueAt           time.Time `json:"due_at"`
 }
 
 // Asset es un archivo con su última versión y su bloqueo.
@@ -344,7 +348,7 @@ type scanner interface {
 
 // projectColumns son las columnas que lee scanProject.
 const projectColumns = `id, name, description, created_by, created_at, archived, deleted_at,
-	COALESCE((SELECT display_name FROM users WHERE id = deleted_by), ''), purged_at`
+	COALESCE((SELECT display_name FROM users WHERE id = deleted_by), ''), purged_at, estimate_minutes, COALESCE(due_at, 0)`
 
 func scanProject(row scanner) (Project, error) {
 	var (
@@ -352,11 +356,15 @@ func scanProject(row scanner) (Project, error) {
 		createdAt int64
 		deletedAt sql.NullInt64
 		purgedAt  sql.NullInt64
+		due       int64
 	)
-	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy, &purgedAt); err != nil {
+	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy, &purgedAt, &p.EstimateMinutes, &due); err != nil {
 		return Project{}, err
 	}
 	p.CreatedAt = fromMillis(createdAt)
+	if due != 0 {
+		p.DueAt = fromMillis(due)
+	}
 	if deletedAt.Valid {
 		t := fromMillis(deletedAt.Int64)
 		p.DeletedAt = &t

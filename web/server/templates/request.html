@@ -79,4 +79,3 @@
 </form>
 {{end}}
 
-{{define "request-status"}}<span class="pill {{if eq .Status "resuelta"}}pos{{else if eq .Status "por_revisar"}}wait{{else if eq .Status "abierta"}}warn{{else}}info{{end}}">{{.StatusLabel}}</span>{{end}}

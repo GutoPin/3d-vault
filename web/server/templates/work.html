@@ -1,0 +1,124 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="title-row">
+  <div>
+    <h1>{{if $d.Mine}}Mi trabajo{{else}}Trabajo de {{$d.Person.DisplayName}}{{end}}</h1>
+    <p class="sub">Las horas se cuentan solas mientras {{if $d.Mine}}tienes{{else}}tiene{{end}} un archivo bloqueado, solo dentro de la jornada. Si algo no cuadra (una reunión, trabajo sin bloquear), corrige el día abajo.</p>
+  </div>
+  {{if $d.People}}
+  <form class="actions" method="get" action="/mi-trabajo">
+    <label class="visually-hidden" for="persona">Ver el trabajo de</label>
+    <select class="input compact" id="persona" name="persona" onchange="this.form.requestSubmit()">
+      {{range $d.People}}<option value="{{.ID}}"{{if eq .ID $d.Person.ID}} selected{{end}}>{{.DisplayName}}</option>{{end}}
+    </select>
+    <input type="hidden" name="semana" value="{{$d.Week}}">
+    <noscript><button class="btn" type="submit">Ver</button></noscript>
+  </form>
+  {{end}}
+</div>
+
+<nav class="week-nav" aria-label="Semana">
+  <a class="btn" href="?{{if not $d.Mine}}persona={{$d.Person.ID}}&amp;{{end}}semana={{$d.Prev}}">{{icon "chevron-left"}}Anterior</a>
+  <b>Semana del {{(index $d.Days 0).Label}} al {{(index $d.Days 6).Label}}</b>
+  {{if not $d.ThisWeek}}<a class="btn" href="?{{if not $d.Mine}}persona={{$d.Person.ID}}&amp;{{end}}semana={{$d.Next}}">Siguiente{{icon "chevron-right"}}</a>
+  <a class="text-action" href="?{{if not $d.Mine}}persona={{$d.Person.ID}}{{end}}">Esta semana</a>{{end}}
+</nav>
+
+<section class="facts" aria-label="Resumen de la semana">
+  <div class="fact"><div class="label">Horas</div><div class="value"><span class="num">{{minHours $d.Total}}</span> <span class="sub">de {{minHours $d.Expected}} de jornada</span></div></div>
+  <div class="fact"><div class="label">Solicitudes abiertas</div><div class="value num">{{len $d.Requests}}</div></div>
+  <div class="fact"><div class="label">Proyectos tocados</div><div class="value num">{{len $d.Rows}}</div></div>
+</section>
+
+<div class="panel table-panel">
+  {{if $d.Rows}}
+  <div class="table-wrap">
+    <table class="hours-table">
+      <caption class="visually-hidden">Horas por proyecto y día</caption>
+      <thead><tr><th scope="col">Proyecto</th>{{range $d.Days}}<th scope="col" class="n{{if .Today}} today{{end}}">{{.Label}}</th>{{end}}<th scope="col" class="n">Total</th></tr></thead>
+      <tbody>
+      {{range $d.Rows}}
+        <tr><th scope="row"><a href="/projects/{{.ProjectID}}">{{.Name}}</a></th>{{range .Minutes}}<td class="n num">{{if .}}{{minHours .}}{{else}}<span class="free">·</span>{{end}}</td>{{end}}<td class="n num"><b>{{minHours .Total}}</b></td></tr>
+      {{end}}
+      </tbody>
+      <tfoot><tr><th scope="row">Total</th>{{range $d.DayTotals}}<td class="n num">{{if .}}{{minHours .}}{{end}}</td>{{end}}<td class="n num"><b>{{minHours $d.Total}}</b></td></tr></tfoot>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty">Sin horas esta semana. Se cuentan cuando {{if $d.Mine}}bloqueas{{else}}bloquea{{end}} un archivo para trabajarlo.</p>
+  {{end}}
+</div>
+
+<div class="ledger-head"><h2>Solicitudes abiertas</h2></div>
+<div class="panel table-panel">
+  {{if $d.Requests}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Qué se pide</th><th>Estado</th><th>Avance</th><th class="n">Horas</th><th>Para cuándo</th></tr></thead>
+      <tbody>
+      {{range $d.Requests}}
+        <tr>
+          <td><a class="name" href="/solicitudes/{{.ID}}">{{.Title}}</a>{{if .ProjectName}}<span class="sub path">{{.ProjectName}}{{if .Folder}} / {{.Folder}}{{end}}</span>{{end}}</td>
+          <td data-label="Estado:">{{template "request-status" .Request}}</td>
+          <td data-label="Avance:"><span class="num">{{.Done}} %</span><progress class="meter" max="100" value="{{.Done}}" aria-label="Avance de {{.Title}}"></progress></td>
+          <td data-label="Horas:" class="n num">{{minHours .Spent}}{{if .EstimateMinutes}} <span class="sub">de {{hours .EstimateMinutes}}</span>{{end}}</td>
+          <td data-label="Para cuándo:" class="nowrap">{{if .DueAt.IsZero}}<span class="free">—</span>{{else}}{{shortDate .DueAt}}{{if late .Request}} <span class="pill neg">Atrasada</span>{{end}}{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty">Nada pendiente. <a href="/solicitudes?ver=libres">Ver las solicitudes libres</a>.</p>
+  {{end}}
+</div>
+
+<div class="ledger-head" id="correcciones"><h2>Correcciones</h2></div>
+<form class="panel form-grid" method="post" action="/mi-trabajo/ajustes">
+  <input type="hidden" name="persona" value="{{$d.Person.ID}}">
+  <input type="hidden" name="semana" value="{{$d.Week}}">
+  <div class="field">
+    <label for="dia">Día</label>
+    <input class="input" id="dia" name="dia" type="date" required value="{{$d.Today}}" max="{{$d.Today}}">
+  </div>
+  <div class="field">
+    <label for="adj-project">Proyecto</label>
+    <select class="input" id="adj-project" name="project" required>
+      {{range $d.Projects}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+    </select>
+  </div>
+  <div class="field">
+    <label for="horas">Horas</label>
+    <input class="input" id="horas" name="horas" inputmode="decimal" required placeholder="2 o -1,5" aria-describedby="horas-hint">
+    <span class="hint" id="horas-hint">Con menos (-) para quitar horas.</span>
+  </div>
+  <div class="field">
+    <label for="nota">Motivo</label>
+    <input class="input" id="nota" name="nota" maxlength="300" required placeholder="Reunión con el cliente">
+  </div>
+  <div class="wide form-foot"><button class="btn primary" type="submit">Guardar corrección</button></div>
+</form>
+{{if $d.Adjustments}}
+<div class="panel table-panel">
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Día</th><th>Proyecto</th><th class="n">Horas</th><th>Motivo</th><th>Hecha por</th><th></th></tr></thead>
+      <tbody>
+      {{range $d.Adjustments}}
+        <tr>
+          <td class="nowrap">{{.Day}}</td>
+          <td data-label="Proyecto:">{{.ProjectName}}</td>
+          <td data-label="Horas:" class="n num">{{if lt .Minutes 0}}−{{hours (neg .Minutes)}}{{else}}+{{hours .Minutes}}{{end}}</td>
+          <td data-label="Motivo:">{{.Note}}</td>
+          <td data-label="Hecha por:">{{.CreatedBy}}</td>
+          <td class="row-actions"><form method="post" action="/mi-trabajo/ajustes/{{.ID}}/borrar" data-danger data-confirm="¿Quitar esta corrección?">
+            <input type="hidden" name="persona" value="{{$d.Person.ID}}"><input type="hidden" name="semana" value="{{$d.Week}}">
+            <button class="text-action" type="submit">Quitar</button></form></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{end}}

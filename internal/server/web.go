@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"path"
@@ -54,6 +55,8 @@ func loadPages() (*pageSet, error) {
 		"appVersion":    func() string { return appVersion },
 		"sub":           func(a, b int) int { return a - b },
 		"hours":         hours,
+		"neg":           func(n int64) int64 { return -n },
+		"minHours":      func(m float64) string { return hours(int64(math.Round(m))) },
 		"hoursInput":    hoursInput,
 		"dateInput":     dateInput,
 		"shortDate":     shortDate,
@@ -71,7 +74,7 @@ func loadPages() (*pageSet, error) {
 		},
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
-	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup", "notes", "notices", "requests", "request-new", "request"} {
+	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup", "notes", "notices", "requests", "request-new", "request", "work"} {
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(web.Files,
 			"server/templates/layout.html", "server/templates/"+name+".html")
 		if err != nil {
@@ -285,6 +288,9 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/solicitudes/{id}/mensajes", s.webCommentRequest)
 		r.Post("/solicitudes/{id}/avance", s.webRequestProgress)
 		r.Post("/solicitudes/{id}/plan", s.webPlanRequest)
+		r.Get("/mi-trabajo", s.webWork)
+		r.Post("/mi-trabajo/ajustes", s.webAddAdjustment)
+		r.Post("/mi-trabajo/ajustes/{id}/borrar", s.webDeleteAdjustment)
 		r.Get("/projects/{id}/notas", s.webNotes)
 		r.Post("/projects/{id}/notas", s.webAddNote)
 		r.Post("/notas/{id}/borrar", s.webDeleteNote)
