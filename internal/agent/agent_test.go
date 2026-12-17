@@ -2,10 +2,10 @@ package agent
 
 import (
 	"bytes"
-	"errors"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
