@@ -16,9 +16,9 @@ import (
 	"3d-vault/web"
 )
 
-// Versiones de los programas de cada PC. Mi repositorio 3D avisa la suya en la cabecera
-// X-App-Version, el complemento de Blender en su User-Agent («3D-Vault
-// Blender/1.3.0») y la app de escritorio también («3D-Vault Desktop/<sha256>»).
+// Versiones de los programas de cada PC. El complemento de Blender avisa la suya
+// en su User-Agent («3D-Vault Blender/1.3.0») y la app de escritorio también
+// («3D-Vault Desktop/<sha256>»).
 // Los que no la avisan son de antes de esto: versiones viejas.
 
 const (
@@ -51,8 +51,6 @@ var blenderAddonVersion = func() string {
 type clientSeen struct {
 	mu   sync.Mutex
 	last map[string]seenMark
-	// synced: usuarios ya anotados como «Mi repositorio 3D sincroniza».
-	synced sync.Map
 }
 
 type seenMark struct {
@@ -89,9 +87,6 @@ func (s *Server) trackClient(r *http.Request, user vault.User) {
 
 	now := s.now()
 	key := strconv.FormatInt(user.ID, 10) + "/" + clientID + "/" + app
-	if app == appWeb && version == appVersion && strings.HasSuffix(r.URL.Path, "/snapshot") {
-		s.noteSynced(r, user.ID)
-	}
 	s.clients.mu.Lock()
 	prev, ok := s.clients.last[key]
 	if name == "" && ok {
@@ -114,17 +109,6 @@ func (s *Server) trackClient(r *http.Request, user vault.User) {
 	})
 	if err != nil && r.Context().Err() == nil {
 		s.log.Warn("no se pudo anotar el programa", slog.Any("error", err))
-	}
-}
-
-// noteSynced anota, una vez por usuario, que su Mi repositorio 3D al día sincroniza.
-func (s *Server) noteSynced(r *http.Request, userID int64) {
-	if _, done := s.clients.synced.LoadOrStore(userID, true); done {
-		return
-	}
-	if err := s.svc.MarkNote(r.Context(), userID, noteSynced); err != nil && r.Context().Err() == nil {
-		s.clients.synced.Delete(userID)
-		s.log.Warn("no se pudo anotar la sincronización", slog.Any("error", err))
 	}
 }
 
@@ -166,7 +150,7 @@ func browserOf(ua, app string) string {
 	return name
 }
 
-// apiVersion dice qué versiones entrega el servidor: Mi repositorio 3D la compara con
+// apiVersion dice qué versiones entrega el servidor: la app de escritorio la compara con
 // la suya para ofrecer actualizar.
 func (s *Server) apiVersion(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -202,17 +186,12 @@ func (s *Server) clientViews(list []vault.SeenClient) []clientView {
 		case appDesktop:
 			v.AppLabel = "App de escritorio"
 			v.Version = shortVersion(c.Version)
-			v.Current = c.Version == s.desktopVersion
+			v.Current = s.desktopVersion == "" || c.Version == s.desktopVersion // sin exe publicado no hay a qué actualizar
 			if !v.Current {
 				v.Hint = "Se actualiza sola en la próxima hora si la app está abierta y no está sincronizando."
 			}
 		default:
-			v.AppLabel = "Mi repositorio 3D"
-			v.Version = shortVersion(c.Version)
-			v.Current = c.Version == appVersion
-			if !v.Current {
-				v.Hint = "Esa ventana tiene Mi repositorio 3D con código viejo. Se actualiza al recargarla (F5) o al pulsar «Buscar actualización»."
-			}
+			continue // la sincronización del navegador ya no existe
 		}
 		out = append(out, v)
 	}
@@ -245,7 +224,6 @@ type versionsData struct {
 	SetupUntil     string
 	Clients        []clientView
 	Outdated       int
-	WebVersion     string
 	BlenderVersion string
 	DesktopVersion string
 }
@@ -255,7 +233,7 @@ func (s *Server) versionsData(r *http.Request, userID int64) (versionsData, erro
 	if err != nil {
 		return versionsData{}, err
 	}
-	d := versionsData{Clients: s.clientViews(list), WebVersion: shortVersion(appVersion), BlenderVersion: blenderAddonVersion}
+	d := versionsData{Clients: s.clientViews(list), BlenderVersion: blenderAddonVersion}
 	if s.desktopVersion != "" {
 		d.DesktopVersion = shortVersion(s.desktopVersion)
 	}
@@ -280,4 +258,17 @@ func (s *Server) webVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	data.SetupUntil = untilText(setupUntil)
 	s.render(w, r, http.StatusOK, "versions", pageData{Title: "Versiones", Active: "versions", Data: data})
+}
+
+// clip recorta un texto del navegador para el registro: sin saltos de línea y
+// con un largo máximo.
+func clip(s string, n int) string {
+	if !utf8.ValidString(s) {
+		return ""
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > n {
+		s = string([]rune(s)[:n]) + "…"
+	}
+	return s
 }

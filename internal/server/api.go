@@ -52,7 +52,6 @@ func (s *Server) apiRoutes(r chi.Router) {
 			r.Get("/projects/{id}/folders/info", s.apiFolderInfo)
 			r.Get("/projects/{id}/events", s.apiEvents)
 			r.Put("/projects/{id}/pending", s.apiReportPending)
-			r.Post("/diag", s.apiDiag)
 			r.Get("/version", s.apiVersion)
 			r.Get("/requests", s.apiListRequests)
 			r.Post("/requests", s.apiCreateRequest)

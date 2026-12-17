@@ -234,7 +234,7 @@ func (s *Server) renderBare(w http.ResponseWriter, status int, title, message st
 }
 
 // appVersion cambia cuando cambia la web incluida en el binario. Va en la
-// cabecera X-App-Version: Mi repositorio 3D se recarga sola al ver una distinta.
+// cabecera X-App-Version y en el ETag de los archivos estáticos.
 var appVersion = func() string {
 	h := sha256.New()
 	_ = fs.WalkDir(web.Files, ".", func(p string, d fs.DirEntry, err error) error {
@@ -373,14 +373,29 @@ func webActor(r *http.Request) rules.Actor {
 	return rules.Actor{UserID: user.ID, IsAdmin: user.IsAdmin, CanAssign: user.CanAssign(), ClientID: webClientID, ClientName: webClientName}
 }
 
-// webSync es la página "Mi repositorio 3D": la sincronización la hace el navegador
-// con la API, así que la plantilla solo trae el esqueleto.
+// webSync es la página de la app de escritorio: bajarla, ver las PCs propias y
+// las solicitudes pendientes. Antes sincronizaba desde el navegador.
 func (s *Server) webSync(w http.ResponseWriter, r *http.Request) {
 	f, _, app := s.desktopApp()
 	if app {
 		_ = f.Close()
 	}
-	s.render(w, r, http.StatusOK, "sync", pageData{Title: "Mi repositorio 3D", Active: "sync", Data: app})
+	user, _ := currentUser(r)
+	versions, err := s.versionsData(r, user.ID)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	reqs, err := s.svc.ListRequests(r.Context(), vault.RequestFilter{AssigneeID: user.ID})
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "sync", pageData{Title: "App de escritorio", Active: "sync", Data: struct {
+		App      bool
+		Clients  []clientView
+		Requests []vault.Request
+	}{app, versions.Clients, reqs}})
 }
 
 type loginData struct {

@@ -52,7 +52,7 @@
 <section class="panel pending-pcs" aria-labelledby="pending-title">
   <div class="pending-head">
     <h2 id="pending-title">Cambios en las PCs, aún sin subir</h2>
-    <p class="sub">Lo que cada modelador tiene distinto en su carpeta y todavía no está en 3D-Vault. Se actualiza solo mientras tienen <b>Mi repositorio 3D</b> abierta.</p>
+    <p class="sub">Lo que cada modelador tiene distinto en su carpeta y todavía no está en 3D-Vault. Se actualiza solo mientras tienen la <b>app de escritorio</b> abierta.</p>
     {{template "git-legend"}}
   </div>
   {{range .}}
@@ -66,7 +66,7 @@
 </section>
 {{end}}
 
-{{if not .Data.MinePending}}<p class="sync-hint">¿Copiaste archivos a tu carpeta y no salen aquí? Copiarlos no los sube: abre <a href="/sync">Mi repositorio 3D</a>, pulsa <b>Permitir y sincronizar</b> si te lo pide, y luego <b>Subir cambios</b>. También puedes subirlos abajo, en <a href="#agregar">Agregar archivos o carpetas</a>.</p>{{end}}
+{{if not .Data.MinePending}}<p class="sync-hint">¿Copiaste archivos a tu carpeta y no salen aquí? Copiarlos no los sube: en la <a href="/sync">app de escritorio</a>, ve a <b>Cambios</b> y pulsa <b>Subir</b>. También puedes subirlos abajo, en <a href="#agregar">Agregar archivos o carpetas</a>.</p>{{end}}
 
 <div id="asset-list">
   <nav class="tabs" aria-label="Filtrar archivos">

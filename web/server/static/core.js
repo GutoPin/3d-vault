@@ -1,6 +1,5 @@
-// Núcleo de la sincronización en el navegador: SHA-256 incremental y subida a
-// una sesión resumable de Google Drive. Sin DOM, para poder probarlo con Node
-// (web/sync_test.mjs).
+// SHA-256 incremental y subida a una sesión resumable de Google Drive, para
+// subir desde la web. Sin DOM, para poder probarlo con Node (web/core_test.mjs).
 
 const READ_SIZE = 8 << 20;
 // PIECE es lo que se envía por petición a Drive: múltiplo de 256 KiB, como pide Google.

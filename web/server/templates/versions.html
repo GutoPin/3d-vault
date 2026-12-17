@@ -3,12 +3,12 @@
 <div class="title-row">
   <div>
     <h1>Versiones</h1>
-    <p class="sub">Qué versión de Mi repositorio 3D, del complemento de Blender y de la app de escritorio usa cada PC, según la última vez que habló con el servidor. La versión actual es <code>{{$d.WebVersion}}</code> para Mi repositorio 3D, <code>{{$d.BlenderVersion}}</code> para el complemento{{if $d.DesktopVersion}} y <code>{{$d.DesktopVersion}}</code> para la app de escritorio{{end}}.</p>
+    <p class="sub">Qué versión de la app de escritorio y del complemento de Blender usa cada PC, según la última vez que habló con el servidor. La versión actual es <code>{{$d.BlenderVersion}}</code> para el complemento{{if $d.DesktopVersion}} y <code>{{$d.DesktopVersion}}</code> para la app de escritorio{{end}}.</p>
   </div>
   <a class="btn" href="/admin/versiones" data-tip="Vuelve a leer la lista. Cada PC avisa su versión al usarla">Comprobar de nuevo</a>
 </div>
 
-{{if $d.Outdated}}<p class="notice" role="status">{{plural $d.Outdated "programa desactualizado" "programas desactualizados"}}. Mi repositorio 3D se actualiza sola al recargar la página. El complemento de Blender hay que instalarlo de nuevo una vez: después se actualiza con un botón desde Blender. La app de escritorio se actualiza sola desde la versión con actualización automática; una más vieja hay que bajarla de nuevo en esa PC.</p>
+{{if $d.Outdated}}<p class="notice" role="status">{{plural $d.Outdated "programa desactualizado" "programas desactualizados"}}. El complemento de Blender hay que instalarlo de nuevo una vez: después se actualiza con un botón desde Blender. La app de escritorio se actualiza sola desde la versión con actualización automática; una más vieja hay que bajarla de nuevo en esa PC.</p>
 {{else if $d.Clients}}<p class="notice ok" role="status">Todas las PCs tienen la última versión.</p>{{end}}
 
 <div class="ledger-head">
@@ -19,12 +19,12 @@
   {{if $d.Setup}}
   <div class="table-wrap">
     <table class="stack-table setup-table">
-      <thead><tr><th>Persona</th><th>Mi repositorio 3D al día</th><th>Blender {{$d.BlenderVersion}}</th><th>Sabe que guardar no es subir</th><th></th></tr></thead>
+      <thead><tr><th>Persona</th><th>App de escritorio al día</th><th>Blender {{$d.BlenderVersion}}</th><th>Sabe que guardar no es subir</th><th></th></tr></thead>
       <tbody>
       {{range $d.Setup}}
         <tr{{if not .Done}} class="outdated"{{end}}>
           <td><span class="name">{{.Who}}</span></td>
-          <td data-label="Mi repositorio 3D:">{{if .Web}}<span class="pill pos" data-tip="{{.WebDetail}}">Sí</span>{{else}}<span class="pill warn" data-tip="No ha abierto Mi repositorio 3D con la versión nueva">Falta</span>{{end}}</td>
+          <td data-label="App de escritorio:">{{if .App}}<span class="pill pos" data-tip="{{.AppDetail}}">Sí</span>{{else}}<span class="pill warn" data-tip="{{or .AppDetail "Aún no abre la app de escritorio"}}">Falta</span>{{end}}</td>
           <td data-label="Blender:">{{if .Blender}}<span class="pill pos" data-tip="{{.BlenderDetail}}">Sí</span>{{else if .BlenderOld}}<span class="pill warn" data-tip="{{.BlenderDetail}}">Versión vieja</span>{{else}}<span class="pill warn" data-tip="Aún no conectó el complemento">Falta</span>{{end}}</td>
           <td data-label="Entendió:">{{if .Ack}}<span class="pill pos">Sí</span>{{else}}<span class="pill warn">Falta</span>{{end}}</td>
           <td class="n">{{if .Done}}Listo{{else}}{{plural .Left "paso pendiente" "pasos pendientes"}}{{end}}</td>
@@ -38,10 +38,10 @@
 
 <div class="ledger-head">
   <h2>Programas por PC</h2>
-  <p>Cada vez que una PC usa Mi repositorio 3D o el panel de Blender, avisa su versión.</p>
+  <p>Cada vez que una PC usa la app de escritorio o el panel de Blender, avisa su versión.</p>
 </div>
 <div class="panel table-panel">
   {{if $d.Clients}}{{template "clients" (dict "Clients" $d.Clients "Admin" true)}}
-  {{else}}<p class="empty">Aún ninguna PC avisó su versión. Aparecen al abrir Mi repositorio 3D o usar el panel de Blender.</p>{{end}}
+  {{else}}<p class="empty">Aún ninguna PC avisó su versión. Aparecen al abrir la app de escritorio o usar el panel de Blender.</p>{{end}}
 </div>
 {{end}}

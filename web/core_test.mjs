@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { PIECE, scan, Sha256, uploadToDrive } from './server/static/sync/core.js';
+import { PIECE, scan, Sha256, uploadToDrive } from './server/static/core.js';
 
 test('Sha256 coincide con node:crypto en cualquier troceo', () => {
   for (const size of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000, 100003]) {

@@ -1,7 +1,7 @@
 // Ventana de 3D-Vault en esta PC. Lee el estado de la app cada segundo y medio y
 // llama a la API local; todo el trabajo lo hace el motor en Go.
 import { toast, ask, icon } from '/static/ui.js';
-import { folderTree, keyOf, underAny } from '/static/sync/engine.js';
+import { folderTree, keyOf, underAny } from '/static/files.js';
 
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 1500;

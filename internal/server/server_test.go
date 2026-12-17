@@ -986,7 +986,7 @@ func TestWebProjectsAndTree(t *testing.T) {
 	wantPage(t, resp, body, http.StatusOK, "Todavía no hay proyectos", "0 proyectos")
 
 	resp, body = b.get("/sync")
-	wantPage(t, resp, body, http.StatusOK, "<h1>Mi repositorio 3D</h1>", `src="/static/sync/app.js"`)
+	wantPage(t, resp, body, http.StatusOK, "<h1>App de escritorio</h1>", "solo la app sincroniza")
 
 	resp, body = b.post("/projects", url.Values{"name": {"Mina Norte"}, "description": {"Camiones"}}, nil)
 	if resp.StatusCode != http.StatusSeeOther {
@@ -1328,20 +1328,20 @@ func TestBlenderAddonZip(t *testing.T) {
 	}
 }
 
-// Tras actualizar el servidor, Mi repositorio 3D ve otra X-App-Version y se recarga; los
-// archivos estáticos se revalidan para que la recarga traiga el código nuevo.
+// Tras actualizar el servidor, los archivos estáticos se revalidan para que la
+// recarga traiga el código nuevo.
 func TestStaticRevalidatesWithAppVersion(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 
-	resp := e.do(apiCall{method: http.MethodGet, path: "/static/sync/engine.js"})
+	resp := e.do(apiCall{method: http.MethodGet, path: "/static/files.js"})
 	wantStatus(t, resp, http.StatusOK)
 	etag := resp.Header.Get("ETag")
 	if resp.Header.Get("X-App-Version") != appVersion || etag != `"`+appVersion+`"` || resp.Header.Get("Cache-Control") != "no-cache" {
 		t.Fatalf("cabeceras = %v", resp.Header)
 	}
 
-	req, err := http.NewRequestWithContext(e.ctx, http.MethodGet, e.server.URL+"/static/sync/engine.js", nil)
+	req, err := http.NewRequestWithContext(e.ctx, http.MethodGet, e.server.URL+"/static/files.js", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

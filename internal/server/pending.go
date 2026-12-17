@@ -13,7 +13,7 @@ import (
 	"3d-vault/internal/rules"
 )
 
-// Cambios sin subir: cada PC con Mi repositorio 3D abierta cuenta aquí qué archivos
+// Cambios sin subir: cada PC con la app de escritorio abierta cuenta aquí qué archivos
 // tiene nuevos, modificados, borrados o movidos y aún no subió. Así los demás lo
 // ven en la web, como el «git status» de cada compañero, antes de pisarse.
 //
@@ -29,7 +29,7 @@ const (
 	pendingTTL = 12 * time.Hour
 )
 
-// Estados de un archivo en una PC, los mismos que usa Mi repositorio 3D.
+// Estados de un archivo en una PC, los mismos que usa la app de escritorio.
 var pendingKinds = map[string]struct {
 	Label, Class, Mark, Hint string
 	Order                    int

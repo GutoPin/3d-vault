@@ -1,7 +1,7 @@
 // Tooltips: al pasar el ratón o llegar con Tab a algo con data-tip, se explica
 // qué es y para qué sirve. También toma los title de siempre, para que todos se
 // vean igual y salgan rápido (el del navegador tarda y no se ve con el teclado).
-// Funciona con lo que se agrega después (Mi repositorio 3D, htmx) porque escucha en el
+// Funciona con lo que se agrega después (htmx, diálogos) porque escucha en el
 // documento.
 
 const tip = document.createElement('div');

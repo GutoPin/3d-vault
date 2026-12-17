@@ -358,17 +358,6 @@ td progress { display: block; width: 100%; max-width: 160px; height: 6px; margin
 .row-actions .btn { height: 30px; padding: 0 10px; }
 .row-actions .btn + .btn { margin-left: 6px; }
 /* Recuadro de estado: qué hace la sincronización y cuánto falta. */
-.sync-status { display: flex; gap: 12px; align-items: flex-start; margin-bottom: var(--gap); }
-.sync-status-text { flex: 1; min-width: 0; }
-.sync-status-title { font-weight: 600; }
-.sync-status .sub { margin-top: 2px; color: var(--muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
-.sync-status progress { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: var(--accent); }
-.sync-dot { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--muted); }
-.sync-status[data-kind=ok] .sync-dot { background: var(--positive); }
-.sync-status[data-kind=warn] .sync-dot { background: var(--warning); }
-.sync-status[data-kind=busy] .sync-dot { background: var(--accent); animation: sync-pulse 1.2s ease-in-out infinite; }
-@keyframes sync-pulse { 50% { opacity: 0.35; } }
-.sync-log { display: grid; gap: 6px; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
 dialog.panel { width: min(520px, calc(100vw - 32px)); border: 1px solid var(--border); }
 dialog::backdrop { background: rgb(10 10 10 / 0.35); }
 .facts + .table-panel { margin-top: var(--gap); }
@@ -403,7 +392,6 @@ ol.steps-small { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; l
 .upload-foot { align-items: center; justify-content: space-between; gap: 12px; }
 .notice.warn { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
 .notice.info { background: var(--pill-info-bg); color: var(--pill-info-ink); }
-.sync-filter { margin-top: 8px; }
 
 /* ---------- modo oscuro: sigue la preferencia del sistema ---------- */
 :root { color-scheme: light dark; }
@@ -532,8 +520,6 @@ ul.guide-steps { list-style: disc; }
 .folder-info { display: grid; gap: 8px; }
 .folder-info .notice { margin: 0; }
 .deleted-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.pending-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--pill-warning-bg); color: var(--pill-warning-ink); font-weight: 600; display: inline-grid; place-items: center; }
-.pending-banner .upload-plan li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
 
 /* elegir carpetas que se sincronizan */
 .folders-dialog { width: min(640px, calc(100vw - 32px)); }
@@ -548,7 +534,6 @@ ul.guide-steps { list-style: disc; }
 .folder-line input { width: 16px; height: 16px; accent-color: var(--accent); }
 .folder-name { font-weight: 500; }
 .folders-total { font-weight: 500; }
-.remote-note { color: var(--muted); }
 .ledger-head p .btn + .btn { margin-left: 8px; }
 
 /* ---------- iconos y respuesta a cada acción (ui.js) ---------- */
@@ -637,30 +622,13 @@ tr.git-row.del .name { text-decoration: line-through; text-decoration-color: var
 .pending-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pending-list .path { overflow-wrap: anywhere; font-size: var(--fs-small); }
 .pending-list .pill { min-width: 108px; }
-.sync-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 var(--gap); color: var(--muted); font-size: var(--fs-small); }
 
 /* Mi carpeta: el permiso que falta y la barra para subir (el «commit») */
-.resume-call { margin-bottom: var(--gap); padding: var(--card-pad); border: 2px solid var(--git-mod); background: var(--pill-warning-bg); color: var(--text); }
-.resume-call h2 { font-size: 18px; margin-bottom: 6px; }
-.resume-call p, .resume-call ol { margin-bottom: 10px; }
 .btn.big { height: 44px; padding: 0 20px; font-size: 15px; }
-.commit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--gap); padding: 12px var(--card-pad); position: sticky; top: 0; z-index: 5; }
-.commit-bar .commit-text { flex: 1; min-width: 200px; }
-.commit-bar .commit-text b { display: block; }
-.commit-bar .commit-text .sub { color: var(--muted); font-size: var(--fs-small); }
-.commit-bar.has-changes { border: 2px solid var(--git-mod); }
 .sync-hint { margin-bottom: var(--gap); padding: 8px 12px; border-radius: var(--radius-control); background: var(--pill-info-bg); color: var(--pill-info-ink); font-size: var(--fs-small); }
 .sync-hint a { color: inherit; text-decoration: underline; }
 /* Mi carpeta: lo que hay en la carpeta y no se sube */
 .skipped { margin: 8px 0 var(--gap); }
-.skipped-conflicts { padding: var(--card-pad); border: 2px solid var(--git-mod); margin-bottom: 8px; }
-.skipped-conflicts h3 { font-size: var(--fs-section); margin-bottom: 4px; }
-.skipped-conflicts .sub { color: var(--muted); margin-bottom: 6px; }
-.skipped-conflicts .pending-list li { flex-wrap: wrap; }
-.skipped-conflicts .pending-list .btn { margin-left: auto; }
-.skipped-others { font-size: var(--fs-small); color: var(--muted); }
-.skipped-others .sub { margin: 6px 0; }
-.skipped-list { margin: 0; padding-left: 18px; max-height: 240px; overflow: auto; overflow-wrap: anywhere; }
 #resume-denied h3 { font-size: 18px; margin-bottom: 6px; color: var(--pill-negative-ink); }
 #resume-denied p, #resume-denied ol { margin-bottom: 10px; }
 
@@ -703,8 +671,6 @@ ul.setup-rules { list-style: disc; }
 .setup-step.old .setup-detail { color: var(--warning); font-weight: 600; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 42px; }
 .setup-tip { margin: 10px 0 0 42px; }
-.setup-code { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.setup-code .input { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, monospace; font-size: .8rem; }
 @media (max-width: 640px) {
   ol.setup-how, ul.setup-rules, .setup-detail, .setup-actions, .setup-tip { margin-left: 0; }
 }
@@ -780,3 +746,4 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
   a { color: inherit; text-decoration: none; }
 }
 .plan-edit { margin-top: 8px; } .plan-edit summary { cursor: pointer; display: inline-block; } .plan-edit[open] form { margin-top: 10px; }
+.plain-list { list-style: none; margin: 0; padding: 4px 16px; } .plain-list li { padding: 10px 0; border-bottom: 1px solid var(--line); } .plain-list li:last-child { border-bottom: 0; }

@@ -12,17 +12,16 @@ import (
 func TestClientVersionsShowOutdated(t *testing.T) {
 	e := newEnv(t)
 	chrome := "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-	edge := chrome + " Edg/131.0"
 
-	// Mi repositorio 3D al día en Edge, Mi repositorio 3D vieja (sin versión) en Chrome, un
-	// complemento viejo y otro al día.
+	// La app de escritorio en el Taller, una ventana vieja del navegador (ya no
+	// sincroniza: no se lista), un complemento viejo y otro al día.
 	calls := []apiCall{
-		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-edge", headers: map[string]string{"User-Agent": edge, "X-App-Version": appVersion, "X-Client-Name": "Taller"}},
+		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-edge", headers: map[string]string{"User-Agent": desktopAgent + "abc123", "X-Client-Name": "Taller"}},
 		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-chrome", headers: map[string]string{"User-Agent": chrome, "X-Client-Name": "Casa"}},
 		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-edge", headers: map[string]string{"User-Agent": "3D-Vault Blender", "X-Client-Name": "Taller"}},
 		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-nueva", headers: map[string]string{"User-Agent": "3D-Vault Blender/" + blenderAddonVersion + " (Blender 4.2.3)", "X-Client-Name": "Nueva"}},
 		// Una petición sin nombre de PC no borra el que ya estaba.
-		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-edge", headers: map[string]string{"User-Agent": edge, "X-App-Version": appVersion}},
+		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc-edge", headers: map[string]string{"User-Agent": desktopAgent + "abc123"}},
 		// La herramienta de línea de comandos no cuenta.
 		{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "cli", headers: map[string]string{"User-Agent": "Go-http-client/1.1"}},
 	}
@@ -40,10 +39,11 @@ func TestClientVersionsShowOutdated(t *testing.T) {
 	b := e.newBrowser()
 	b.login("ana")
 	r, body := b.get("/account")
-	wantPage(t, r, body, http.StatusOK, "Mis programas", "2 programas desactualizados",
-		"Edge en Windows", "Chrome en Windows", "Blender 4.2.3", "1.2.0 o anterior", "antigua", "Al día", "Desactualizado",
+	wantPage(t, r, body, http.StatusOK, "Mis programas", "1 programa desactualizado",
+		"App de escritorio", "Blender 4.2.3", "1.2.0 o anterior", "Al día", "Desactualizado",
 		`href="/blender/3dvault.zip"`)
-	if strings.Contains(body, "Go-http-client") || strings.Contains(body, "pc-edge") || strings.Count(body, ">Desactualizado<") != 2 || strings.Count(body, ">Al día<") != 2 {
+	if strings.Contains(body, "Go-http-client") || strings.Contains(body, "pc-edge") || strings.Contains(body, "Chrome en Windows") ||
+		strings.Count(body, ">Desactualizado<") != 1 || strings.Count(body, ">Al día<") != 2 {
 		t.Fatalf("estados mal contados:\n%s", body)
 	}
 
@@ -53,5 +53,5 @@ func TestClientVersionsShowOutdated(t *testing.T) {
 	admin := e.newBrowser()
 	admin.login("jefa")
 	r, body = admin.get("/admin/versiones")
-	wantPage(t, r, body, http.StatusOK, "Versiones", "2 programas desactualizados", "Ana", "Taller", "Casa", "Nueva")
+	wantPage(t, r, body, http.StatusOK, "Versiones", "1 programa desactualizado", "Ana", "Taller", "Nueva")
 }

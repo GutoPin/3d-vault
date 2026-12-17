@@ -11,7 +11,7 @@
         <td data-label="PC:">{{.PC}}</td>
         <td data-label="Versión:"><code>{{.Version}}</code> {{if .Current}}<span class="pill pos" data-tip="Tiene la última versión">Al día</span>{{else}}<span class="pill warn" data-tip="{{.Hint}}">Desactualizado</span>{{end}}</td>
         <td class="n" data-label="Visto:">{{.Ago}}</td>
-        <td class="row-actions">{{if not .Current}}{{if eq .App "blender"}}<a class="text-action" href="/blender/3dvault.zip" data-tip="Baja el complemento nuevo. En Blender: Editar → Preferencias → Complementos → ⌄ → Instalar desde el disco">Descargar complemento</a>{{else if eq .App "desktop"}}<a class="text-action" href="/descargar" data-tip="{{.Hint}} Si no, en esa PC baja la app y ábrela: reemplaza la anterior">Descargar app</a>{{else}}<a class="text-action" href="/sync" data-tip="En esa PC, abre Mi repositorio 3D y recarga la página (F5)">Abrir Mi repositorio 3D</a>{{end}}{{end}}</td>
+        <td class="row-actions">{{if not .Current}}{{if eq .App "blender"}}<a class="text-action" href="/blender/3dvault.zip" data-tip="Baja el complemento nuevo. En Blender: Editar → Preferencias → Complementos → ⌄ → Instalar desde el disco">Descargar complemento</a>{{else if eq .App "desktop"}}<a class="text-action" href="/descargar" data-tip="{{.Hint}} Si no, en esa PC baja la app y ábrela: reemplaza la anterior">Descargar app</a>{{end}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -49,7 +49,7 @@
     <label class="btn ghost close-menu" for="menu">Cerrar</label>
     <a class="brand" href="/">{{template "brand"}}3D-Vault</a>
     <form class="side-search" method="get" action="/search" role="search"><input class="input" type="search" name="q" placeholder="Buscar archivos" aria-label="Buscar archivos en todos los proyectos"></form>
-    <a class="nav-item" data-tip="Tu carpeta en esta PC: baja lo nuevo de los demás y te dice qué tienes sin subir" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>{{icon "folder-sync"}}Mi repositorio 3D</a>
+    <a class="nav-item" data-tip="Baja la app que sincroniza tu carpeta, y mira tus PCs" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>{{icon "monitor"}}App de escritorio</a>
     <a class="nav-item" data-tip="Quién subió, bloqueó o borró qué, y cuándo" href="/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>{{icon "activity"}}Actividad</a>
     <a class="nav-item" data-tip="Tus horas de la semana, tus solicitudes y corregir un día" href="/mi-trabajo"{{if eq .Active "work"}} aria-current="page"{{end}}>{{icon "clock"}}Mi trabajo</a>
     <a class="nav-item" data-tip="Pedidos de modelos: crea uno, tómalo o márcalo como resuelto" href="/solicitudes"{{if eq .Active "requests"}} aria-current="page"{{end}}>{{icon "hand"}}Solicitudes{{if .Requests}}<span class="nav-count" aria-label="{{.Requests}} esperándote">{{.Requests}}</span>{{end}}</a>
@@ -71,7 +71,7 @@
     <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>{{icon "users"}}Usuarios</a>
     <a class="nav-item" data-tip="Todos los archivos bloqueados y desde cuándo" href="/admin/locks"{{if eq .Active "locks"}} aria-current="page"{{end}}>{{icon "lock"}}Bloqueos</a>
     <a class="nav-item" data-tip="Qué baja cada persona y desde qué equipo" href="/admin/devices"{{if eq .Active "devices"}} aria-current="page"{{end}}>{{icon "monitor"}}Equipos</a>
-    <a class="nav-item" data-tip="Qué versión de Mi repositorio 3D y del complemento de Blender tiene cada PC" href="/admin/versiones"{{if eq .Active "versions"}} aria-current="page"{{end}}>{{icon "circle-check"}}Versiones</a>
+    <a class="nav-item" data-tip="Qué versión de la app de escritorio y del complemento de Blender tiene cada PC" href="/admin/versiones"{{if eq .Active "versions"}} aria-current="page"{{end}}>{{icon "circle-check"}}Versiones</a>
     <a class="nav-item" data-tip="Cuánto ocupa cada proyecto y cómo liberar espacio" href="/admin/storage"{{if eq .Active "storage"}} aria-current="page"{{end}}>{{icon "hard-drive"}}Espacio</a>{{end}}
     <div class="bottom user-row">
       <a class="who" href="/account"{{if eq .Active "account"}} aria-current="page"{{end}}>{{.User.DisplayName}}<span>Mi cuenta</span></a>

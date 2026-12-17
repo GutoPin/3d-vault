@@ -5,14 +5,14 @@
 // o arrastrándolas: se conservan las subcarpetas, para que las rutas relativas de
 // un .blend (texturas, archivos enlazados) sigan funcionando en otras PCs. Lo que
 // ya existe recibe una versión nueva, si está libre o bloqueado por ti.
-import { Api, ignored, keyOf, pushFile } from './sync/engine.js';
+import { Api, ignored, keyOf, pushFile } from './files.js';
 import { fmtBytes, count, el } from './lib.js';
 import { ask, toastAfterReload } from './ui.js';
 
 const form = document.getElementById('web-upload');
 
 // La web sube como la web: el bloqueo de la app de escritorio es de otra PC.
-const api = new Api('', '');
+const api = new Api();
 
 // busy deja el botón ocupado (spinner) mientras se trabaja.
 function busy(button, on) {

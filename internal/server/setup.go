@@ -10,24 +10,19 @@ import (
 )
 
 // Puesta al día: una guía paso a paso para que cada modelador deje su PC con la
-// última versión de Mi repositorio 3D y del complemento de Blender, y entienda que
+// app de escritorio y el complemento de Blender al día, y entienda que
 // guardar en la carpeta no es subir. Mientras le falte algo, ve un aviso arriba
 // en todas las páginas. El aviso se va solo al terminar o al llegar setupUntil.
 
 // setupUntil es el último día del aviso. Es una variable para las pruebas.
 var setupUntil = time.Date(2026, 12, 3, 23, 59, 59, 0, time.FixedZone("Lima", -5*3600))
 
-const (
-	noteUploadExplained = "puesta-al-dia/guardar-no-es-subir"
-	// noteSynced: Mi repositorio 3D, con la versión actual, pidió la lista de un
-	// proyecto. Es decir, ya tiene carpeta elegida y permiso: sincroniza de verdad.
-	noteSynced = "puesta-al-dia/mi-carpeta-sincroniza"
-)
+const noteUploadExplained = "puesta-al-dia/guardar-no-es-subir"
 
 type setupStatus struct {
-	// Mi repositorio 3D abierta en alguna PC con la versión actual.
-	Web       bool
-	WebDetail string
+	// La app de escritorio, con la versión actual, en alguna PC.
+	App       bool
+	AppDetail string
 	// Complemento de Blender conectado con la versión actual. BlenderOld: se vio
 	// uno, pero viejo.
 	Blender       bool
@@ -41,15 +36,17 @@ type setupStatus struct {
 	Until string
 }
 
-func (s *Server) setupStatus(clients []vault.SeenClient, acked, synced bool) setupStatus {
+func (s *Server) setupStatus(clients []vault.SeenClient, acked bool) setupStatus {
 	st := setupStatus{Ack: acked, Until: untilText(setupUntil)}
 	now := s.now()
 	for _, c := range clients {
 		switch c.App {
-		case appWeb:
-			if c.Version == appVersion && synced && !st.Web {
-				st.Web = true
-				st.WebDetail = "Al día en " + c.ClientName + " (" + c.Browser + "), " + agoLong(now.Sub(c.LastSeen)) + "."
+		case appDesktop:
+			if (s.desktopVersion == "" || c.Version == s.desktopVersion) && !st.App {
+				st.App = true
+				st.AppDetail = "Al día en " + c.ClientName + ", " + agoLong(now.Sub(c.LastSeen)) + "."
+			} else if !st.App {
+				st.AppDetail = "En " + c.ClientName + " la app tiene una versión vieja: se actualiza sola si la dejas abierta un rato."
 			}
 		case appBlender:
 			if c.Version == blenderAddonVersion && !st.Blender {
@@ -68,15 +65,7 @@ func (s *Server) setupStatus(clients []vault.SeenClient, acked, synced bool) set
 	if st.Blender {
 		st.BlenderOld = false
 	}
-	if !st.Web && !synced {
-		for _, c := range clients {
-			if c.App == appWeb && c.Version == appVersion {
-				st.WebDetail = "Abriste Mi repositorio 3D en " + c.ClientName + ", pero aún no sincroniza: elige tu carpeta y pulsa Permitir y sincronizar."
-				break
-			}
-		}
-	}
-	for _, ok := range []bool{st.Web, st.Blender, st.Ack} {
+	for _, ok := range []bool{st.App, st.Blender, st.Ack} {
 		if !ok {
 			st.Left++
 		}
@@ -94,13 +83,8 @@ func (s *Server) setupFor(ctx context.Context, userID int64) (setupStatus, error
 	if err != nil {
 		return setupStatus{}, err
 	}
-	synced, err := s.svc.NoteUsers(ctx, noteSynced)
-	if err != nil {
-		return setupStatus{}, err
-	}
 	_, ok := acked[userID]
-	_, sy := synced[userID]
-	return s.setupStatus(clients, ok, sy), nil
+	return s.setupStatus(clients, ok), nil
 }
 
 // setupActive dice si el aviso sigue vigente para esta persona. Los admins no lo
@@ -139,7 +123,7 @@ func (s *Server) apiSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
-		"web": st.Web, "web_detail": st.WebDetail,
+		"app": st.App, "app_detail": st.AppDetail,
 		"blender": st.Blender, "blender_old": st.BlenderOld, "blender_detail": st.BlenderDetail,
 		"ack": st.Ack, "left": st.Left, "done": st.Done,
 	})
@@ -174,10 +158,6 @@ func (s *Server) setupOverview(ctx context.Context) ([]setupRow, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	synced, err := s.svc.NoteUsers(ctx, noteSynced)
-	if err != nil {
-		return nil, 0, err
-	}
 	byUser := map[int64][]vault.SeenClient{}
 	for _, c := range clients {
 		byUser[c.UserID] = append(byUser[c.UserID], c)
@@ -189,8 +169,7 @@ func (s *Server) setupOverview(ctx context.Context) ([]setupRow, int, error) {
 			continue
 		}
 		_, ok := acked[u.ID]
-		_, sy := synced[u.ID]
-		st := s.setupStatus(byUser[u.ID], ok, sy)
+		st := s.setupStatus(byUser[u.ID], ok)
 		if st.Done {
 			done++
 		}

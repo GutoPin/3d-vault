@@ -86,7 +86,7 @@ export async function newFolder(project, parent = '') {
   const done = await dialog({
     title: 'Nueva carpeta',
     field: { label: 'Nombre', input, hint: parent ? `Dentro de ${parent}. Puedes escribir varias, separadas por «/».` : 'En la raíz del proyecto. Puedes escribir varias, por ejemplo ASSETS/Vehículos.' },
-    body: el('p', { class: 'sub' }, 'Aparece al momento en la web y, en unos segundos, en la carpeta de 3D-Vault de cada PC con Mi repositorio 3D abierto.'),
+    body: el('p', { class: 'sub' }, 'Aparece al momento en la web y, en unos segundos, en la carpeta de 3D-Vault de cada PC con la app de escritorio abierta.'),
     submit: 'Crear',
     onSubmit: () => {
       const typed = input.value.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
@@ -105,8 +105,8 @@ export async function renameFolder(project, path) {
   const parent = parentOf(path);
   const what = info.files
     ? (info.files === 1
-      ? 'Su archivo se mueve con ella, con todo su historial. Mi repositorio 3D lo cambia de lugar en cada PC, sin volver a descargarlo.'
-      : `Sus ${info.files} archivos se mueven con ella, con todo su historial. Mi repositorio 3D los cambia de lugar en cada PC, sin volver a descargarlos.`)
+      ? 'Su archivo se mueve con ella, con todo su historial. La app lo cambia de lugar en cada PC, sin volver a descargarlo.'
+      : `Sus ${info.files} archivos se mueven con ella, con todo su historial. La app los cambia de lugar en cada PC, sin volver a descargarlos.`)
     : 'La carpeta está vacía.';
   const done = await dialog({
     title: `Renombrar ${nameOf(path)}`,

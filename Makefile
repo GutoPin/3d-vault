@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop e2e-desktop-lote build-measure check test-web e2e test-blender test-blender-e2e guia-pdf deploy
+.PHONY: test test-race vet build-server build-drivefake build-desktop build-desktop-windows e2e-desktop e2e-desktop-lote build-measure check test-web test-blender test-blender-e2e guia-pdf deploy
 
 # Limitado a 2 núcleos y prioridad baja: la máquina de desarrollo es modesta.
 LIMITS := GOMAXPROCS=2 nice -n 19
@@ -43,13 +43,9 @@ build-drivefake:
 build-measure:
 	$(GOBUILD) -o bin/cdcmeasure ./cmd/cdcmeasure
 
-# Núcleo de la sincronización web (SHA-256 y subida a Drive). Requiere Node.
+# SHA-256 y subida a Drive de la web. Requiere Node.
 test-web:
-	node --test web/sync_test.mjs
-
-# Dos navegadores contra un servidor real. Requiere Node y Chromium (ver web/e2e).
-e2e: build-server build-drivefake
-	cd web/e2e && npm ci --silent && nice -n 19 node sync.e2e.mjs
+	node --test web/core_test.mjs
 
 # Complemento de Blender. PY necesita numpy; la prueba dentro de Blender, además,
 # el módulo bpy (pip install bpy, Python 3.13).

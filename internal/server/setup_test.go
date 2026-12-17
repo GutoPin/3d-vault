@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -26,15 +25,11 @@ func TestSetupGuideUntilDone(t *testing.T) {
 		t.Fatal("la guía no debe mostrar su propio aviso")
 	}
 
-	// Mi repositorio 3D al día y un complemento viejo.
-	chrome := "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36"
-	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc", headers: map[string]string{"User-Agent": chrome, "X-App-Version": appVersion, "X-Client-Name": "Taller"}}), http.StatusOK)
+	// Un complemento viejo no cuenta; la app de escritorio, sí.
 	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc", headers: map[string]string{"User-Agent": "3D-Vault Blender", "X-Client-Name": "Taller"}}), http.StatusOK)
-	// Abrir Mi repositorio 3D no basta: tiene que sincronizar (pedir la lista de un proyecto).
 	r, body = b.get("/")
 	wantPage(t, r, body, http.StatusOK, "te faltan 3 pasos")
-	project := e.newProject()
-	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: fmt.Sprintf("/api/projects/%d/snapshot", project.ID), token: e.anaToken, clientID: "pc", headers: map[string]string{"User-Agent": chrome, "X-App-Version": appVersion}}), http.StatusOK)
+	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/me", token: e.anaToken, clientID: "pc", headers: map[string]string{"User-Agent": desktopAgent + "abc123", "X-Client-Name": "Taller"}}), http.StatusOK)
 	r, body = b.get("/")
 	wantPage(t, r, body, http.StatusOK, "te faltan 2 pasos")
 
