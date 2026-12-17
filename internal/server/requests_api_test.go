@@ -49,3 +49,21 @@ func TestRequestsAndNoticesAPI(t *testing.T) {
 		t.Fatalf("sin leer: %d", n)
 	}
 }
+
+func TestSearchAPI(t *testing.T) {
+	e := newEnv(t)
+	project := e.newProject()
+	e.newAsset(project.ID, "modelos/Camión 793F.blend")
+	hits := decode[[]searchHit](t, e.do(apiCall{method: http.MethodGet, path: "/api/search?q=camion", token: e.anaToken}))
+	if len(hits) != 1 || hits[0].Kind != "archivo" || hits[0].Sub != "Mina Norte" {
+		t.Fatalf("camion: %+v", hits)
+	}
+	hits = decode[[]searchHit](t, e.do(apiCall{method: http.MethodGet, path: "/api/search?q=norte", token: e.anaToken}))
+	if len(hits) != 1 || hits[0].Kind != "proyecto" {
+		t.Fatalf("norte: %+v", hits)
+	}
+	hits = decode[[]searchHit](t, e.do(apiCall{method: http.MethodGet, path: "/api/search?q=ana", token: e.anaToken}))
+	if len(hits) != 1 || hits[0].Kind != "persona" || hits[0].Href != "/activity?user="+strconv.FormatInt(e.ana.ID, 10) {
+		t.Fatalf("ana: %+v", hits)
+	}
+}

@@ -36,6 +36,7 @@
 <script type="module" src="/static/sidebar.js"></script>
 <script type="module" src="/static/tips.js"></script>
 <script type="module" src="/static/mentions.js"></script>
+<script type="module" src="/static/search.js"></script>
 </head>
 <body>
 {{if .User -}}
@@ -48,7 +49,6 @@
   <nav class="sidebar" aria-label="Principal">
     <label class="btn ghost close-menu" for="menu">Cerrar</label>
     <a class="brand" href="/">{{template "brand"}}3D-Vault</a>
-    <form class="side-search" method="get" action="/search" role="search"><input class="input" type="search" name="q" placeholder="Buscar archivos" aria-label="Buscar archivos en todos los proyectos"></form>
     <a class="nav-item" data-tip="Baja la app que sincroniza tu carpeta, y mira tus PCs" href="/sync"{{if eq .Active "sync"}} aria-current="page"{{end}}>{{icon "monitor"}}App de escritorio</a>
     <a class="nav-item" data-tip="Quién subió, bloqueó o borró qué, y cuándo" href="/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>{{icon "activity"}}Actividad</a>
     <a class="nav-item" data-tip="Tus horas de la semana, tus solicitudes y corregir un día" href="/mi-trabajo"{{if eq .Active "work"}} aria-current="page"{{end}}>{{icon "clock"}}Mi trabajo</a>
@@ -79,6 +79,15 @@
     </div>
   </nav>
   <main class="canvas">
+    <header class="topbar">
+      <form class="cmd" method="get" action="/search" role="search" data-cmd{{if .User.IsAdmin}} data-admin{{end}}{{if .User.CanAssign}} data-assign{{end}}>
+        {{icon "search"}}
+        <input class="input" type="search" name="q" placeholder="Buscar o ir a…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cmd-list" aria-autocomplete="list" aria-label="Buscar archivos, proyectos, personas, solicitudes o qué hacer">
+        <kbd class="cmd-kbd" aria-hidden="true">Ctrl K</kbd>
+        <div class="cmd-pop" hidden><ul id="cmd-list" role="listbox" aria-label="Resultados"></ul><p class="cmd-status" role="status"></p></div>
+      </form>
+      <a class="bell" href="/avisos" data-tip="Avisos" aria-label="Avisos{{if .Notices}}: {{.Notices}} sin leer{{end}}">{{icon "bell"}}{{if .Notices}}<span class="nav-count">{{.Notices}}</span>{{end}}</a>
+    </header>
     {{with .Setup}}<section class="setup-banner" role="status" aria-label="Puesta al día">
       <div>
         <b>Pon tu PC al día con 3D-Vault: {{if eq .Left 1}}te falta 1 paso{{else}}te faltan {{.Left}} pasos{{end}}</b>

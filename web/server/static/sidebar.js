@@ -6,7 +6,7 @@
 // Qué está desplegado se recuerda en este navegador (localStorage).
 import { toast } from './ui.js';
 
-import { deleteFolder, renameFolder } from './folder-actions.js';
+import { busy, deleteFolder, newFolder, renameFolder } from './folder-actions.js';
 import { el } from './lib.js';
 
 const STORE = '3dvault-arbol';
@@ -171,63 +171,6 @@ class ProjectTree {
     return li;
   }
 
-  // newFolder muestra un campo para el nombre dentro de parent ('' = raíz).
-  async newFolder(parent) {
-    await this.toggle(true);
-    if (parent) {
-      for (let p = parent; p; p = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '') open.add(openKey(this.id, keyOf(p)));
-      saveOpen();
-      this.render();
-    }
-    this.list.querySelector('.tree-new')?.remove();
-    const host = parent ? this.list.querySelector(`[data-path="${CSS.escape(parent)}"] > ul`) : this.list.querySelector('.tree-list');
-    if (!host) return;
-    const depth = parent ? parent.split('/').length + 1 : 1;
-    const input = el('input', { class: 'input tree-input', name: 'nombre', 'aria-label': parent ? `Nombre de la carpeta nueva en ${parent}` : 'Nombre de la carpeta nueva', placeholder: 'Nombre de la carpeta', maxlength: '255', autocomplete: 'off' });
-    const msg = el('p', { class: 'tree-error', role: 'alert', hidden: true });
-    const form = el('form', { class: 'tree-row', depth: String(depth) }, svg(ICON.folder), input);
-    const li = el('li', { class: 'tree-new' }, form, msg);
-    host.hidden = false;
-    host.prepend(li);
-    input.focus();
-    const cancel = () => li.remove();
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') cancel();
-    });
-    input.addEventListener('blur', () => {
-      if (!input.value.trim()) setTimeout(cancel, 150);
-    });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = input.value.trim();
-      if (!name) return cancel();
-      if (/[\\/]/.test(name)) {
-        msg.textContent = 'Escribe solo el nombre, sin barras.';
-        msg.hidden = false;
-        return;
-      }
-      input.disabled = true;
-      const path = parent ? `${parent}/${name}` : name;
-      try {
-        const res = await fetch(`/api/projects/${this.id}/folders`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.message || `Error ${res.status}`);
-        open.add(openKey(this.id, keyOf(body.folder.path)));
-        saveOpen();
-        await this.load();
-        this.list.querySelector(`[data-path="${CSS.escape(body.folder.path)}"] .tree-name`)?.focus();
-        document.dispatchEvent(new CustomEvent('3dvault:folders', { detail: { project: this.id } }));
-      } catch (err) {
-        msg.textContent = err.message;
-        msg.hidden = false;
-        input.disabled = false;
-        input.focus();
-      }
-    });
-  }
-
   // afterChange vuelve a cargar el árbol y, si la página muestra este proyecto,
   // también la página: una carpeta renombrada cambia sus rutas.
   async afterChange() {
@@ -267,9 +210,14 @@ document.querySelector('.sidebar')?.addEventListener('click', async (e) => {
   if (!tree) return;
   e.preventDefault();
   e.stopPropagation();
-  if (add) return tree.newFolder(add.dataset.newFolder);
   try {
-    const done = ren ? await renameFolder(tree.id, ren.dataset.renameFolder) : await deleteFolder(tree.id, del.dataset.deleteFolder);
+    if (add) {
+      // El diálogo avisa con 3dvault:folders y el árbol se recarga solo.
+      await newFolder(tree.id, add.dataset.newFolder);
+      return;
+    }
+    const target = ren || del;
+    const done = await busy(target, () => (ren ? renameFolder(tree.id, ren.dataset.renameFolder) : deleteFolder(tree.id, del.dataset.deleteFolder)));
     if (done) await tree.afterChange();
   } catch (err) {
     toast(err.message, 'error');
@@ -281,7 +229,7 @@ document.querySelector('.sidebar')?.addEventListener('click', async (e) => {
 const refresh = (minAge) => {
   if (document.hidden) return;
   for (const tree of trees.values()) {
-    if (tree.expanded && tree.root && Date.now() - tree.loadedAt > minAge && !tree.list.querySelector('.tree-new')) tree.load();
+    if (tree.expanded && tree.root && Date.now() - tree.loadedAt > minAge ) tree.load();
   }
 };
 document.addEventListener('visibilitychange', () => refresh(5000));

@@ -45,7 +45,7 @@ build-measure:
 
 # SHA-256 y subida a Drive de la web. Requiere Node.
 test-web:
-	node --test web/core_test.mjs
+	node --test web/core_test.mjs web/commands_test.mjs
 
 # Complemento de Blender. PY necesita numpy; la prueba dentro de Blender, además,
 # el módulo bpy (pip install bpy, Python 3.13).

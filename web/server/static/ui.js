@@ -98,14 +98,18 @@ try {
 // Formularios: data-confirm pregunta antes de enviar, y el botón queda ocupado
 // hasta que llega la página siguiente, para que nadie haga clic dos veces sin
 // saber si funcionó. Los formularios que maneja su propio JS ya cancelan el envío.
+// El botón puede llevar su propio data-confirm y formmethod.
 document.addEventListener('submit', async (e) => {
   const form = e.target;
-  if (e.defaultPrevented || form.method !== 'post' || form.hasAttribute('hx-post')) return;
   const button = e.submitter;
-  if (form.dataset.confirm && !form.dataset.confirmed) {
+  if (button?.hasAttribute('data-zip')) toast('Preparando el .zip: la descarga empieza en unos segundos.', 'info');
+  const method = (button?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
+  if (e.defaultPrevented || method !== 'post' || form.hasAttribute('hx-post')) return;
+  const confirm = button?.dataset.confirm || form.dataset.confirm;
+  if (confirm && !form.dataset.confirmed) {
     e.preventDefault();
     const danger = button?.classList.contains('danger') || 'danger' in form.dataset;
-    if (await ask(form.dataset.confirm, { ok: button?.textContent.trim() || 'Sí, seguir', danger })) {
+    if (await ask(confirm, { ok: button?.textContent.trim() || 'Sí, seguir', danger })) {
       form.dataset.confirmed = '1';
       form.requestSubmit(button);
     }
@@ -119,6 +123,36 @@ document.addEventListener('submit', async (e) => {
   form.dataset.busy = '1';
   button?.classList.add('busy');
   button?.setAttribute('aria-busy', 'true');
+});
+
+// Selección múltiple: en un form[data-bulk], la casilla data-bulk-all marca o
+// desmarca todas (y queda a medias si hay algunas), y los botones data-bulk-action
+// solo se activan con algo marcado. Delegado: sigue andando tras un cambio de htmx.
+function syncBulk(form) {
+  const boxes = [...form.querySelectorAll('input[name=ids]')];
+  const n = boxes.filter((b) => b.checked).length;
+  const all = form.querySelector('[data-bulk-all]');
+  if (all) {
+    all.checked = n > 0 && n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+  }
+  form.querySelectorAll('[data-bulk-action]').forEach((b) => { b.disabled = n === 0; });
+  const label = form.querySelector('[data-bulk-count]');
+  if (label) label.textContent = n ? `${n} ${n === 1 ? 'marcado' : 'marcados'}` : label.dataset.none;
+}
+document.addEventListener('change', (e) => {
+  const form = e.target.closest?.('form[data-bulk]');
+  if (!form) return;
+  if (e.target.matches('[data-bulk-all]')) {
+    form.querySelectorAll('input[name=ids]').forEach((b) => { b.checked = e.target.checked; });
+  }
+  syncBulk(form);
+});
+const initBulk = () => document.querySelectorAll('form[data-bulk]').forEach(syncBulk);
+initBulk();
+document.addEventListener('htmx:afterSettle', initBulk);
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('a[href*="download.zip"]')) toast('Preparando el .zip: la descarga empieza en unos segundos.', 'info');
 });
 
 // Un <select data-autosubmit> envía su formulario al cambiar; data-print imprime.

@@ -60,6 +60,7 @@ func (s *Server) apiRoutes(r chi.Router) {
 			r.Get("/notices", s.apiNotices)
 			r.Post("/notices/seen", s.apiNoticesSeen)
 			r.Get("/people", s.apiPeople)
+			r.Get("/search", s.apiSearch)
 			r.Get("/desktop", s.apiDesktopApp)
 			r.Get("/setup", s.apiSetup)
 			r.Post("/setup/entendido", s.apiSetupAck)

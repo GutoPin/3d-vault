@@ -129,7 +129,7 @@ export async function deleteFolder(project, path) {
   path = path.replace(/\/+$/, '');
   const info = await call('GET', `/api/projects/${project}/folders/info?path=${encodeURIComponent(path)}`);
   const body = info.files
-    ? [el('p', {}, `${info.files === 1 ? 'Se mandará 1 archivo' : `Se mandarán ${info.files} archivos`} (${fmtBytes(info.bytes)}) a la `, el('a', { href: `/projects/${project}/papelera` }, 'Papelera del proyecto'), '. Desde ahí se pueden recuperar con todo su historial. Mi repositorio 3D los quita de cada PC, salvo los que tengan cambios sin subir.')]
+    ? [el('p', {}, `${info.files === 1 ? 'Se mandará 1 archivo' : `Se mandarán ${info.files} archivos`} (${fmtBytes(info.bytes)}) a la `, el('a', { href: `/projects/${project}/papelera` }, 'Papelera del proyecto'), '. Desde ahí se pueden recuperar con todo su historial. La app los quita de cada PC, salvo los que tengan cambios sin subir.')]
     : [el('p', {}, 'La carpeta está vacía. Se quita de la web y de cada PC.')];
   const done = await dialog({
     title: `Borrar ${nameOf(path)}`,
@@ -143,4 +143,17 @@ export async function deleteFolder(project, path) {
   });
   if (done) changed(project);
   return done;
+}
+
+// busy deja el botón con su spinner mientras fn trabaja: renombrar y borrar
+// consultan la carpeta antes de abrir el diálogo.
+export async function busy(button, fn) {
+  button.classList.add('busy');
+  button.setAttribute('aria-busy', 'true');
+  try {
+    return await fn();
+  } finally {
+    button.classList.remove('busy');
+    button.removeAttribute('aria-busy');
+  }
 }

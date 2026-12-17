@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,14 +42,19 @@ func (s *Server) webProjectZip(w http.ResponseWriter, r *http.Request) {
 	if prefix != "" {
 		prefix += "/"
 	}
+	// ids: solo los archivos marcados en la tabla.
+	marked := map[string]bool{}
+	for _, id := range r.URL.Query()["ids"] {
+		marked[id] = true
+	}
 	var assets []vault.Asset
 	for _, a := range snap.Assets {
-		if strings.HasPrefix(a.Path, prefix) {
+		if strings.HasPrefix(a.Path, prefix) && (len(marked) == 0 || marked[strconv.FormatInt(a.ID, 10)]) {
 			assets = append(assets, a)
 		}
 	}
 	if len(assets) == 0 {
-		s.webFail(w, r, &rules.Error{Code: rules.CodeNotFound, Message: "No hay archivos que descargar en esa carpeta."})
+		s.webFail(w, r, &rules.Error{Code: rules.CodeNotFound, Message: "No hay archivos que descargar ahí."})
 		return
 	}
 

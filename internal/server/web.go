@@ -308,6 +308,8 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/projects/{id}/plan", s.webPlanProject)
 		r.Post("/projects/{id}/recuperar", s.webRestoreProject)
 		r.Post("/projects/{id}/papelera/{asset}/recuperar", s.webUndelete)
+		r.Post("/projects/{id}/archivos/borrar", s.webDeleteAssets)
+		r.Post("/projects/{id}/papelera/recuperar", s.webUndeleteAssets)
 		r.Get("/assets/{id}/with-links.zip", s.webLinkedZip)
 		r.Get("/assets/{id}", s.webAsset)
 		r.Post("/assets/{id}/lock", s.webLock)

@@ -75,25 +75,31 @@
 
   <div class="toolbar">
     <form method="get" action="/projects/{{.Data.Project.ID}}" role="search"
-          hx-get="/projects/{{.Data.Project.ID}}" hx-trigger="input changed delay:250ms from:#q" hx-target="#asset-table" hx-select="#asset-table" hx-swap="outerHTML" hx-push-url="true">
+          hx-get="/projects/{{.Data.Project.ID}}" hx-trigger="input changed delay:250ms from:#q" hx-target="#asset-table" hx-select="#asset-table" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#q-busy">
       {{if .Data.State}}<input type="hidden" name="estado" value="{{.Data.State}}">{{end}}
       <input class="input" id="q" type="search" name="q" value="{{.Data.Query}}" placeholder="Buscar por nombre o carpeta" aria-label="Buscar archivo">
+      <span class="search-busy" id="q-busy" aria-hidden="true"></span>
     </form>
   </div>
 
   <div id="asset-table">
-    <div class="panel table-panel">
+    <form class="panel table-panel" method="get" action="/projects/{{.Data.Project.ID}}/download.zip" data-bulk>
       {{if .Data.Rows}}
+      <div class="bulk-bar">
+        <span class="sub" data-bulk-count role="status" data-none="Marca archivos para bajarlos en un .zip o moverlos a la papelera.">Marca archivos para bajarlos en un .zip o moverlos a la papelera.</span>
+        <button class="btn" type="submit" data-bulk-action data-zip>{{icon "download"}}Descargar .zip</button>
+        <button class="btn danger" type="submit" formmethod="post" formaction="/projects/{{.Data.Project.ID}}/archivos/borrar" data-bulk-action data-confirm="¿Mover los archivos marcados a la papelera? Se quitan de la carpeta de cada PC y se recuperan desde la Papelera. Los bloqueados por otra persona no se tocan.">Mover a la papelera</button>
+      </div>
       <div class="table-wrap">
         <table class="stack-table tree-table">
-          <thead><tr><th>Archivo</th><th class="n col-version" data-tip="Cuántas veces se ha subido. La más alta es la actual.">Versión</th><th class="n col-size">Tamaño</th><th class="col-lock" data-tip="Quién lo está editando. Si está bloqueado, nadie más puede subir encima.">Bloqueo</th><th class="n col-date" data-tip="Cuándo y quién subió la última versión. En una carpeta, lo último que se subió dentro.">Última subida</th></tr></thead>
+          <thead><tr><th><label class="check-all"><input type="checkbox" data-bulk-all aria-label="Marcar todos los archivos"> Archivo</label></th><th class="n col-version" data-tip="Cuántas veces se ha subido. La más alta es la actual.">Versión</th><th class="n col-size">Tamaño</th><th class="col-lock" data-tip="Quién lo está editando. Si está bloqueado, nadie más puede subir encima.">Bloqueo</th><th class="n col-date" data-tip="Cuándo y quién subió la última versión. En una carpeta, lo último que se subió dentro.">Última subida</th></tr></thead>
           <tbody>
           {{range .Data.Rows}}
             {{if .Folder}}
             <tr class="folder"><td colspan="4"><span class="tree-cell d{{.Depth}}"><span>{{.Name}}/</span> <a class="text-action folder-zip{{if .Notes}} has-notes{{end}}" href="{{notesHref $.Data.Project.ID (slice .Prefix 0 (sub (len .Prefix) 1))}}" aria-label="Notas de la carpeta {{.Name}}">{{if .Notes}}{{plural .Notes "nota" "notas"}}{{else}}Notas{{end}}</a> {{if not .Empty}}<a class="text-action folder-zip" href="/projects/{{$.Data.Project.ID}}/download.zip?prefix={{.Prefix}}" aria-label="Descargar la carpeta {{.Name}} (.zip)">Descargar .zip</a>{{end}} <button class="text-action folder-zip" type="button" data-upload-here="{{.Prefix}}" aria-label="Agregar archivos a la carpeta {{.Name}}">Agregar aquí</button> <button class="text-action folder-zip" type="button" data-page-new-folder="{{.Prefix}}" aria-label="Nueva carpeta dentro de {{.Name}}">Nueva carpeta</button> <button class="text-action folder-zip" type="button" data-rename-folder="{{.Prefix}}" aria-label="Cambiar el nombre de la carpeta {{.Name}}">Renombrar</button> <button class="text-action folder-zip" type="button" data-delete-folder="{{.Prefix}}" aria-label="Borrar la carpeta {{.Name}}">Borrar</button>{{if .Empty}} <span class="pill">Vacía</span>{{end}}</span></td><td class="n col-date" data-label="Modificada:">{{if not .Updated.IsZero}}{{when .Updated}}<span class="sub">{{.UpdatedBy}}</span>{{end}}</td></tr>
             {{else}}
             <tr>
-              <td><span class="tree-cell d{{.Depth}}"><a class="name" href="/assets/{{.Asset.ID}}">{{.Name}}</a>{{if .Notes}}<a class="pill link-mark note-mark" href="{{notesHref $.Data.Project.ID .Asset.Path}}" data-tip="Ver las notas de este archivo">{{plural .Notes "nota" "notas"}}</a>{{end}}{{with .Links}}{{if .Broken}}<span class="pill warn link-mark" data-tip="Usa archivos que en otras PCs no se encontrarán">{{plural .Broken "enlace roto" "enlaces rotos"}}</span>{{end}}{{if .UsedBy}}<span class="pill link-mark" data-tip="Otros .blend enlazan este archivo">Lo usan {{.UsedBy}}</span>{{end}}{{end}}{{range .Pending}}<span class="pill git link-mark {{.Class}}" data-tip="{{.Who}}: {{.Hint}}"><span class="git-mark" aria-hidden="true">{{.Mark}}</span>{{.Label}} por {{.Who}}</span>{{end}}</span></td>
+              <td><span class="tree-cell d{{.Depth}}"><input type="checkbox" name="ids" value="{{.Asset.ID}}" aria-label="Marcar {{.Asset.Path}}"><a class="name" href="/assets/{{.Asset.ID}}">{{.Name}}</a>{{if .Notes}}<a class="pill link-mark note-mark" href="{{notesHref $.Data.Project.ID .Asset.Path}}" data-tip="Ver las notas de este archivo">{{plural .Notes "nota" "notas"}}</a>{{end}}{{with .Links}}{{if .Broken}}<span class="pill warn link-mark" data-tip="Usa archivos que en otras PCs no se encontrarán">{{plural .Broken "enlace roto" "enlaces rotos"}}</span>{{end}}{{if .UsedBy}}<span class="pill link-mark" data-tip="Otros .blend enlazan este archivo">Lo usan {{.UsedBy}}</span>{{end}}{{end}}{{range .Pending}}<span class="pill git link-mark {{.Class}}" data-tip="{{.Who}}: {{.Hint}}"><span class="git-mark" aria-hidden="true">{{.Mark}}</span>{{.Label}} por {{.Who}}</span>{{end}}</span></td>
               <td class="n" data-label="Versión:">v{{.Asset.HeadVersion}}</td>
               <td class="n" data-label="Tamaño:">{{formatBytes .Asset.SizeBytes}}</td>
               <td>{{template "lock-mark" .Asset.Lock}}</td>
@@ -107,7 +113,7 @@
       {{else}}
       <p class="empty">{{.Data.EmptyMessage}}</p>
       {{end}}
-    </div>
+    </form>
   </div>
 </div>
 

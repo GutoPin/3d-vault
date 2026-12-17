@@ -199,6 +199,9 @@ func (s *Service) SearchAssets(ctx context.Context, text string, limit int) ([]A
 	return found, nil
 }
 
+// SearchKey pliega mayúsculas y quita los acentos, para buscar sin que importen.
+func SearchKey(s string) string { return searchKey(s) }
+
 // searchKey pliega mayúsculas y quita los acentos (las marcas que deja NFD).
 func searchKey(s string) string {
 	out, _, err := transform.String(transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC), rules.FoldKey(s))
