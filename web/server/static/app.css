@@ -158,6 +158,7 @@ td .sub { display: block; font-size: var(--fs-small); color: var(--muted); }
 .upload-plan { margin: 0; padding-left: 18px; }
 .upload-plan li { margin: 2px 0; }
 .input, select.input { height: 38px; padding: 0 12px; border: 1px solid var(--control); border-radius: var(--radius-control); background: var(--surface); }
+.input.compact { height: 32px; padding: 0 8px; width: 100%; max-width: 220px; }
 .input::placeholder { color: var(--faint); }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: var(--gap); }
 .tabs a { position: relative; padding: 10px 0; color: var(--muted); transition: color var(--t-hover) ease; }

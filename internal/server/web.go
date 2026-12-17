@@ -53,6 +53,10 @@ func loadPages() (*pageSet, error) {
 		"notesHref":     notesHref,
 		"appVersion":    func() string { return appVersion },
 		"sub":           func(a, b int) int { return a - b },
+		// roleTone es el color del rol: admin violeta, desarrollador azul.
+		"roleTone": func(role string) string {
+			return map[string]string{vault.RoleAdmin: "wait", vault.RoleDeveloper: "info"}[role]
+		},
 		"dict": func(kv ...any) map[string]any {
 			m := make(map[string]any, len(kv)/2)
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -263,6 +267,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/descargar", s.webDesktopApp)
 		r.Get("/account", s.webAccount)
 		r.Post("/account/password", s.webChangePassword)
+		r.Post("/account/perfil", s.webUpdateProfile)
 		r.Post("/account/tokens/{id}/revoke", s.webRevokeToken)
 		r.Get("/activity", s.webActivity)
 		r.Get("/avisos", s.webNotices)
@@ -303,6 +308,7 @@ func (s *Server) webRoutes(r chi.Router) {
 			r.Get("/admin/users", s.webUsers)
 			r.Post("/admin/users", s.webCreateUser)
 			r.Post("/admin/users/{id}/active", s.webSetActive)
+			r.Post("/admin/users/{id}", s.webUpdateUser)
 			r.Post("/admin/users/password", s.webSetPassword)
 			r.Get("/admin/storage", s.webStorage)
 			r.Get("/admin/locks", s.webLocks)
@@ -348,7 +354,7 @@ func parseForm(w http.ResponseWriter, r *http.Request) error {
 
 func webActor(r *http.Request) rules.Actor {
 	user, _ := currentUser(r)
-	return rules.Actor{UserID: user.ID, IsAdmin: user.IsAdmin, ClientID: webClientID, ClientName: webClientName}
+	return rules.Actor{UserID: user.ID, IsAdmin: user.IsAdmin, CanAssign: user.CanAssign(), ClientID: webClientID, ClientName: webClientName}
 }
 
 // webSync es la página "Mi repositorio 3D": la sincronización la hace el navegador
@@ -896,7 +902,16 @@ type usersData struct {
 	Users           []vault.User
 	FormUsername    string
 	FormDisplayName string
-	FormAdmin       bool
+	FormRole        string
+	Roles           []roleOption
+}
+
+type roleOption struct{ Value, Label string }
+
+var roleOptions = []roleOption{
+	{vault.RoleModeler, vault.RoleLabel(vault.RoleModeler)},
+	{vault.RoleDeveloper, vault.RoleLabel(vault.RoleDeveloper)},
+	{vault.RoleAdmin, vault.RoleLabel(vault.RoleAdmin)},
 }
 
 func (s *Server) webUsers(w http.ResponseWriter, r *http.Request) {
@@ -910,6 +925,7 @@ func (s *Server) renderUsers(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 	data.Users = users
+	data.Roles = roleOptions
 	active, admins := 0, 0
 	for _, u := range users {
 		if u.IsActive {
@@ -948,10 +964,10 @@ func (s *Server) webCreateUser(w http.ResponseWriter, r *http.Request) {
 		Username:    r.PostForm.Get("username"),
 		DisplayName: r.PostForm.Get("display_name"),
 		Password:    r.PostForm.Get("password"),
-		IsAdmin:     r.PostForm.Get("is_admin") == "1",
+		Role:        r.PostForm.Get("role"),
 	}
 	// La contraseña no se devuelve al formulario.
-	keep := usersData{FormUsername: in.Username, FormDisplayName: in.DisplayName, FormAdmin: in.IsAdmin}
+	keep := usersData{FormUsername: in.Username, FormDisplayName: in.DisplayName, FormRole: in.Role}
 	s.userAction(w, r, keep, "Usuario creado.", func() error {
 		_, err := s.svc.CreateUser(r.Context(), user.ID, in)
 		return err
@@ -971,6 +987,22 @@ func (s *Server) webSetActive(w http.ResponseWriter, r *http.Request) {
 	user, _ := currentUser(r)
 	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
 		return s.svc.SetActive(r.Context(), user.ID, id, r.PostForm.Get("active") == "1")
+	})
+}
+
+func (s *Server) webUpdateUser(w http.ResponseWriter, r *http.Request) {
+	if err := parseForm(w, r); err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	id, err := pathID(r, "id")
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	user, _ := currentUser(r)
+	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
+		return s.svc.UpdateUser(r.Context(), user.ID, id, r.PostForm.Get("display_name"), r.PostForm.Get("role"))
 	})
 }
 

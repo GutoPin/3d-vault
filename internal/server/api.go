@@ -151,7 +151,7 @@ func clientActor(r *http.Request) (rules.Actor, error) {
 	if !ok {
 		return rules.Actor{}, errors.New("petición sin usuario")
 	}
-	actor := rules.Actor{UserID: user.ID, IsAdmin: user.IsAdmin}
+	actor := user.Actor()
 
 	clientID := r.Header.Get("X-Client-Id")
 	if clientID == "" {

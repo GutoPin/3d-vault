@@ -79,7 +79,7 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) newActor(username, display string, admin bool, clientID, clientName string) rules.Actor {
 	e.t.Helper()
-	u, err := e.svc.CreateUser(e.ctx, 0, NewUserInput{Username: username, DisplayName: display, Password: "contraseña-larga", IsAdmin: admin})
+	u, err := e.svc.CreateUser(e.ctx, 0, NewUserInput{Username: username, DisplayName: display, Password: "contraseña-larga", Role: map[bool]string{true: RoleAdmin}[admin]})
 	if err != nil {
 		e.t.Fatalf("CreateUser: %v", err)
 	}

@@ -332,3 +332,52 @@ func TestFoldersMigrationKeepsEventSeq(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// La migración de roles convierte a los administradores sin tocar a los demás.
+func TestMigrationKeepsAdmins(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "vault.db")
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := openPool(path, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migrations[:10] {
+		if _, err := pool.ExecContext(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.ExecContext(ctx, `PRAGMA user_version = 10;
+		INSERT INTO users(username, display_name, password_hash, is_admin, created_at) VALUES ('jefe', 'Jefe', 'x', 1, 0), ('ana', 'Ana', 'x', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+
+	d, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	got := map[string]string{}
+	err = d.ReadTx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT username, role FROM users`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var u, r string
+			if err := rows.Scan(&u, &r); err != nil {
+				return err
+			}
+			got[u] = r
+		}
+		return rows.Err()
+	})
+	if err != nil || got["jefe"] != "admin" || got["ana"] != "modelador" {
+		t.Fatalf("roles: %v %v", got, err)
+	}
+}

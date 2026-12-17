@@ -9,15 +9,18 @@
 <div class="panel table-panel">
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Teléfono</th><th>Estado</th><th></th></tr></thead>
       <tbody>
+      {{$roles := .Data.Roles}}
       {{range .Data.Users}}
         <tr>
-          <td><span class="name">{{.DisplayName}}</span></td>
+          <td><input class="input compact" form="u{{.ID}}" name="display_name" value="{{.DisplayName}}" maxlength="100" aria-label="Nombre visible de {{.Username}}"></td>
           <td>{{.Username}}</td>
-          <td>{{if .IsAdmin}}Administrador{{else}}Modelador{{end}}</td>
+          <td data-label="Rol:"><select class="input compact" form="u{{.ID}}" name="role" aria-label="Rol de {{.Username}}">{{$role := .Role}}{{range $roles}}<option value="{{.Value}}"{{if eq .Value $role}} selected{{end}}>{{.Label}}</option>{{end}}</select></td>
+          <td data-label="Teléfono:">{{with .Phone}}{{.}}{{else}}<span class="free">—</span>{{end}}</td>
           <td>{{if .IsActive}}<span class="pill pos">Activo</span>{{else}}<span class="pill">Desactivado</span>{{end}}</td>
           <td class="row-actions">
+            <form id="u{{.ID}}" method="post" action="/admin/users/{{.ID}}"><button class="text-action" type="submit">Guardar</button></form>
             <form method="post" action="/admin/users/{{.ID}}/active"{{if .IsActive}} data-confirm="{{.DisplayName}} no podrá entrar hasta que la vuelvas a activar. ¿Desactivar?"{{end}}>
               <input type="hidden" name="active" value="{{if .IsActive}}0{{else}}1{{end}}">
               <button class="text-action" type="submit">{{if .IsActive}}Desactivar{{else}}Activar{{end}}</button>
@@ -49,7 +52,11 @@
       <input class="input" id="password" name="password" type="password" required autocomplete="new-password" aria-describedby="password-hint">
       <span class="hint" id="password-hint">Sin mínimo de caracteres.</span>
     </div>
-    <label class="check wide"><input type="checkbox" name="is_admin" value="1"{{if .Data.FormAdmin}} checked{{end}}>Es administrador</label>
+    <div class="field wide">
+      <label for="role">Rol</label>
+      <select class="input" id="role" name="role" aria-describedby="role-hint">{{$sel := .Data.FormRole}}{{range .Data.Roles}}<option value="{{.Value}}"{{if eq .Value $sel}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <span class="hint" id="role-hint">Todos suben y bajan archivos. Desarrollador y Administrador además asignan solicitudes; solo el Administrador ve el panel y administra.</span>
+    </div>
     <div class="wide form-foot"><button class="btn primary" type="submit">Crear cuenta</button></div>
   </form>
 </section>

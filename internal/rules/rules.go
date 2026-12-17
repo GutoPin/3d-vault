@@ -58,8 +58,10 @@ type Lock struct {
 
 // Actor es quien realiza una acción.
 type Actor struct {
-	UserID     int64
-	IsAdmin    bool
+	UserID  int64
+	IsAdmin bool
+	// CanAssign: puede crear y asignar solicitudes (admin y desarrollador).
+	CanAssign  bool
 	ClientID   string
 	ClientName string
 }

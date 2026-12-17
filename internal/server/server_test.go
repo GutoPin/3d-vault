@@ -107,7 +107,7 @@ func newEnv(t *testing.T, options ...envOption) *env {
 
 func (e *env) newUser(username, display string, admin bool) vault.User {
 	e.t.Helper()
-	u, err := e.svc.CreateUser(e.ctx, 0, vault.NewUserInput{Username: username, DisplayName: display, Password: testPassword, IsAdmin: admin})
+	u, err := e.svc.CreateUser(e.ctx, 0, vault.NewUserInput{Username: username, DisplayName: display, Password: testPassword, Role: map[bool]string{true: vault.RoleAdmin}[admin]})
 	if err != nil {
 		e.t.Fatalf("CreateUser: %v", err)
 	}

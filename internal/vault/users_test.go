@@ -153,3 +153,27 @@ func TestChangingPasswordRevokesTokens(t *testing.T) {
 	}
 	wantRule(t, e.svc.SetPassword(e.ctx, e.admin.UserID, 999, "otra-contraseña-larga"), rules.CodeNotFound)
 }
+
+// El rol y el perfil se cambian, pero siempre queda un administrador y el
+// teléfono queda solo con dígitos.
+func TestRolesAndProfile(t *testing.T) {
+	e := newEnv(t)
+	boss := e.admin.UserID
+	ana := e.newActor("rosa", "Rosa", false, "pc-rosa", "PC de Rosa").UserID
+
+	wantRule(t, e.svc.UpdateUser(e.ctx, boss, boss, "Jefa", RoleModeler), rules.CodeLastAdmin)
+	if err := e.svc.UpdateUser(e.ctx, boss, ana, "Ana Pérez", RoleDeveloper); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := e.svc.GetUser(e.ctx, ana)
+	if got.Role != RoleDeveloper || !got.CanAssign() || got.IsAdmin || got.DisplayName != "Ana Pérez" {
+		t.Fatalf("ana: %+v", got)
+	}
+
+	_, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "12ab")
+	wantRule(t, err, rules.CodeInvalidInput)
+	u, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "+51 (987) 654-321")
+	if err != nil || u.Phone != "+51987654321" {
+		t.Fatalf("perfil: %+v %v", u, err)
+	}
+}

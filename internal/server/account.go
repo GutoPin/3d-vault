@@ -70,6 +70,25 @@ func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, status in
 	s.render(w, r, status, "account", pageData{Title: "Mi cuenta", Active: "account", Error: errorMessage, Data: data})
 }
 
+func (s *Server) webUpdateProfile(w http.ResponseWriter, r *http.Request) {
+	if err := parseForm(w, r); err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	user, _ := currentUser(r)
+	if _, err := s.svc.UpdateProfile(r.Context(), user.ID, r.PostForm.Get("display_name"), r.PostForm.Get("phone")); err != nil {
+		var ruleErr *rules.Error
+		if errors.As(err, &ruleErr) {
+			s.renderAccount(w, r, statusForCode(ruleErr.Code), ruleErr.Message)
+			return
+		}
+		s.webFail(w, r, err)
+		return
+	}
+	s.flash(w, "Perfil guardado.")
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
 // webChangePassword cambia la contraseña propia. Comprobar la actual pasa por el
 // mismo límite de intentos que el login. Cambiarla cierra las sesiones y revoca
 // los tokens, así que se emite una cookie nueva para seguir dentro.

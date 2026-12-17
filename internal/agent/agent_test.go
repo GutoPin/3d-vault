@@ -62,7 +62,7 @@ func newServer(t *testing.T, options ...func(*server.Config)) *testServer {
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	admin, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: "juan", DisplayName: "Juan", Password: password, IsAdmin: true})
+	admin, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: "juan", DisplayName: "Juan", Password: password, Role: vault.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}

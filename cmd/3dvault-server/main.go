@@ -393,7 +393,7 @@ func createAdmin(ctx context.Context, args []string) error {
 	defer database.Close()
 
 	svc := vault.New(vault.Config{DB: database, Hub: events.NewHub(), Argon: auth.DefaultParams})
-	user, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: *username, DisplayName: *display, Password: password, IsAdmin: true})
+	user, err := svc.CreateUser(ctx, 0, vault.NewUserInput{Username: *username, DisplayName: *display, Password: password, Role: vault.RoleAdmin})
 	if err != nil {
 		return err
 	}

@@ -3,9 +3,28 @@
 <div class="title-row">
   <div>
     <h1>Mi cuenta</h1>
-    <p class="sub">{{.User.DisplayName}}, usuario {{.User.Username}}.</p>
+    <p class="sub">Usuario {{.User.Username}} · <span class="pill {{roleTone .User.Role}}">{{.User.RoleLabel}}</span></p>
   </div>
 </div>
+
+<section class="settings-row" id="perfil">
+  <div>
+    <h2>Perfil</h2>
+    <p>Tu nombre es el que ven los demás en bloqueos, versiones y solicitudes. El teléfono se usará para avisarte por WhatsApp cuando te asignen algo.</p>
+  </div>
+  <form class="panel form-grid" method="post" action="/account/perfil">
+    <div class="field">
+      <label for="profile-name">Nombre visible</label>
+      <input class="input" id="profile-name" name="display_name" maxlength="100" value="{{.User.DisplayName}}" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="profile-phone">Teléfono</label>
+      <input class="input" id="profile-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{.User.Phone}}" placeholder="+51 987 654 321" aria-describedby="phone-hint">
+      <span class="hint" id="phone-hint">Con código de país. Déjalo vacío si no quieres avisos.</span>
+    </div>
+    <div class="wide form-foot"><button class="btn primary" type="submit">Guardar perfil</button></div>
+  </form>
+</section>
 
 
 <div class="ledger-head">
