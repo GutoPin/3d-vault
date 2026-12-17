@@ -323,6 +323,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAdmin)
 			r.Get("/panel", s.webPanel)
+			r.Post("/panel/jornada", s.webSetWorkday)
 			r.Get("/admin/users", s.webUsers)
 			r.Post("/admin/users", s.webCreateUser)
 			r.Post("/admin/users/{id}/active", s.webSetActive)

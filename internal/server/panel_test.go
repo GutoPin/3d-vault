@@ -22,7 +22,16 @@ func TestPanel(t *testing.T) {
 	jefa := e.newBrowser()
 	jefa.login("jefa")
 	resp, body = jefa.get("/panel")
-	wantPage(t, resp, body, http.StatusOK, "Horas del equipo", "Mina Norte", "Sin solicitudes", "modelos/pala.blend", "Ver como tabla", "<svg")
+	wantPage(t, resp, body, http.StatusOK, "Horas del equipo", "Mina Norte", "Sin solicitudes", "modelos/pala.blend", "Ver como tabla", "<svg", `value="09:00"`)
+
+	resp, _ = jefa.post("/panel/jornada", url.Values{"dias": {"1", "2", "3", "4", "5", "6"}, "entrada": {"08:30"}, "salida": {"17:30"}}, nil)
+	wantStatus(t, resp, http.StatusSeeOther)
+	wd, err := e.svc.GetWorkday(e.ctx)
+	if err != nil || !wd.Days[6] || wd.Days[0] || wd.Start != 510 || wd.End != 1050 {
+		t.Fatalf("jornada: %+v %v", wd, err)
+	}
+	resp, body = ana.post("/panel/jornada", url.Values{"entrada": {"08:00"}, "salida": {"09:00"}}, nil)
+	wantPage(t, resp, body, http.StatusForbidden)
 }
 
 func TestProjectStatus(t *testing.T) {

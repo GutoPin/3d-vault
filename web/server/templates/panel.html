@@ -88,6 +88,18 @@
   </div>
   {{else}}<p class="empty">Nadie subió nada en las últimas semanas.</p>{{end}}
 </div>
+
+<div class="ledger-head" id="jornada"><h2>Jornada</h2></div>
+<form class="panel form-grid" method="post" action="/panel/jornada">
+  <fieldset class="field wide days">
+    <legend>Días que se trabaja</legend>
+    {{range $d.Workday}}<label class="day"><input type="checkbox" name="dias" value="{{.Value}}"{{if .On}} checked{{end}}> {{.Label}}</label>{{end}}
+  </fieldset>
+  <div class="field"><label for="entrada">Entrada</label><input class="input" id="entrada" name="entrada" type="time" required value="{{$d.Start}}"></div>
+  <div class="field"><label for="salida">Salida</label><input class="input" id="salida" name="salida" type="time" required value="{{$d.End}}"></div>
+  <p class="wide hint">Solo cuenta el tiempo con un archivo bloqueado dentro de la jornada: un bloqueo olvidado de noche o el fin de semana no suma. Cambiarla recalcula también las semanas pasadas.</p>
+  <div class="wide form-foot"><button class="btn" type="submit">Guardar jornada</button></div>
+</form>
 {{end}}
 
 {{define "column-chart"}}

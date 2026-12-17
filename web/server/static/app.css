@@ -774,3 +774,4 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
 .toolbar form[role=search] { position: relative; }
 .search-busy { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border: 2px solid var(--muted); border-right-color: transparent; border-radius: 50%; opacity: 0; transition: opacity 120ms; }
 .search-busy.htmx-request { opacity: 1; animation: spin 700ms linear infinite; }
+.days { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; } .days legend { padding: 0; margin-bottom: 6px; font-weight: 600; } .day { display: inline-flex; gap: 6px; align-items: center; }

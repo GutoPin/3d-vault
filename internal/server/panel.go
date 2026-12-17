@@ -1,12 +1,15 @@
 package server
 
 import (
+	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"sort"
 	"strconv"
 	"time"
 
+	"3d-vault/internal/rules"
 	"3d-vault/internal/vault"
 )
 
@@ -53,7 +56,15 @@ type personRow struct {
 	Last        time.Time
 }
 
+type workdayDay struct {
+	Value int
+	Label string
+	On    bool
+}
+
 type panelData struct {
+	Workday     []workdayDay
+	Start, End  string // «09:00»
 	KPIs        []kpiTile
 	Projects    []projectRow
 	People      []personRow
@@ -151,6 +162,11 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	workday, err := s.svc.GetWorkday(ctx)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
 
 	inRange := func(day string, from, to time.Time) bool {
 		return day >= from.Format(time.DateOnly) && day < to.Format(time.DateOnly)
@@ -200,7 +216,10 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	data := panelData{}
+	data := panelData{Start: clock(workday.Start), End: clock(workday.End)}
+	for _, d := range []int{1, 2, 3, 4, 5, 6, 0} {
+		data.Workday = append(data.Workday, workdayDay{Value: d, Label: weekdaysShort[d], On: workday.Days[d]})
+	}
 	spentByProject := map[int64]float64{}
 	for _, sl := range log {
 		spentByProject[sl.ProjectID] += sl.Minutes
@@ -363,4 +382,50 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		data.Recent = uploads
 	}
 	s.render(w, r, http.StatusOK, "panel", pageData{Title: "Panel", Active: "panel", Data: data})
+}
+
+func clock(minutes int) string {
+	return fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
+}
+
+func parseClock(raw string) (int, bool) {
+	t, err := time.Parse("15:04", raw)
+	if err != nil {
+		return 0, false
+	}
+	return t.Hour()*60 + t.Minute(), true
+}
+
+// webSetWorkday cambia la jornada con la que se cuentan las horas de todos.
+func (s *Server) webSetWorkday(w http.ResponseWriter, r *http.Request) {
+	if err := parseForm(w, r); err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	var wd vault.Workday
+	for _, v := range r.PostForm["dias"] {
+		if d, err := strconv.Atoi(v); err == nil && d >= 0 && d < 7 {
+			wd.Days[d] = true
+		}
+	}
+	start, ok1 := parseClock(r.PostForm.Get("entrada"))
+	end, ok2 := parseClock(r.PostForm.Get("salida"))
+	var err error
+	if !ok1 || !ok2 {
+		err = &rules.Error{Code: rules.CodeInvalidInput, Message: "Escribe la hora como 09:00."}
+	} else {
+		wd.Start, wd.End = start, end
+		err = s.svc.SetWorkday(r.Context(), webActor(r), wd)
+	}
+	if err != nil {
+		var re *rules.Error
+		if errors.As(err, &re) {
+			s.renderMessage(w, r, statusForCode(re.Code), "No se pudo guardar la jornada", re.Message)
+			return
+		}
+		s.webFail(w, r, err)
+		return
+	}
+	s.flash(w, "Jornada guardada. Las horas de todos se recalculan con ella, también las pasadas.")
+	http.Redirect(w, r, "/panel#jornada", http.StatusSeeOther)
 }
