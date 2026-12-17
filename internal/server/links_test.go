@@ -182,7 +182,7 @@ func TestWebDeleteProject(t *testing.T) {
 	base := "/projects/" + strconv.FormatInt(project.ID, 10)
 
 	resp, body := b.get(base)
-	wantPage(t, resp, body, http.StatusOK, `popovertarget="borrar-proyecto"`, base+"/borrar")
+	wantPage(t, resp, body, http.StatusOK, `data-danger data-confirm=`, base+"/borrar")
 	resp, body = b.post(base+"/borrar", nil, nil)
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("borrar = %d: %s", resp.StatusCode, body)

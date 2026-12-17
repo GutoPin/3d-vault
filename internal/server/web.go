@@ -413,7 +413,6 @@ type projectsData struct {
 	Summary         string
 	Projects        []vault.ProjectSummary
 	Deleted         []vault.Project
-	Restored        string
 	FormName        string
 	FormDescription string
 }
@@ -445,7 +444,6 @@ func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status i
 		}
 	}
 	summaries = data.Projects
-	data.Restored = r.URL.Query().Get("recuperado")
 
 	var files, locked int
 	var total int64
@@ -770,8 +768,6 @@ type assetData struct {
 	Preview     *preview
 	// Thumbs es la miniatura de cada versión del historial, por id de versión.
 	Thumbs map[int64]string
-	// Requested confirma que se pidió liberar el archivo.
-	Requested bool
 	// Links son los archivos que usa este .blend y los .blend que usan este archivo.
 	Links vault.AssetLinks
 	// CanRender muestra «Enviar a render»: es un .blend y la página está configurada.
@@ -816,7 +812,6 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 	data := assetData{
 		Links:       links,
 		CanRender:   s.renderCfg.URL != "" && strings.EqualFold(path.Ext(asset.Path), ".blend"),
-		Requested:   r.URL.Query().Get("pedido") == "1",
 		Project:     project,
 		Asset:       asset,
 		FileName:    path.Base(asset.Path),

@@ -2,26 +2,7 @@
 // Antes dice qué se manda y qué falta. Allí se eligen frames y máquinas: desde
 // aquí nunca se alquila nada.
 import { toast } from './ui.js';
-
-const fmtBytes = (n) => {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${i ? n.toFixed(n < 10 ? 1 : 0) : n} ${units[i]}`.replace('.', ',');
-};
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === false || v == null) continue;
-    node.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) node.append(c);
-  return node;
-}
+import { fmtBytes, el } from './lib.js';
 
 async function call(method, url) {
   const res = await fetch(url, { method });

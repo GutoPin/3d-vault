@@ -11,7 +11,7 @@
     <a class="btn" href="/solicitudes/nueva?proyecto={{.Data.Project.ID}}" data-tip="Pide un modelo a los modeladores">Nueva solicitud</a>
     <a class="btn" href="/activity?project={{.Data.Project.ID}}" data-tip="Historial de este proyecto: quién subió, bloqueó o borró qué">Actividad</a>
     <a class="btn" href="/projects/{{.Data.Project.ID}}/papelera" data-tip="Archivos borrados de este proyecto. Desde aquí se recuperan.">Papelera</a>
-    {{if not .Data.Project.Archived}}<button class="btn" type="button" popovertarget="borrar-proyecto" data-tip="Lo quita de la lista y de Mi repositorio 3D. Se puede recuperar.">Borrar proyecto</button>{{end}}
+    {{if not .Data.Project.Archived}}<form method="post" action="/projects/{{.Data.Project.ID}}/borrar" data-danger data-confirm="¿Borrar «{{.Data.Project.Name}}»? {{.Data.Summary}} Desaparece del menú y de la app en cada PC y nadie podrá cambiar sus archivos; las copias que ya están en las PCs no se tocan. Se recupera en Todos los proyectos → Proyectos borrados, salvo que el administrador lo vacíe para liberar espacio."><button class="btn" type="submit" data-tip="Lo quita de la lista y de la app. Se puede recuperar.">Borrar proyecto</button></form>{{end}}
     {{if .Data.HasFiles}}<a class="btn" href="/projects/{{.Data.Project.ID}}/download.zip" title="La última versión de cada archivo, con sus carpetas">Descargar todo (.zip)</a>{{end}}
   </div>
 </div>
@@ -24,17 +24,6 @@
 <div class="notice warn deleted-banner" role="status">
   <span>Este proyecto está borrado{{with .Data.Project.DeletedBy}} por {{.}}{{end}}{{with .Data.Project.DeletedAt}}, {{when .}}{{end}}. Puedes ver y descargar sus archivos, pero no cambiarlos.</span>
   <form method="post" action="/projects/{{.Data.Project.ID}}/recuperar"><button class="btn" type="submit">{{icon "rotate-ccw"}}Recuperar proyecto</button></form>
-</div>
-{{else}}
-<div class="panel confirm-pop" id="borrar-proyecto" popover>
-  <h2>¿Borrar «{{.Data.Project.Name}}»?</h2>
-  <p>{{.Data.Summary}}</p>
-  <p>Desaparece del menú y de Mi repositorio 3D en cada PC, y nadie podrá cambiar sus archivos. Las copias que ya están en las PCs no se tocan.</p>
-  <p>No se pierde nada: se puede recuperar en <strong>Todos los proyectos → Proyectos borrados</strong>, salvo que el administrador lo vacíe después para liberar espacio en Google Drive.</p>
-  <form class="form-foot" method="post" action="/projects/{{.Data.Project.ID}}/borrar">
-    <button class="btn ghost" type="button" popovertarget="borrar-proyecto" popovertargetaction="hide">Cancelar</button>
-    <button class="btn danger" type="submit">{{icon "trash-2"}}Borrar proyecto</button>
-  </form>
 </div>
 {{end}}
 

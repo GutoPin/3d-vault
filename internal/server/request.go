@@ -45,5 +45,6 @@ func (s *Server) webRequestUnlock(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/assets/"+strconv.FormatInt(id, 10)+"?pedido=1", http.StatusSeeOther)
+	s.flash(w, "Listo: quien lo tiene bloqueado recibirá un aviso de que necesitas este archivo.")
+	http.Redirect(w, r, "/assets/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 }

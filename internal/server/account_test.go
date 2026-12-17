@@ -34,12 +34,12 @@ func TestWebChangeOwnPassword(t *testing.T) {
 	wantStatus(t, e.do(apiCall{method: http.MethodGet, path: "/api/me", token: e.juanToken}), http.StatusOK)
 
 	resp, body = change(testPassword, "otra-contraseña-larga", "otra-contraseña-larga")
-	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/account?hecho=contrasena" {
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/account" {
 		t.Fatalf("cambiar = %d %s: %s", resp.StatusCode, resp.Header.Get("Location"), body)
 	}
 	// Sigue dentro en este navegador, y la página avisa de Blender.
-	resp, body = b.get("/account?hecho=contrasena")
-	wantPage(t, resp, body, http.StatusOK, "Contraseña cambiada", "Mi repositorio 3D")
+	resp, body = b.get("/account")
+	wantPage(t, resp, body, http.StatusOK, "Contraseña cambiada", "Ajustes → Blender")
 	// Las demás sesiones y los tokens dejan de valer.
 	if resp, _ := elsewhere.get("/account"); resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("la otra sesión debería terminar: %d", resp.StatusCode)

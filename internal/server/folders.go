@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 
 	"3d-vault/internal/rules"
@@ -118,9 +117,8 @@ func (s *Server) apiFolderInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 type trashData struct {
-	Project  vault.Project
-	Files    []vault.DeletedAsset
-	Restored string
+	Project vault.Project
+	Files   []vault.DeletedAsset
 }
 
 // webTrash es la papelera de un proyecto: lo borrado, para recuperarlo.
@@ -144,7 +142,7 @@ func (s *Server) renderTrash(w http.ResponseWriter, r *http.Request, status int,
 		s.webFail(w, r, err)
 		return
 	}
-	data := trashData{Project: project, Files: files, Restored: r.URL.Query().Get("recuperado")}
+	data := trashData{Project: project, Files: files}
 	s.render(w, r, status, "trash", pageData{Title: "Papelera de " + project.Name, ActiveProject: id, Error: errorMessage, Data: data})
 }
 
@@ -169,5 +167,6 @@ func (s *Server) webUndelete(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/projects/"+strconv.FormatInt(asset.ProjectID, 10)+"/papelera?recuperado="+url.QueryEscape(asset.Path), http.StatusSeeOther)
+	s.flash(w, "Recuperado: "+asset.Path+". La app lo bajará en cada PC.")
+	http.Redirect(w, r, "/projects/"+strconv.FormatInt(asset.ProjectID, 10)+"/papelera", http.StatusSeeOther)
 }

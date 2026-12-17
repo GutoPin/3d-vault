@@ -7,6 +7,7 @@
 import { toast } from './ui.js';
 
 import { deleteFolder, renameFolder } from './folder-actions.js';
+import { el } from './lib.js';
 
 const STORE = '3dvault-arbol';
 const REFRESH_MS = 30000;
@@ -50,18 +51,6 @@ const ICON = {
   trash: ['M3 4.5h10', 'M6.5 4.5V3h3v1.5', 'M4.5 4.5l.7 9h5.6l.7-9'],
   rename: ['M3 13l.6-2.6L10.5 3.5l2 2-6.9 6.9z', 'M9.5 4.5l2 2'],
 };
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === false || v == null) continue;
-    // La CSP no deja usar el atributo style; la profundidad va por CSSOM.
-    if (k === 'depth') node.style.setProperty('--d', v);
-    else node.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) node.append(c);
-  return node;
-}
 
 // buildTree arma las carpetas: las creadas a propósito y las que salen de las
 // rutas de los archivos.

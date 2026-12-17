@@ -6,46 +6,29 @@
 // un .blend (texturas, archivos enlazados) sigan funcionando en otras PCs. Lo que
 // ya existe recibe una versión nueva, si está libre o bloqueado por ti.
 import { Api, ignored, keyOf, pushFile } from './sync/engine.js';
+import { fmtBytes, count, el } from './lib.js';
+import { ask, toastAfterReload } from './ui.js';
 
 const form = document.getElementById('web-upload');
 
-function stored(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) || '';
-  } catch {
-    return '';
-  }
+// La web sube como la web: el bloqueo de la app de escritorio es de otra PC.
+const api = new Api('', '');
+
+// busy deja el botón ocupado (spinner) mientras se trabaja.
+function busy(button, on) {
+  button.disabled = on;
+  button.classList.toggle('busy', on);
+  button.toggleAttribute('aria-busy', on);
 }
 
-const fmtBytes = (n) => {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${i ? n.toFixed(n < 10 ? 1 : 0) : n} ${units[i]}`.replace('.', ',');
-};
-
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === false || v == null) continue;
-    node.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) node.append(c);
-  return node;
+// showProgress pone el texto y una barra en la línea de estado.
+function showProgress(status, text, pct) {
+  status.replaceChildren(text, el('progress', { max: 100, value: Math.min(100, Math.max(0, Math.round(pct))) }));
 }
 
 // ---------- ficha de un archivo: una versión nueva ----------
 
 function assetUpload(ds) {
-  // Si el bloqueo es de Mi repositorio 3D en este navegador, se sube como esa PC. Si no,
-  // como la web, igual que los botones Bloquear y Liberar de esta página.
-  const clientId = stored('3dvault-client-id');
-  const api = new Api(clientId && clientId === ds.lockClient ? clientId : '', stored('3dvault-client-name'));
   const status = form.querySelector('[data-status]');
   const button = form.querySelector('button[type=submit]');
 
@@ -53,23 +36,21 @@ function assetUpload(ds) {
     e.preventDefault();
     const [file] = form.elements.file.files;
     const comment = form.elements.comment.value.trim();
-    button.disabled = true;
+    busy(button, true);
     status.classList.remove('sync-error');
     try {
-      await pushFile(api, file, {
+      const { result } = await pushFile(api, file, {
         assetId: Number(ds.asset),
         baseVersion: Number(ds.base),
         comment,
-        progress: (action, done, total) => {
-          status.textContent = `${action} ${total ? Math.floor((100 * done) / total) : 100} %`;
-        },
+        progress: (action, done, total) => showProgress(status, `${action} ${fmtBytes(done)} de ${fmtBytes(total)}`, total ? (100 * done) / total : 100),
       });
-      status.textContent = 'Listo.';
+      toastAfterReload(result.no_changes ? 'No había cambios: el servidor ya tenía este archivo igual.' : 'Versión nueva subida.');
       location.reload();
     } catch (err) {
       status.textContent = err.message;
       status.classList.add('sync-error');
-      button.disabled = false;
+      busy(button, false);
     }
   });
 }
@@ -105,10 +86,6 @@ function projectUpload(ds) {
   const status = form.querySelector('[data-status]');
   const picked = form.querySelector('[data-picked]');
   const button = form.querySelector('button[type=submit]');
-  const myClient = stored('3dvault-client-id');
-  const clientName = stored('3dvault-client-name');
-  const webApi = new Api('', clientName);
-  const folderApi = myClient ? new Api(myClient, clientName) : webApi;
   let items = [];
 
   const describe = () => {
@@ -173,7 +150,7 @@ function projectUpload(ds) {
   // plan clasifica lo elegido frente al proyecto, antes de subir nada.
   async function plan() {
     const folder = (form.elements.folder.value || '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-    const [me, snap] = await Promise.all([webApi.json('GET', '/api/me'), webApi.json('GET', `/api/projects/${ds.project}/snapshot`)]);
+    const [me, snap] = await Promise.all([api.json('GET', '/api/me'), api.json('GET', `/api/projects/${ds.project}/snapshot`)]);
     const byKey = new Map(snap.assets.map((a) => [keyOf(a.path), a]));
     const out = { add: [], update: [], locked: [], skipped: [] };
     const seen = new Set();
@@ -197,35 +174,14 @@ function projectUpload(ds) {
   }
 
   function confirmPlan(p) {
-    return new Promise((resolve) => {
-      const bytes = [...p.add, ...p.update].reduce((s, i) => s + i.file.size, 0);
-      const lines = [];
-      if (p.add.length) lines.push(count(p.add.length, 'archivo nuevo', 'archivos nuevos'));
-      if (p.update.length) lines.push(`${count(p.update.length, 'archivo que ya existe', 'archivos que ya existen')}: se suben como versión nueva si cambiaron`);
-      if (p.locked.length) lines.push(`${count(p.locked.length, 'archivo bloqueado', 'archivos bloqueados')} por otra persona: no se suben (${p.locked.slice(0, 3).map((j) => j.path).join(', ')}${p.locked.length > 3 ? '…' : ''})`);
-      if (p.skipped.length) lines.push(`${count(p.skipped.length, 'archivo temporal', 'archivos temporales')} de Blender o del sistema: se omiten`);
-      const list = el('ul', { class: 'upload-plan' }, lines.map((l) => el('li', {}, l)));
-      const dialog = el('dialog', { class: 'panel' },
-        el('h2', {}, 'Agregar al proyecto'),
-        list,
-        el('p', { class: 'sub' }, `En total, hasta ${fmtBytes(bytes)}. Lo que el servidor ya tiene igual no se vuelve a subir.`),
-        el('div', { class: 'form-foot' },
-          el('button', { class: 'btn', type: 'button', value: 'no' }, 'Cancelar'),
-          el('button', { class: 'btn primary', type: 'button', value: 'si' }, 'Subir')));
-      dialog.addEventListener('click', (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        dialog.close();
-        dialog.remove();
-        resolve(b.value === 'si');
-      });
-      dialog.addEventListener('cancel', () => {
-        dialog.remove();
-        resolve(false);
-      });
-      document.body.append(dialog);
-      dialog.showModal();
-    });
+    const bytes = [...p.add, ...p.update].reduce((s, i) => s + i.file.size, 0);
+    const lines = [];
+    if (p.add.length) lines.push(count(p.add.length, 'archivo nuevo', 'archivos nuevos'));
+    if (p.update.length) lines.push(`${count(p.update.length, 'archivo que ya existe', 'archivos que ya existen')}: se suben como versión nueva si cambiaron`);
+    if (p.locked.length) lines.push(`${count(p.locked.length, 'archivo bloqueado', 'archivos bloqueados')} por otra persona: no se suben (${p.locked.slice(0, 3).map((j) => j.path).join(', ')}${p.locked.length > 3 ? '…' : ''})`);
+    if (p.skipped.length) lines.push(`${count(p.skipped.length, 'archivo temporal', 'archivos temporales')} de Blender o del sistema: se omiten`);
+    lines.push(`En total, hasta ${fmtBytes(bytes)}. Lo que el servidor ya tiene igual no se vuelve a subir.`);
+    return ask('¿Agregar al proyecto?', { ok: 'Subir', list: lines });
   }
 
   form.addEventListener('submit', async (e) => {
@@ -237,19 +193,19 @@ function projectUpload(ds) {
       return;
     }
     const comment = form.elements.comment.value.trim();
-    button.disabled = true;
+    busy(button, true);
     try {
       status.textContent = 'Comparando con el proyecto…';
       const p = await plan();
       const jobs = [...p.add, ...p.update];
       if (!jobs.length) {
         status.textContent = 'No hay nada que subir: lo elegido está bloqueado por otra persona o son temporales.';
-        button.disabled = false;
+        busy(button, false);
         return;
       }
       if (!(await confirmPlan(p))) {
         status.textContent = '';
-        button.disabled = false;
+        busy(button, false);
         return;
       }
 
@@ -257,12 +213,9 @@ function projectUpload(ds) {
       const failed = [];
       for (const [i, job] of jobs.entries()) {
         const label = `${i + 1} de ${jobs.length} · ${job.path}`;
-        const progress = (action, n, total) => {
-          status.textContent = `${label}: ${action.toLowerCase()} ${total ? Math.floor((100 * n) / total) : 100} %`;
-        };
+        const progress = (action, n, total) => showProgress(status, `${label}: ${action.toLowerCase()}`, (100 * (i + (total ? n / total : 1))) / jobs.length);
         try {
           const a = job.asset;
-          const api = a?.lock && a.lock.client_id === myClient ? folderApi : webApi;
           const { result } = await pushFile(api, job.file, a
             ? { assetId: a.id, baseVersion: a.head_version, comment, progress }
             : { projectId: Number(ds.project), path: job.path, comment, progress });
@@ -280,7 +233,7 @@ function projectUpload(ds) {
       if (done.same) parts.push(count(done.same, 'sin cambios', 'sin cambios'));
       if (p.locked.length) parts.push(`${p.locked.length} bloqueados por otra persona`);
       if (!failed.length) {
-        status.textContent = `Listo: ${parts.join(', ')}.`;
+        toastAfterReload(`Listo: ${parts.join(', ')}.`);
         location.reload();
         return;
       }
@@ -295,7 +248,7 @@ function projectUpload(ds) {
       status.textContent = err.message;
       status.classList.add('sync-error');
     }
-    button.disabled = false;
+    busy(button, false);
   });
 }
 

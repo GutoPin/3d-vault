@@ -3,29 +3,10 @@
 // Antes de renombrar o borrar, el servidor dice qué pasará: cuántos archivos se
 // mueven o van a la papelera, cuáles bloquea otra persona y qué escenas de
 // fuera usan algo de dentro (sus enlaces se romperían).
+import { fmtBytes, count, el } from './lib.js';
 
-const fmtBytes = (n) => {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${i ? n.toFixed(n < 10 ? 1 : 0) : n} ${units[i]}`.replace('.', ',');
-};
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const parentOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === false || v == null) continue;
-    node.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) node.append(c);
-  return node;
-}
 
 async function call(method, url, body) {
   const res = await fetch(url, {

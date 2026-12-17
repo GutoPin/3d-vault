@@ -1,6 +1,7 @@
 /* Estilo de la interfaz de 3D-Vault. Base: assets/app.css de la skill tasteskill,
-   con los tokens del estilo "Achromatic ledger" (semilla 1914576395). Sin color en
-   la interfaz: el único tono marca lo que cambió en cada versión. */
+   estilo "ledger" (semilla 1914576395). Superficies neutras; el color solo dice
+   algo: azul = acción e información, verde = bien, ámbar = atención, rojo = error,
+   violeta = espera de otra persona. --c1…--c6 son las series de los gráficos. */
 @font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
@@ -15,15 +16,18 @@
   --muted: #5f6368;
   --faint: #636669;
   --accent: #1d5fbf;
-  --primary: #141414;
+  --primary: #1d5fbf;
   --primary-ink: #ffffff;
-  --positive: #2e7d32; --negative: #c4242a; --warning: #92400e;
+  --positive: #2e7d32; --negative: #c4242a; --warning: #92400e; --info: #1d5fbf; --waiting: #6d28d9;
+  --line: var(--rule);
   --pill-positive-bg: #dcfae5; --pill-positive-ink: #04250e;
   --pill-negative-bg: #ffedea; --pill-negative-ink: #831c1e;
   --pill-warning-bg: #fffbeb; --pill-warning-ink: #92400e;
   --pill-neutral-bg: #eeeeee; --pill-neutral-ink: #3d3d3d;
   --pill-info-bg: #e3edfb; --pill-info-ink: #173f7a;
+  --pill-waiting-bg: #efe9fd; --pill-waiting-ink: #4c1d95;
   --git-add: #2e7d32; --git-mod: #b7791f; --git-del: #c4242a; --git-mov: #1d5fbf;
+  --c1: #1d5fbf; --c2: #0f8a7e; --c3: #c7781a; --c4: #7c3aed; --c5: #d6336c; --c6: #5f6b7a;
   --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-title: 24px; --fs-section: 16px; --fs-kpi: 30px; --fs-body: 14px; --fs-small: 12px;
   --sidebar-width: 256px;
@@ -60,10 +64,10 @@ a { color: inherit; text-decoration: none; }
 .nav-item:hover { background: var(--raised); color: var(--text); }
 .nav-item[aria-current="page"] { background: var(--active); color: var(--text); }
 .sidebar .bottom { margin-top: auto; }
-.canvas { min-width: 0; padding: var(--pad); }
+.canvas { min-width: 0; max-width: 1320px; width: 100%; padding: var(--pad); }
 
 /* ---------- title block and filters ---------- */
-.title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .title-row h1 { font-size: var(--fs-title); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .title-row .sub { margin-top: 4px; color: var(--muted); }
 .filters { display: flex; align-items: center; gap: 8px; margin-bottom: var(--gap); flex-wrap: wrap; }
@@ -116,7 +120,7 @@ a { color: inherit; text-decoration: none; }
 .kpis[role="tablist"]:not(.entities) .kpi[aria-selected="false"] .kpi-value { color: var(--text); font-weight: 400; }
 
 /* ---------- tables ---------- */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; overflow-y: hidden; }
 table { width: 100%; border-collapse: collapse; }
 th { height: 36px; padding: 0 12px; text-align: left; font-weight: 400; font-size: var(--fs-small); color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
 /* cells share one baseline, so a figure never sits 2px below the name beside it; the row height comes from padding */
@@ -133,12 +137,15 @@ td .sub { display: block; font-size: var(--fs-small); color: var(--muted); }
 .pill.pos { background: var(--pill-positive-bg); color: var(--pill-positive-ink); }
 .pill.neg { background: var(--pill-negative-bg); color: var(--pill-negative-ink); }
 .pill.warn { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
+.pill.info { background: var(--pill-info-bg); color: var(--pill-info-ink); }
+.pill.wait { background: var(--pill-waiting-bg); color: var(--pill-waiting-ink); }
 
 /* ---------- controls ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control-height); padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--control); background: var(--surface); font-weight: 500; cursor: pointer; transition: background-color var(--t-hover) ease, transform var(--t-press) var(--ease-out); }
 .btn:hover { background: var(--raised); }
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+.btn.primary:hover { background: var(--primary); filter: brightness(1.1); }
 .btn.ghost { border-color: transparent; background: transparent; }
 .field { display: grid; gap: 8px; align-content: start; }
 .field label { font-weight: 500; }
@@ -150,7 +157,6 @@ td .sub { display: block; font-size: var(--fs-small); color: var(--muted); }
 .drop-target.dragging { outline: 2px dashed var(--accent, currentColor); outline-offset: 4px; }
 .upload-plan { margin: 0; padding-left: 18px; }
 .upload-plan li { margin: 2px 0; }
-button.folder-zip { margin-left: 8px; }
 .input, select.input { height: 38px; padding: 0 12px; border: 1px solid var(--control); border-radius: var(--radius-control); background: var(--surface); }
 .input::placeholder { color: var(--faint); }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: var(--gap); }
@@ -163,7 +169,7 @@ button.folder-zip { margin-left: 8px; }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
 .switch { appearance: none; width: 32px; height: 20px; border-radius: 999px; background: var(--control); position: relative; cursor: pointer; transition: background-color var(--t-ui) ease; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--t-ui) var(--ease-out); }
-.switch:checked { background: var(--text); } .switch:checked::after { transform: translateX(12px); }
+.switch:checked { background: var(--accent); } .switch:checked::after { transform: translateX(12px); }
 
 /* empty and loading states keep the frame; a loading value is a flat grey bar at its real size, with no shimmer */
 .empty { display: grid; place-items: center; min-height: 96px; padding: 16px; border: 1px dashed var(--control); border-radius: var(--radius-control); color: var(--muted); text-align: center; }
@@ -210,12 +216,10 @@ button.folder-zip { margin-left: 8px; }
 .user-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; }
 .user-row .who { min-width: 0; }
 .user-row .who span { display: block; color: var(--muted); font-size: var(--fs-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.canvas { max-width: 1320px; width: 100%; }
 .phone-bar { display: none; }
 .menu-check { position: absolute; opacity: 0; pointer-events: none; }
 .menu-check:focus-visible ~ .phone-bar .menu-toggle { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.title-row { align-items: flex-start; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; color: var(--muted); font-size: var(--fs-small); }
 .crumbs a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .path { overflow-wrap: anywhere; }
@@ -234,7 +238,6 @@ button.folder-zip { margin-left: 8px; }
 .table-panel { padding: 0; overflow: hidden; }
 /* overflow-x: auto activa también el eje vertical, y una alineación por línea base
    puede sobrar un píxel: eso reservaría una barra de desplazamiento invisible. */
-.table-wrap { overflow-y: hidden; }
 .table-panel th:first-child, .table-panel td:first-child { padding-left: var(--card-pad); }
 .table-panel th:last-child, .table-panel td:last-child { padding-right: var(--card-pad); }
 td a.name { font-weight: 500; }
@@ -289,7 +292,7 @@ td a.name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .form-grid .wide { grid-column: 1 / -1; }
 .field .input { width: 100%; }
 .check { display: flex; align-items: center; gap: 8px; }
-.check input { width: 16px; height: 16px; accent-color: var(--text); }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .form-foot { display: flex; justify-content: flex-end; }
 details.inline-form summary { list-style: none; cursor: pointer; }
 details.inline-form summary::-webkit-details-marker { display: none; }
@@ -349,7 +352,6 @@ ol.steps { display: grid; gap: 10px; margin: 0 0 16px; padding-left: 20px; list-
 .check-list { display: grid; gap: 10px; }
 textarea.input { height: auto; padding: 8px 12px; resize: vertical; font: inherit; }
 td progress { display: block; width: 100%; max-width: 160px; height: 6px; margin-top: 4px; accent-color: var(--accent); }
-td .sub { display: block; color: var(--muted); font-size: var(--fs-small); }
 .sync-error { color: var(--negative); }
 .row-actions .btn { height: 30px; padding: 0 10px; }
 .row-actions .btn + .btn { margin-left: 6px; }
@@ -373,7 +375,7 @@ dialog::backdrop { background: rgb(10 10 10 / 0.35); }
 .drop-zone.dragging { border: 1px dashed var(--accent); background: var(--active); }
 .drop-hint { padding: 10px 20px; color: var(--muted); font-size: var(--fs-small); border-top: 1px solid var(--rule); }
 .comforts { display: grid; gap: 16px; }
-.comfort { display: flex; gap: 24px; align-items: center; justify-content: space-between; }
+.comfort { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; }
 .comforts .sub { margin-top: 4px; }
 
 /* ---------- vistas previas ---------- */
@@ -395,10 +397,10 @@ ol.steps-small { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; l
 .comfort > .btn { white-space: nowrap; }
 .code-row { display: flex; gap: 8px; margin-top: 10px; }
 .code-row .input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: var(--fs-small); }
-.comfort { align-items: flex-start; }
 .file-input { height: auto; padding: 8px 12px; }
 .upload-foot { align-items: center; justify-content: space-between; gap: 12px; }
 .notice.warn { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
+.notice.info { background: var(--pill-info-bg); color: var(--pill-info-ink); }
 .sync-filter { margin-top: 8px; }
 
 /* ---------- modo oscuro: sigue la preferencia del sistema ---------- */
@@ -416,14 +418,16 @@ ol.steps-small { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; l
     --muted: #a0a6ad;
     --faint: #959ba2;
     --accent: #6ea8f7;
-    --primary: #e8eaed;
+    --primary: #6ea8f7;
     --primary-ink: #0f1115;
-    --positive: #6fd08c; --negative: #ff8a80; --warning: #f5c46a;
+    --positive: #6fd08c; --negative: #ff8a80; --warning: #f5c46a; --info: #6ea8f7; --waiting: #c4b5fd;
     --pill-positive-bg: #12301c; --pill-positive-ink: #a6ebba;
     --pill-negative-bg: #3a1618; --pill-negative-ink: #ffb4ab;
     --pill-warning-bg: #33260b; --pill-warning-ink: #f5d08a;
     --pill-neutral-bg: #262b33; --pill-neutral-ink: #d0d3d8;
     --pill-info-bg: #15263f; --pill-info-ink: #a9c8f5;
+    --pill-waiting-bg: #2a1f45; --pill-waiting-ink: #d8ccfd;
+    --c1: #6ea8f7; --c2: #4fd1c1; --c3: #f5b45a; --c4: #b794f6; --c5: #f783ac; --c6: #a0aec0;
     --git-add: #6fd08c; --git-mod: #f5c46a; --git-del: #ff8a80; --git-mov: #6ea8f7;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5' fill='none' stroke='%23e8eaed' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
@@ -525,10 +529,6 @@ ul.guide-steps { list-style: disc; }
 .folder-dialog { width: min(560px, calc(100vw - 32px)); }
 .folder-info { display: grid; gap: 8px; }
 .folder-info .notice { margin: 0; }
-.confirm-pop { width: min(520px, calc(100vw - 32px)); margin: auto; padding: var(--card-pad); border: 1px solid var(--border); gap: 10px; }
-.confirm-pop:popover-open { display: grid; }
-.confirm-pop::backdrop { background: rgb(10 10 10 / 0.35); }
-.confirm-pop h2 { font-size: var(--fs-section); font-weight: 600; }
 .deleted-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pending-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--pill-warning-bg); color: var(--pill-warning-ink); font-weight: 600; display: inline-grid; place-items: center; }
 .pending-banner .upload-plan li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
@@ -543,7 +543,7 @@ ul.guide-steps { list-style: disc; }
 .folders-tree summary { cursor: pointer; }
 .folders-tree li > .folder-line { padding-left: 14px; }
 .folder-line { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; }
-.folder-line input { width: 16px; height: 16px; accent-color: var(--text); }
+.folder-line input { width: 16px; height: 16px; accent-color: var(--accent); }
 .folder-name { font-weight: 500; }
 .folders-total { font-weight: 500; }
 .remote-note { color: var(--muted); }
@@ -560,6 +560,9 @@ ul.guide-steps { list-style: disc; }
 .toast.ok > .icon { color: var(--positive); }
 .toast.error { border-color: var(--negative); }
 .toast.error > .icon { color: var(--negative); }
+.toast.warn { border-color: var(--warning); }
+.toast.warn > .icon { color: var(--warning); }
+.toast.info > .icon { color: var(--info); }
 .toast span { flex: 1; }
 .toast.leaving { opacity: 0; transform: translateY(6px); transition: opacity var(--t-ui) ease, transform var(--t-ui) ease; }
 .toast-close { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); cursor: pointer; }
@@ -582,8 +585,7 @@ ul.guide-steps { list-style: disc; }
 .state.neg .icon { color: var(--negative); }
 .state.other .icon { color: var(--lock-other); }
 .state.busy-state .icon { color: var(--accent); }
-:root { --lock-other: #6d28d9; }
-@media (prefers-color-scheme: dark) { :root { --lock-other: #c4b5fd; } }
+:root { --lock-other: var(--waiting); }
 
 /* Inicio: un proyecto por tarjeta. */
 .project-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 32px; }
@@ -604,7 +606,7 @@ ul.guide-steps { list-style: disc; }
 .desktop-app .sub { margin-top: 4px; color: var(--muted); }
 
 /* ---------- Tooltips ---------- */
-.tip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 6px 10px; border-radius: var(--radius-control); background: var(--primary); color: var(--primary-ink); font-size: var(--fs-small); line-height: 1.4; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); }
+.tip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 6px 10px; border-radius: var(--radius-control); background: var(--text); color: var(--surface); font-size: var(--fs-small); line-height: 1.4; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); }
 .tip[hidden] { display: none; }
 [data-tip]:not(button):not(a):not(input):not(label) { cursor: help; }
 
@@ -669,7 +671,7 @@ tr.git-row.del .name { text-decoration: line-through; text-decoration-color: var
 
 /* Mi carpeta: lo último que subió cada persona */
 .team-list { list-style: none; margin: 0; padding: 0; }
-.team-list li { padding: .45rem 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); }
+.team-list li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .team-list li:last-child { border-bottom: 0; }
 
 /* Puesta al día: aviso de arriba y pasos */

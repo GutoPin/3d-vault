@@ -39,25 +39,36 @@ function arm(t) {
   if (!t.classList.contains('error')) setTimeout(close, OK_MS);
 }
 
-// toast muestra un aviso. kind: 'ok' o 'error'.
+const TOAST_ICONS = { ok: 'circle-check', error: 'circle-alert', warn: 'triangle-alert', info: 'info' };
+
+// toast muestra un aviso. kind: 'ok', 'info', 'warn' o 'error'.
 export function toast(message, kind = 'ok') {
   const t = document.createElement('div');
   t.className = `toast ${kind}`;
   t.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-  t.innerHTML = `${svg(kind === 'error' ? 'circle-alert' : 'circle-check')}<span></span><button class="toast-close" type="button" aria-label="Cerrar aviso">${svg('x')}</button>`;
+  t.innerHTML = `${svg(TOAST_ICONS[kind] || 'circle-check')}<span></span><button class="toast-close" type="button" aria-label="Cerrar aviso">${svg('x')}</button>`;
   t.querySelector('span').textContent = message;
   region().append(t);
   arm(t);
 }
 
+// toastAfterReload deja un aviso para la página que se carga a continuación.
+export function toastAfterReload(message, kind = 'ok') {
+  sessionStorage.setItem('3dvault-toast', JSON.stringify({ message, kind }));
+}
+
 // ask pregunta antes de algo que no se deshace fácil. Resuelve true si se acepta.
-export function ask(message, { ok = 'Sí, seguir', danger = false } = {}) {
+// list: renglones que detallan qué va a pasar.
+export function ask(message, { ok = 'Sí, seguir', danger = false, list = [] } = {}) {
   return new Promise((resolve) => {
     const box = document.createElement('dialog');
     box.className = 'panel ask-dialog';
     box.setAttribute('aria-labelledby', 'ask-text');
-    box.innerHTML = `<form method="dialog"><p id="ask-text"></p><div class="form-foot"><button class="btn ghost" value="">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok"></button></div></form>`;
+    box.innerHTML = `<form method="dialog"><p id="ask-text"></p><ul class="upload-plan"></ul><div class="form-foot"><button class="btn ghost" value="">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok"></button></div></form>`;
     box.querySelector('p').textContent = message;
+    const ul = box.querySelector('ul');
+    for (const line of list) ul.append(Object.assign(document.createElement('li'), { textContent: line }));
+    if (!list.length) ul.remove();
     box.querySelector('[value=ok]').textContent = ok;
     box.addEventListener('close', () => {
       box.remove();
@@ -78,6 +89,11 @@ document.querySelectorAll('.toasts .toast').forEach((t) => {
   setTimeout(() => box.append(t), 100);
   arm(t);
 });
+try {
+  const pending = JSON.parse(sessionStorage.getItem('3dvault-toast'));
+  sessionStorage.removeItem('3dvault-toast');
+  if (pending) toast(pending.message, pending.kind);
+} catch { /* nada guardado */ }
 
 // Formularios: data-confirm pregunta antes de enviar, y el botón queda ocupado
 // hasta que llega la página siguiente, para que nadie haga clic dos veces sin
@@ -88,7 +104,8 @@ document.addEventListener('submit', async (e) => {
   const button = e.submitter;
   if (form.dataset.confirm && !form.dataset.confirmed) {
     e.preventDefault();
-    if (await ask(form.dataset.confirm, { ok: button?.textContent.trim() || 'Sí, seguir', danger: button?.classList.contains('danger') })) {
+    const danger = button?.classList.contains('danger') || 'danger' in form.dataset;
+    if (await ask(form.dataset.confirm, { ok: button?.textContent.trim() || 'Sí, seguir', danger })) {
       form.dataset.confirmed = '1';
       form.requestSubmit(button);
     }

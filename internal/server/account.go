@@ -35,10 +35,9 @@ func (s *Server) assetRows(ctx context.Context, assets []vault.Asset) ([]assetRo
 }
 
 type accountData struct {
-	PasswordChanged bool
-	Locks           []assetRow
-	Tokens          []vault.Token
-	Versions        versionsData
+	Locks    []assetRow
+	Tokens   []vault.Token
+	Versions versionsData
 }
 
 func (s *Server) webAccount(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +66,7 @@ func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, status in
 		s.webFail(w, r, err)
 		return
 	}
-	data := accountData{PasswordChanged: r.URL.Query().Get("hecho") == "contrasena", Locks: rows, Tokens: tokens, Versions: versions}
+	data := accountData{Locks: rows, Tokens: tokens, Versions: versions}
 	s.render(w, r, status, "account", pageData{Title: "Mi cuenta", Active: "account", Error: errorMessage, Data: data})
 }
 
@@ -111,7 +110,8 @@ func (s *Server) webChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, updated)
-	http.Redirect(w, r, "/account?hecho=contrasena", http.StatusSeeOther)
+	s.flash(w, "Contraseña cambiada. Los códigos de Blender dejaron de valer: genera uno nuevo en la app (Ajustes → Blender).")
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
 func (s *Server) webRevokeToken(w http.ResponseWriter, r *http.Request) {
