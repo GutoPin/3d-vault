@@ -1,0 +1,77 @@
+{{define "content"}}
+{{$d := .Data}}
+{{$p := "semana"}}{{if $d.Month}}{{$p = "mes"}}{{end}}
+<div class="title-row">
+  <div>
+    {{if $d.All}}<div class="crumbs no-print"><a href="/panel">Panel</a></div>{{end}}
+    <h1>Reporte de {{$d.Label}}</h1>
+    <p class="sub">{{if $d.All}}Todo el equipo.{{else}}Solo lo tuyo.{{end}} Horas medidas con los archivos bloqueados dentro de la jornada, más las correcciones.{{if $d.IsCurrent}} El periodo aún no termina.{{end}}</p>
+  </div>
+  <div class="actions no-print">
+    <button class="btn" type="button" data-print>{{icon "file-text"}}Imprimir</button>
+  </div>
+</div>
+
+<nav class="week-nav no-print" aria-label="Periodo">
+  <span class="seg" role="group" aria-label="Periodo">
+    <a class="btn{{if not $d.Month}} primary{{end}}" href="?periodo=semana&amp;desde={{$d.From.Format "2006-01-02"}}"{{if not $d.Month}} aria-current="true"{{end}}>Semana</a>
+    <a class="btn{{if $d.Month}} primary{{end}}" href="?periodo=mes&amp;desde={{$d.From.Format "2006-01-02"}}"{{if $d.Month}} aria-current="true"{{end}}>Mes</a>
+  </span>
+  <a class="btn" href="?periodo={{$p}}&amp;desde={{$d.Prev}}">{{icon "chevron-left"}}Anterior</a>
+  {{if not $d.IsCurrent}}<a class="btn" href="?periodo={{$p}}&amp;desde={{$d.Next}}">Siguiente{{icon "chevron-right"}}</a>
+  <a class="text-action" href="?periodo={{$p}}">Ir al actual</a>{{end}}
+</nav>
+
+<section class="kpis" aria-label="Totales">
+  <div class="kpi"><div class="kpi-label">Horas</div><div class="kpi-value num">{{minHours $d.Total.Minutes}}</div><div class="kpi-delta">Periodo anterior: {{minHours $d.Total.Before}}</div></div>
+  <div class="kpi"><div class="kpi-label">Versiones subidas</div><div class="kpi-value num">{{$d.Total.Uploads}} <span class="kpi-sub">{{formatBytes $d.Total.Bytes}}</span></div></div>
+  <div class="kpi"><div class="kpi-label">Solicitudes resueltas</div><div class="kpi-value num">{{$d.Total.Resolved}}</div></div>
+</section>
+
+<div class="ledger-head"><h2>Por persona</h2><a class="text-action no-print" href="{{$d.CSVPerson}}" download>{{icon "download"}}Bajar CSV</a></div>
+<div class="panel table-panel">
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Persona</th><th class="n">Horas</th><th class="n">Periodo anterior</th><th class="n">Versiones</th><th class="n">Datos subidos</th><th class="n">Resueltas</th><th class="n">Con avance</th></tr></thead>
+      <tbody>
+      {{range $d.People}}
+        <tr>
+          <td>{{if $d.All}}<a class="name" href="/mi-trabajo?persona={{.ID}}&amp;semana={{$d.From.Format "2006-01-02"}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+          <td data-label="Horas:" class="n num">{{minHours .Minutes}}</td>
+          <td data-label="Periodo anterior:" class="n num sub">{{minHours .Before}}</td>
+          <td data-label="Versiones:" class="n num">{{.Uploads}}</td>
+          <td data-label="Datos subidos:" class="n num">{{formatBytes .Bytes}}</td>
+          <td data-label="Resueltas:" class="n num">{{.Resolved}}</td>
+          <td data-label="Con avance:" class="n num">{{.Advanced}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="ledger-head"><h2>Por proyecto</h2><a class="text-action no-print" href="{{$d.CSVProject}}" download>{{icon "download"}}Bajar CSV</a></div>
+<div class="panel table-panel">
+  {{if $d.Projects}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Proyecto</th><th class="n">Horas</th><th class="n">Periodo anterior</th><th class="n">Versiones</th><th class="n">Datos subidos</th><th class="n">Resueltas</th><th class="n">Avance ganado</th></tr></thead>
+      <tbody>
+      {{range $d.Projects}}
+        <tr>
+          <td><a class="name" href="/projects/{{.ID}}">{{.Name}}</a></td>
+          <td data-label="Horas:" class="n num">{{minHours .Minutes}}</td>
+          <td data-label="Periodo anterior:" class="n num sub">{{minHours .Before}}</td>
+          <td data-label="Versiones:" class="n num">{{.Uploads}}</td>
+          <td data-label="Datos subidos:" class="n num">{{formatBytes .Bytes}}</td>
+          <td data-label="Resueltas:" class="n num">{{.Resolved}}</td>
+          <td data-label="Avance ganado:" class="n num">{{if .Gain}}+{{.Gain}} %{{else}}<span class="free">—</span>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p class="empty">Nada registrado en este periodo.</p>{{end}}
+</div>
+<p class="sub">«Avance ganado»: cuánto subió el avance del proyecto en el periodo, según el % que marcan las personas en sus solicitudes (las que pesan más horas cuentan más).</p>
+{{end}}

@@ -121,6 +121,14 @@ document.addEventListener('submit', async (e) => {
   button?.setAttribute('aria-busy', 'true');
 });
 
+// Un <select data-autosubmit> envía su formulario al cambiar; data-print imprime.
+document.addEventListener('change', (e) => {
+  if (e.target.matches?.('select[data-autosubmit]')) e.target.form.requestSubmit();
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-print]')) print();
+});
+
 // Al volver con «Atrás», el navegador restaura la página tal cual: se suelta.
 addEventListener('pageshow', () => {
   document.querySelectorAll('form[data-busy]').forEach((f) => delete f.dataset.busy);

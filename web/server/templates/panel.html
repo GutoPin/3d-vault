@@ -1,0 +1,111 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="title-row">
+  <div>
+    <h1>Panel</h1>
+    <p class="sub">Cómo va el equipo. Las horas se miden con los archivos bloqueados dentro de la jornada; cada uno las corrige en <a href="/mi-trabajo">Mi trabajo</a>.</p>
+  </div>
+  <div class="actions"><a class="btn" href="/reportes">{{icon "file-text"}}Reportes</a></div>
+</div>
+
+<section class="kpis" aria-label="Esta semana">
+  {{range $d.KPIs}}
+  <div class="kpi">
+    <div class="kpi-label">{{.Label}}</div>
+    <div class="kpi-value num">{{.Value}}{{if .Sub}} <span class="kpi-sub">{{.Sub}}</span>{{end}}</div>
+    {{if .Delta}}<div class="kpi-delta">{{.Delta}}</div>{{end}}
+  </div>
+  {{end}}
+</section>
+
+<div class="ledger-head"><h2>Proyectos</h2></div>
+<div class="panel table-panel">
+  {{if $d.Projects}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Proyecto</th><th>Estado</th><th>Avance</th><th class="n">Horas</th><th>Entrega</th><th class="n">Solicitudes abiertas</th></tr></thead>
+      <tbody>
+      {{range $d.Projects}}
+        <tr>
+          <td><a class="name" href="/projects/{{.ID}}">{{.Name}}</a></td>
+          <td data-label="Estado:">{{if .Status.Tone}}<span class="pill {{.Status.Tone}}">{{icon .Status.Icon}}{{.Status.Label}}</span>{{else}}<span class="free">{{.Status.Label}}</span>{{end}}</td>
+          <td data-label="Avance:">{{if .HasPlan}}<span class="num">{{.Progress}} %</span><progress class="meter" max="100" value="{{.Progress}}" aria-label="Avance de {{.Name}}"></progress>{{else}}<span class="free">—</span>{{end}}</td>
+          <td data-label="Horas:" class="n num nowrap">{{minHours .Spent}}{{if .Estimate}} <span class="sub{{if .OverSpent}} over{{end}}">de {{hours .Estimate}}</span>{{end}}</td>
+          <td data-label="Entrega:" class="nowrap">{{if .Due.IsZero}}<span class="free">—</span>{{else}}{{shortDate .Due}}{{end}}</td>
+          <td data-label="Abiertas:" class="n num">{{.Open}}{{if .Late}} <span class="pill neg">{{.Late}} atrasadas</span>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p class="empty">Todavía no hay proyectos.</p>{{end}}
+</div>
+
+<div class="ledger-head"><h2>Personas</h2></div>
+<div class="panel table-panel">
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Persona</th><th class="n">Horas semana</th><th class="n">Horas mes</th><th class="n">Versiones semana</th><th class="n">Solicitudes abiertas</th><th class="n">Resueltas en el mes</th><th class="n">Última actividad</th></tr></thead>
+      <tbody>
+      {{range $d.People}}
+        <tr>
+          <td><a class="name" href="/mi-trabajo?persona={{.ID}}">{{.DisplayName}}</a> <span class="pill {{roleTone .Role}}">{{.RoleLabel}}</span></td>
+          <td data-label="Horas semana:" class="n num">{{minHours .Week}}</td>
+          <td data-label="Horas mes:" class="n num">{{minHours .Month}}</td>
+          <td data-label="Versiones semana:" class="n num">{{.Uploads}}</td>
+          <td data-label="Abiertas:" class="n num">{{.Open}}{{if .Open}} <span class="sub">{{.AvgProgress}} % prom.</span>{{end}}</td>
+          <td data-label="Resueltas:" class="n num">{{.Resolved}}</td>
+          <td data-label="Última actividad:" class="n nowrap">{{if .Last.IsZero}}<span class="free">Nunca</span>{{else}}{{when .Last}}{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="chart-grid">
+  {{template "column-chart" $d.HoursChart}}
+  {{template "column-chart" $d.UploadChart}}
+</div>
+
+<div class="ledger-head"><h2>Últimas subidas</h2></div>
+<div class="panel table-panel">
+  {{if $d.Recent}}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Archivo</th><th>Quién</th><th class="n">Tamaño</th><th class="n">Cuándo</th></tr></thead>
+      <tbody>
+      {{range $d.Recent}}
+        <tr>
+          <td><a class="name path" href="/assets/{{.AssetID}}">{{.Path}}</a><span class="sub">{{.Project}} · v{{.Number}}</span></td>
+          <td data-label="Quién:">{{.User}}</td>
+          <td data-label="Tamaño:" class="n num">{{formatBytes .Size}}</td>
+          <td data-label="Cuándo:" class="n nowrap">{{when .At}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p class="empty">Nadie subió nada en las últimas semanas.</p>{{end}}
+</div>
+{{end}}
+
+{{define "column-chart"}}
+<figure class="panel chart">
+  <figcaption><h2>{{.Title}}</h2>
+    {{if .Legend}}<ul class="legend">{{range .Legend}}<li><span class="swatch {{.Class}}"></span>{{.Name}}</li>{{end}}</ul>{{end}}
+  </figcaption>
+  <svg viewBox="0 0 {{.W}} {{.H}}" role="img" aria-label="{{.Title}}. Los datos están en la tabla de abajo.">
+    {{range .Ticks}}<line class="grid" x1="{{$.Left}}" x2="{{$.W}}" y1="{{.Y}}" y2="{{.Y}}"></line><text class="tick" x="{{$.TickX}}" y="{{.Y}}" text-anchor="end" dominant-baseline="middle">{{.Label}}</text>{{end}}
+    {{range .Columns}}<g class="col"><rect class="hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.Base}}"></rect>{{range .Marks}}<path class="{{.Class}}" d="{{.D}}"></path>{{end}}<title>{{.Title}}</title></g>{{end}}
+    {{range .XLabels}}<text class="tick" x="{{.X}}" y="{{$.H}}" text-anchor="middle">{{.Label}}</text>{{end}}
+  </svg>
+  <details class="chart-table">
+    <summary>Ver como tabla</summary>
+    <div class="table-wrap"><table class="hours-table">
+      <thead><tr>{{range .Head}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+      <tbody>{{range .Rows}}<tr>{{range $i, $v := .}}{{if eq $i 0}}<th scope="row">{{$v}}</th>{{else}}<td class="n num">{{$v}}</td>{{end}}{{end}}</tr>{{end}}</tbody>
+    </table></div>
+  </details>
+</figure>
+{{end}}

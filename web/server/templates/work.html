@@ -5,16 +5,19 @@
     <h1>{{if $d.Mine}}Mi trabajo{{else}}Trabajo de {{$d.Person.DisplayName}}{{end}}</h1>
     <p class="sub">Las horas se cuentan solas mientras {{if $d.Mine}}tienes{{else}}tiene{{end}} un archivo bloqueado, solo dentro de la jornada. Si algo no cuadra (una reunión, trabajo sin bloquear), corrige el día abajo.</p>
   </div>
+  <div class="actions">
+  {{if $d.Mine}}<a class="btn" href="/reportes">{{icon "file-text"}}Mi reporte</a>{{end}}
   {{if $d.People}}
-  <form class="actions" method="get" action="/mi-trabajo">
+  <form class="inline-form" method="get" action="/mi-trabajo">
     <label class="visually-hidden" for="persona">Ver el trabajo de</label>
-    <select class="input compact" id="persona" name="persona" onchange="this.form.requestSubmit()">
+    <select class="input compact" id="persona" name="persona" data-autosubmit>
       {{range $d.People}}<option value="{{.ID}}"{{if eq .ID $d.Person.ID}} selected{{end}}>{{.DisplayName}}</option>{{end}}
     </select>
     <input type="hidden" name="semana" value="{{$d.Week}}">
     <noscript><button class="btn" type="submit">Ver</button></noscript>
   </form>
   {{end}}
+  </div>
 </div>
 
 <nav class="week-nav" aria-label="Semana">

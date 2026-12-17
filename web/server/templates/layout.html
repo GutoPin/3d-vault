@@ -67,6 +67,7 @@
     </div>
     {{end}}
     {{if .User.IsAdmin}}<div class="group-label">Administración</div>
+    <a class="nav-item" data-tip="Horas, avance de cada proyecto y de cada persona" href="/panel"{{if eq .Active "panel"}} aria-current="page"{{end}}>{{icon "chart-column"}}Panel</a>
     <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>{{icon "users"}}Usuarios</a>
     <a class="nav-item" data-tip="Todos los archivos bloqueados y desde cuándo" href="/admin/locks"{{if eq .Active "locks"}} aria-current="page"{{end}}>{{icon "lock"}}Bloqueos</a>
     <a class="nav-item" data-tip="Qué baja cada persona y desde qué equipo" href="/admin/devices"{{if eq .Active "devices"}} aria-current="page"{{end}}>{{icon "monitor"}}Equipos</a>

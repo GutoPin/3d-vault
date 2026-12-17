@@ -74,7 +74,7 @@ func loadPages() (*pageSet, error) {
 		},
 	}
 	set := &pageSet{templates: make(map[string]*template.Template)}
-	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup", "notes", "notices", "requests", "request-new", "request", "work"} {
+	for _, name := range []string{"login", "projects", "project", "asset", "users", "storage", "message", "sync", "account", "activity", "search", "locks", "guide", "trash", "devices", "versions", "setup", "notes", "notices", "requests", "request-new", "request", "work", "panel", "reports"} {
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(web.Files,
 			"server/templates/layout.html", "server/templates/"+name+".html")
 		if err != nil {
@@ -289,6 +289,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Post("/solicitudes/{id}/avance", s.webRequestProgress)
 		r.Post("/solicitudes/{id}/plan", s.webPlanRequest)
 		r.Get("/mi-trabajo", s.webWork)
+		r.Get("/reportes", s.webReports)
 		r.Post("/mi-trabajo/ajustes", s.webAddAdjustment)
 		r.Post("/mi-trabajo/ajustes/{id}/borrar", s.webDeleteAdjustment)
 		r.Get("/projects/{id}/notas", s.webNotes)
@@ -304,6 +305,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/projects/{id}/download.zip", s.webProjectZip)
 		r.Get("/projects/{id}/papelera", s.webTrash)
 		r.Post("/projects/{id}/borrar", s.webDeleteProject)
+		r.Post("/projects/{id}/plan", s.webPlanProject)
 		r.Post("/projects/{id}/recuperar", s.webRestoreProject)
 		r.Post("/projects/{id}/papelera/{asset}/recuperar", s.webUndelete)
 		r.Get("/assets/{id}/with-links.zip", s.webLinkedZip)
@@ -318,6 +320,7 @@ func (s *Server) webRoutes(r chi.Router) {
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAdmin)
+			r.Get("/panel", s.webPanel)
 			r.Get("/admin/users", s.webUsers)
 			r.Post("/admin/users", s.webCreateUser)
 			r.Post("/admin/users/{id}/active", s.webSetActive)

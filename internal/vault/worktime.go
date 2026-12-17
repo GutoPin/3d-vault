@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"3d-vault/internal/rules"
 )
@@ -410,4 +411,36 @@ func (s *Service) ListAdjustments(ctx context.Context, userID int64, from, to ti
 		return rows.Err()
 	})
 	return out, err
+}
+
+// PlanProject cambia la descripción, las horas estimadas y la fecha de entrega
+// de un proyecto. Lo hacen el admin y los desarrolladores.
+func (s *Service) PlanProject(ctx context.Context, actor rules.Actor, id int64, description string, estimate int64, due time.Time) (Project, error) {
+	if !actor.CanAssign {
+		return Project{}, &rules.Error{Code: rules.CodeForbidden, Message: "Solo un desarrollador o el administrador planifican proyectos."}
+	}
+	if err := checkPlan(estimate); err != nil {
+		return Project{}, err
+	}
+	description = strings.TrimSpace(description)
+	if utf8.RuneCountInString(description) > 2000 {
+		return Project{}, invalidInput("La descripción es demasiado larga (máximo 2000 caracteres).")
+	}
+	var p Project
+	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		if p, err = loadProject(ctx, tx, id); err != nil {
+			return err
+		}
+		if p.Archived {
+			return invalidInput("El proyecto está borrado: recupéralo antes de cambiarlo.")
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET description = ?, estimate_minutes = ?, due_at = ? WHERE id = ?`,
+			description, estimate, nullableTime(due), id); err != nil {
+			return err
+		}
+		p, err = loadProject(ctx, tx, id)
+		return err
+	})
+	return p, err
 }

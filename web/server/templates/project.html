@@ -3,7 +3,28 @@
   <div>
     <div class="crumbs"><a href="/">Proyectos</a></div>
     <h1 class="path">{{.Data.Project.Name}}</h1>
-    <p class="sub">{{.Data.Summary}}</p>
+    <p class="sub">{{.Data.Summary}}{{with .Data.Project}}{{if .EstimateMinutes}} · Estimado: {{hours .EstimateMinutes}}{{end}}{{if not .DueAt.IsZero}} · Entrega: {{shortDate .DueAt}}{{end}}{{end}}</p>
+    {{if .Data.Project.Description}}<p class="sub">{{.Data.Project.Description}}</p>{{end}}
+    {{if and .User.CanAssign (not .Data.Project.Archived)}}
+    <details class="plan-edit">
+      <summary class="text-action">Editar plan del proyecto</summary>
+      <form class="panel form-grid" method="post" action="/projects/{{.Data.Project.ID}}/plan">
+        <div class="field wide">
+          <label for="p-description">Descripción</label>
+          <textarea class="input" id="p-description" name="description" rows="2" maxlength="2000">{{.Data.Project.Description}}</textarea>
+        </div>
+        <div class="field">
+          <label for="p-estimate">Horas estimadas</label>
+          <input class="input" id="p-estimate" name="estimate" inputmode="decimal" value="{{hoursInput .Data.Project.EstimateMinutes}}" placeholder="Vacío: la suma de sus solicitudes">
+        </div>
+        <div class="field">
+          <label for="p-due">Fecha de entrega</label>
+          <input class="input" id="p-due" name="due" type="date" value="{{dateInput .Data.Project.DueAt}}">
+        </div>
+        <div class="wide form-foot"><button class="btn primary" type="submit">Guardar plan</button></div>
+      </form>
+    </details>
+    {{end}}
   </div>
   <div class="actions">
     <button class="btn" type="button" data-page-new-folder="" data-tip="Crea una carpeta vacía en el proyecto. Aparece en la PC de todos.">Nueva carpeta</button>

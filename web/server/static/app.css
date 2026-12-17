@@ -27,7 +27,8 @@
   --pill-info-bg: #e3edfb; --pill-info-ink: #173f7a;
   --pill-waiting-bg: #efe9fd; --pill-waiting-ink: #4c1d95;
   --git-add: #2e7d32; --git-mod: #b7791f; --git-del: #c4242a; --git-mov: #1d5fbf;
-  --c1: #1d5fbf; --c2: #0f8a7e; --c3: #c7781a; --c4: #7c3aed; --c5: #d6336c; --c6: #5f6b7a;
+  /* Series validadas para daltonismo (skill dataviz). En claro, 2-5 quedan bajo 3:1: cada gráfico lleva leyenda y tabla. */
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17;
   --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-title: 24px; --fs-section: 16px; --fs-kpi: 30px; --fs-body: 14px; --fs-small: 12px;
   --sidebar-width: 256px;
@@ -428,7 +429,7 @@ ol.steps-small { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; l
     --pill-neutral-bg: #262b33; --pill-neutral-ink: #d0d3d8;
     --pill-info-bg: #15263f; --pill-info-ink: #a9c8f5;
     --pill-waiting-bg: #2a1f45; --pill-waiting-ink: #d8ccfd;
-    --c1: #6ea8f7; --c2: #4fd1c1; --c3: #f5b45a; --c4: #b794f6; --c5: #f783ac; --c6: #a0aec0;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23;
     --git-add: #6fd08c; --git-mod: #f5c46a; --git-del: #ff8a80; --git-mov: #6ea8f7;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5' fill='none' stroke='%23e8eaed' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
@@ -743,3 +744,39 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
 .hours-table thead th { font-weight: 600; color: var(--muted); font-size: .85em; }
 .hours-table .today { color: var(--accent); }
 .hours-table tfoot th, .hours-table tfoot td { border-bottom: 0; font-weight: 600; }
+
+/* ---------- panel ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0 0 24px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.kpi-label { color: var(--muted); font-size: .85em; }
+.kpi-value { font-size: 1.9em; font-weight: 650; line-height: 1.2; margin-top: 4px; }
+.kpi-sub { font-size: .5em; font-weight: 400; color: var(--muted); }
+.kpi-delta { color: var(--muted); font-size: .82em; margin-top: 4px; }
+.sub.over { color: var(--negative); }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin: 24px 0 0; }
+.chart { margin: 0; padding: 16px; }
+.chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chart h2 { font-size: 1em; margin: 0; }
+.chart svg { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .hit { fill: transparent; }
+.chart .col:hover .hit { fill: var(--line); opacity: .45; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 0; padding: 0; font-size: .85em; color: var(--muted); }
+.s1 { fill: var(--c1); background: var(--c1); } .s2 { fill: var(--c2); background: var(--c2); } .s3 { fill: var(--c3); background: var(--c3); }
+.s4 { fill: var(--c4); background: var(--c4); } .s5 { fill: var(--c5); background: var(--c5); } .s6 { fill: var(--c6); background: var(--c6); }
+.s-otros { fill: var(--faint); background: var(--faint); }
+.legend .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.chart-table summary { cursor: pointer; color: var(--muted); font-size: .85em; margin-top: 8px; }
+@media (forced-colors: active) { .chart path { fill: CanvasText !important; } }
+.inline-form { display: inline-flex; gap: 8px; align-items: center; }
+.seg { display: inline-flex; gap: 4px; }
+
+@media print {
+  .sidebar, .phone-bar, .setup-banner, .disk-alert, .toasts, .no-print { display: none !important; }
+  .app { display: block !important; }
+  main, body { margin: 0 !important; padding: 0 !important; background: #fff; color: #000; }
+  .panel, .kpi { border-color: #bbb; box-shadow: none; }
+  a { color: inherit; text-decoration: none; }
+}
+.plan-edit { margin-top: 8px; } .plan-edit summary { cursor: pointer; display: inline-block; } .plan-edit[open] form { margin-top: 10px; }
