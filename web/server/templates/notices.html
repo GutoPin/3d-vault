@@ -2,7 +2,7 @@
 <div class="title-row">
   <div>
     <h1>Avisos</h1>
-    <p class="sub">Cuando alguien te menciona con @{{.User.Username}}, te asigna una solicitud o cambia una que pediste.</p>
+    <p class="sub">Cuando alguien te menciona con @{{.User.Username}}, te asigna una solicitud, cambia una que pediste o necesita un archivo que tienes bloqueado.</p>
   </div>
 </div>
 {{if .Data.Notices}}
@@ -10,8 +10,9 @@
   {{range .Data.Notices}}
   <li class="panel note{{if not .Seen}} unseen{{end}}">
     <div class="note-head">
-      {{if not .Seen}}<span class="pill warn">Nuevo</span>{{end}}
-      {{if .Note}}<b>{{.By}}</b> te mencionó en una nota de <a href="{{notesHref .Note.ProjectID .Note.Path}}">{{.Note.ProjectName}}{{if .Note.Path}} / {{.Note.Path}}{{end}}</a>
+      {{if not .Seen}}<span class="pill info">Nuevo</span>{{end}}
+      {{if eq .Kind "liberar"}}<b>{{.By}}</b> necesita <a class="path" href="/assets/{{.AssetID}}">{{.Text}}</a> y te pide que lo liberes
+      {{else if .Note}}<b>{{.By}}</b> te mencionó en una nota de <a href="{{notesHref .Note.ProjectID .Note.Path}}">{{.Note.ProjectName}}{{if .Note.Path}} / {{.Note.Path}}{{end}}</a>
       {{else if and .RequestID (eq .Kind "solicitud_cambio")}}Solicitud <a href="/solicitudes/{{.RequestID}}">«{{.Request}}»</a>: {{.Text}}
       {{else if .RequestID}}<b>{{.By}}</b> {{.Text}} la solicitud <a href="/solicitudes/{{.RequestID}}">«{{.Request}}»</a>
       {{else}}<b>{{.By}}</b> {{.Text}} <span class="free">(la nota ya se borró)</span>{{end}}

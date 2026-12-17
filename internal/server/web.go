@@ -53,6 +53,11 @@ func loadPages() (*pageSet, error) {
 		"notesHref":     notesHref,
 		"appVersion":    func() string { return appVersion },
 		"sub":           func(a, b int) int { return a - b },
+		"hours":         hours,
+		"hoursInput":    hoursInput,
+		"dateInput":     dateInput,
+		"shortDate":     shortDate,
+		"late":          func(r vault.Request) bool { return r.Late(time.Now()) },
 		// roleTone es el color del rol: admin violeta, desarrollador azul.
 		"roleTone": func(role string) string {
 			return map[string]string{vault.RoleAdmin: "wait", vault.RoleDeveloper: "info"}[role]
@@ -278,6 +283,8 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/solicitudes/{id}", s.webRequest)
 		r.Post("/solicitudes/{id}/accion", s.webChangeRequest)
 		r.Post("/solicitudes/{id}/mensajes", s.webCommentRequest)
+		r.Post("/solicitudes/{id}/avance", s.webRequestProgress)
+		r.Post("/solicitudes/{id}/plan", s.webPlanRequest)
 		r.Get("/projects/{id}/notas", s.webNotes)
 		r.Post("/projects/{id}/notas", s.webAddNote)
 		r.Post("/notas/{id}/borrar", s.webDeleteNote)

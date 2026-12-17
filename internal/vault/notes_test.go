@@ -87,6 +87,9 @@ func TestRequestLifecycle(t *testing.T) {
 
 	_, err := e.svc.CreateRequest(e.ctx, e.admin, NewRequestInput{Title: "", Body: "x"})
 	wantRule(t, err, rules.CodeInvalidInput)
+	// Un modelador no crea solicitudes: las piden el admin o un desarrollador.
+	_, err = e.svc.CreateRequest(e.ctx, e.ana, NewRequestInput{Title: "Algo", Body: "x"})
+	wantRule(t, err, rules.CodeForbidden)
 
 	req, err := e.svc.CreateRequest(e.ctx, e.admin, NewRequestInput{
 		Title: "Camión minero 793F", Body: "Con tolva y ruedas. @juan mira las fotos.", ProjectID: e.project.ID, Folder: "Modelos/Camiones/",
@@ -114,7 +117,13 @@ func TestRequestLifecycle(t *testing.T) {
 	if err := e.svc.CommentRequest(e.ctx, e.ana, req.ID, "¿Con o sin cabina?"); err != nil {
 		t.Fatal(err)
 	}
-	if req, err = e.svc.ChangeRequest(e.ctx, e.ana, req.ID, RequestDone, 0); err != nil || req.Status != RequestReview {
+	// El avance lo marca quien la hace; al terminarla queda en 100 %.
+	_, err = e.svc.SetRequestProgress(e.ctx, e.juan, req.ID, 40)
+	wantRule(t, err, rules.CodeForbidden)
+	if req, err = e.svc.SetRequestProgress(e.ctx, e.ana, req.ID, 40); err != nil || req.Progress != 40 {
+		t.Fatalf("avance = %+v, %v", req, err)
+	}
+	if req, err = e.svc.ChangeRequest(e.ctx, e.ana, req.ID, RequestDone, 0); err != nil || req.Status != RequestReview || req.Progress != 100 {
 		t.Fatalf("terminar = %+v, %v", req, err)
 	}
 	// Ahora le toca a quien la pidió.
@@ -128,7 +137,7 @@ func TestRequestLifecycle(t *testing.T) {
 		t.Fatalf("resolver = %+v, %v", req, err)
 	}
 	full, err := e.svc.GetRequest(e.ctx, req.ID)
-	if err != nil || len(full.Comments) != 4 || full.Comments[1].Body != "¿Con o sin cabina?" {
+	if err != nil || len(full.Comments) != 5 || full.Comments[1].Body != "¿Con o sin cabina?" {
 		t.Fatalf("mensajes = %+v, %v", full.Comments, err)
 	}
 	// Las resueltas no salen en la lista por defecto.

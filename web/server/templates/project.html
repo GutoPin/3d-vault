@@ -8,7 +8,7 @@
   <div class="actions">
     <button class="btn" type="button" data-page-new-folder="" data-tip="Crea una carpeta vacía en el proyecto. Aparece en la PC de todos.">Nueva carpeta</button>
     <a class="btn" href="{{notesHref .Data.Project.ID ""}}" data-tip="Indicaciones para todo el proyecto. Escribe @usuario para avisarle.">Notas{{if .Data.Notes}} ({{.Data.Notes}}){{end}}</a>
-    <a class="btn" href="/solicitudes/nueva?proyecto={{.Data.Project.ID}}" data-tip="Pide un modelo a los modeladores">Nueva solicitud</a>
+    {{if .User.CanAssign}}<a class="btn" href="/solicitudes/nueva?proyecto={{.Data.Project.ID}}" data-tip="Pide un modelo a los modeladores">Nueva solicitud</a>{{end}}
     <a class="btn" href="/activity?project={{.Data.Project.ID}}" data-tip="Historial de este proyecto: quién subió, bloqueó o borró qué">Actividad</a>
     <a class="btn" href="/projects/{{.Data.Project.ID}}/papelera" data-tip="Archivos borrados de este proyecto. Desde aquí se recuperan.">Papelera</a>
     {{if not .Data.Project.Archived}}<form method="post" action="/projects/{{.Data.Project.ID}}/borrar" data-danger data-confirm="¿Borrar «{{.Data.Project.Name}}»? {{.Data.Summary}} Desaparece del menú y de la app en cada PC y nadie podrá cambiar sus archivos; las copias que ya están en las PCs no se tocan. Se recupera en Todos los proyectos → Proyectos borrados, salvo que el administrador lo vacíe para liberar espacio."><button class="btn" type="submit" data-tip="Lo quita de la lista y de la app. Se puede recuperar.">Borrar proyecto</button></form>{{end}}

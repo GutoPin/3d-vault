@@ -274,6 +274,10 @@ func (s *Server) activeUsers(r *http.Request) ([]vault.User, error) {
 }
 
 func (s *Server) webNewRequest(w http.ResponseWriter, r *http.Request) {
+	if user, _ := currentUser(r); !user.CanAssign() {
+		s.renderBare(w, http.StatusForbidden, "Solicitudes", "Solo un desarrollador o el administrador pueden crear solicitudes.")
+		return
+	}
 	in := vault.NewRequestInput{Folder: r.URL.Query().Get("carpeta")}
 	in.ProjectID, _ = strconv.ParseInt(r.URL.Query().Get("proyecto"), 10, 64)
 	s.renderRequestForm(w, r, http.StatusOK, "", in)
@@ -314,7 +318,14 @@ func (s *Server) webCreateRequest(w http.ResponseWriter, r *http.Request) {
 		Title: r.PostForm.Get("title"), Body: r.PostForm.Get("body"), Folder: r.PostForm.Get("folder"),
 		ProjectID: formID(r, "project"), AssigneeID: formID(r, "assignee"),
 	}
-	req, err := s.svc.CreateRequest(r.Context(), webActor(r), in)
+	var err error
+	if in.EstimateMinutes, err = parseHours(r.PostForm.Get("estimate")); err == nil {
+		in.DueAt, err = parseDay(r.PostForm.Get("due"))
+	}
+	var req vault.Request
+	if err == nil {
+		req, err = s.svc.CreateRequest(r.Context(), webActor(r), in)
+	}
 	if err != nil {
 		var re *rules.Error
 		if errors.As(err, &re) {
@@ -379,6 +390,56 @@ func (s *Server) webChangeRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	s.flash(w, "Listo: la solicitud quedó «"+req.StatusLabel()+"».")
 	http.Redirect(w, r, "/solicitudes/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+// requestAction lee el formulario de una solicitud, ejecuta fn y vuelve a ella.
+func (s *Server) requestAction(w http.ResponseWriter, r *http.Request, done string, fn func(id int64) error) {
+	if err := parseForm(w, r); err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	id, err := pathID(r, "id")
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	if err := fn(id); err != nil {
+		var re *rules.Error
+		if errors.As(err, &re) {
+			s.renderRequest(w, r, statusForCode(re.Code), re.Message)
+			return
+		}
+		s.webFail(w, r, err)
+		return
+	}
+	s.flash(w, done)
+	http.Redirect(w, r, "/solicitudes/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+func (s *Server) webRequestProgress(w http.ResponseWriter, r *http.Request) {
+	s.requestAction(w, r, "Avance guardado.", func(id int64) error {
+		pct, err := strconv.Atoi(r.PostForm.Get("progress"))
+		if err != nil {
+			return &rules.Error{Code: rules.CodeInvalidInput, Message: "El avance va de 0 a 100 %."}
+		}
+		_, err = s.svc.SetRequestProgress(r.Context(), webActor(r), id, pct)
+		return err
+	})
+}
+
+func (s *Server) webPlanRequest(w http.ResponseWriter, r *http.Request) {
+	s.requestAction(w, r, "Estimación guardada.", func(id int64) error {
+		minutes, err := parseHours(r.PostForm.Get("estimate"))
+		if err != nil {
+			return err
+		}
+		due, err := parseDay(r.PostForm.Get("due"))
+		if err != nil {
+			return err
+		}
+		_, err = s.svc.PlanRequest(r.Context(), webActor(r), id, minutes, due)
+		return err
+	})
 }
 
 func (s *Server) webCommentRequest(w http.ResponseWriter, r *http.Request) {

@@ -159,6 +159,12 @@ func describeActivity(action, detail string, restoredFrom int64) (text, note str
 		return "pidió «" + detail + "»", ""
 	case actionRequestStatus:
 		return "cambió una solicitud", detail
+	case actionRequestProgress:
+		// "id|porcentaje|título"
+		parts := strings.SplitN(detail, "|", 3)
+		if len(parts) == 3 {
+			return "marcó un avance de " + parts[1] + " %", parts[2]
+		}
 	}
 	return action, detail
 }

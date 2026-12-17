@@ -83,7 +83,7 @@ func (e *env) newActor(username, display string, admin bool, clientID, clientNam
 	if err != nil {
 		e.t.Fatalf("CreateUser: %v", err)
 	}
-	return rules.Actor{UserID: u.ID, IsAdmin: admin, ClientID: clientID, ClientName: clientName}
+	return rules.Actor{UserID: u.ID, IsAdmin: admin, CanAssign: admin, ClientID: clientID, ClientName: clientName}
 }
 
 func randomBytes(t *testing.T, size int) []byte {

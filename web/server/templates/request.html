@@ -22,12 +22,34 @@
   <div class="fact"><div class="label">Estado</div><div class="value">{{template "request-status" $r}}</div></div>
   <div class="fact"><div class="label">Quién la hace</div><div class="value">{{if $r.Assignee}}{{if .Data.IsTaker}}Tú{{else}}{{$r.Assignee}}{{end}}{{else}}<span class="free">Libre</span>{{end}}</div></div>
   <div class="fact"><div class="label">Dónde</div><div class="value">{{if $r.ProjectName}}<a href="/projects/{{$r.ProjectID}}">{{$r.ProjectName}}</a>{{if $r.Folder}} / <a class="path" href="{{notesHref $r.ProjectID $r.Folder}}">{{$r.Folder}}</a>{{end}}{{else}}<span class="free">Sin proyecto</span>{{end}}</div></div>
+  <div class="fact"><div class="label">Avance</div><div class="value"><span class="num">{{$r.Done}} %</span><progress class="meter" max="100" value="{{$r.Done}}" aria-label="Avance"></progress></div></div>
+  <div class="fact"><div class="label">Estimación</div><div class="value">{{if $r.EstimateMinutes}}{{hours $r.EstimateMinutes}}{{else}}<span class="free">Sin estimar</span>{{end}}</div></div>
+  <div class="fact"><div class="label">Para cuándo</div><div class="value">{{if $r.DueAt.IsZero}}<span class="free">Sin fecha</span>{{else}}{{shortDate $r.DueAt}}{{if late $r}} <span class="pill neg">Atrasada</span>{{end}}{{end}}</div></div>
   <div class="fact"><div class="label">Último cambio</div><div class="value">{{when $r.UpdatedAt}}</div></div>
 </section>
 
 <div class="panel note"><p class="note-body">{{mentions $r.Body $.User.Username}}</p></div>
 
-{{if ne $r.Status "resuelta"}}
+{{if and .Data.IsTaker (eq $r.Status "en_curso")}}
+<form class="assign-row" method="post" action="/solicitudes/{{$r.ID}}/avance">
+  <label for="progress">Mi avance</label>
+  <input class="input compact" id="progress" name="progress" type="number" min="0" max="100" step="5" value="{{$r.Progress}}" aria-describedby="progress-hint">
+  <span class="sub" id="progress-hint">%. Quien la pidió y el panel lo ven.</span>
+  <button class="btn" type="submit">Guardar avance</button>
+</form>
+{{end}}
+
+{{if and (ne $r.Status "resuelta") (or $.User.CanAssign .Data.IsMine)}}
+<form class="assign-row" method="post" action="/solicitudes/{{$r.ID}}/plan">
+  <label for="plan-estimate">Horas estimadas</label>
+  <input class="input compact" id="plan-estimate" name="estimate" inputmode="decimal" value="{{hoursInput $r.EstimateMinutes}}" placeholder="Sin estimar">
+  <label for="plan-due">Para cuándo</label>
+  <input class="input compact" id="plan-due" name="due" type="date" value="{{dateInput $r.DueAt}}">
+  <button class="btn" type="submit">Guardar plan</button>
+</form>
+{{end}}
+
+{{if and (ne $r.Status "resuelta") $.User.CanAssign}}
 <form class="assign-row" method="post" action="/solicitudes/{{$r.ID}}/accion">
   <input type="hidden" name="accion" value="asignar">
   <label for="assignee">Pasársela a</label>
@@ -57,4 +79,4 @@
 </form>
 {{end}}
 
-{{define "request-status"}}<span class="pill{{if eq .Status "resuelta"}} pos{{else if eq .Status "por_revisar"}} warn{{else if eq .Status "abierta"}} neg{{end}}">{{.StatusLabel}}</span>{{end}}
+{{define "request-status"}}<span class="pill {{if eq .Status "resuelta"}}pos{{else if eq .Status "por_revisar"}}wait{{else if eq .Status "abierta"}}warn{{else}}info{{end}}">{{.StatusLabel}}</span>{{end}}

@@ -31,6 +31,15 @@
       {{range .Data.Projects}}<option value="{{.ID}}"{{if eq .ID $in.ProjectID}} selected{{end}}>{{.Name}}</option>{{end}}
     </select>
   </div>
+  <div class="field">
+    <label for="estimate">Horas estimadas</label>
+    <input class="input" id="estimate" name="estimate" inputmode="decimal" value="{{hoursInput $in.EstimateMinutes}}" placeholder="Por ejemplo: 12" aria-describedby="estimate-hint">
+    <span class="hint" id="estimate-hint">Opcional. Sirve para medir el avance y comparar con las horas reales.</span>
+  </div>
+  <div class="field">
+    <label for="due">Para cuándo</label>
+    <input class="input" id="due" name="due" type="date" value="{{dateInput $in.DueAt}}">
+  </div>
   <div class="field wide">
     <label for="folder">Carpeta donde se hace</label>
     <input class="input" id="folder" name="folder" maxlength="500" value="{{$in.Folder}}" placeholder="Por ejemplo: Modelos/Camiones">

@@ -730,3 +730,7 @@ ul.setup-rules { list-style: disc; }
 .mention-menu li { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
 .mention-menu li[aria-selected="true"], .mention-menu li:hover { background: var(--active); }
 .mention-menu .sub { color: var(--muted); font-size: var(--fs-small); }
+
+/* ---------- avance ---------- */
+progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; margin-top: 4px; accent-color: var(--accent); }
+.fact progress.meter { max-width: none; }

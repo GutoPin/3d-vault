@@ -220,6 +220,7 @@ const (
 	noticeRequestAssigned = "solicitud_asignada"
 	noticeRequestChanged  = "solicitud_cambio"
 	noticeRequestComment  = "solicitud_mensaje"
+	noticeUnlock          = "liberar" // text: la ruta del archivo
 )
 
 // Notice es un aviso para una persona.
@@ -231,6 +232,7 @@ type Notice struct {
 	Note      *Note
 	RequestID int64
 	Request   string
+	AssetID   int64
 	CreatedAt time.Time
 	Seen      bool
 }
@@ -280,7 +282,7 @@ func (s *Service) ListNotices(ctx context.Context, userID int64, limit int) ([]N
 	out := []Notice{}
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT x.id, x.kind, u.display_name, x.text, coalesce(x.note_id, 0), coalesce(x.request_id, 0), coalesce(r.title, ''), x.created_at, x.seen_at IS NOT NULL
+			SELECT x.id, x.kind, u.display_name, x.text, coalesce(x.note_id, 0), coalesce(x.request_id, 0), coalesce(r.title, ''), coalesce(x.asset_id, 0), x.created_at, x.seen_at IS NOT NULL
 			FROM notices x JOIN users u ON u.id = x.by_user LEFT JOIN requests r ON r.id = x.request_id
 			WHERE x.user_id = ? ORDER BY x.created_at DESC, x.id DESC LIMIT ?`, userID, limit)
 		if err != nil {
@@ -296,7 +298,7 @@ func (s *Service) ListNotices(ctx context.Context, userID int64, limit int) ([]N
 				r  row
 				at int64
 			)
-			if err := rows.Scan(&r.n.ID, &r.n.Kind, &r.n.By, &r.n.Text, &r.noteID, &r.n.RequestID, &r.n.Request, &at, &r.n.Seen); err != nil {
+			if err := rows.Scan(&r.n.ID, &r.n.Kind, &r.n.By, &r.n.Text, &r.noteID, &r.n.RequestID, &r.n.Request, &r.n.AssetID, &at, &r.n.Seen); err != nil {
 				rows.Close()
 				return err
 			}

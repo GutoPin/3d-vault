@@ -2,9 +2,9 @@
 <div class="title-row">
   <div>
     <h1>Solicitudes</h1>
-    <p class="sub">Pedidos de modelos a los modeladores. Quien pide la crea; un modelador la toma, la hace en su carpeta y la marca <b>por revisar</b>; quien pidió la da por <b>resuelta</b>.</p>
+    <p class="sub">Pedidos de modelos a los modeladores. Un desarrollador o el administrador la crea; un modelador la toma, marca su avance y la deja <b>por revisar</b>; quien pidió la da por <b>resuelta</b>.</p>
   </div>
-  <div class="actions"><a class="btn primary" href="/solicitudes/nueva">{{icon "plus"}}Nueva solicitud</a></div>
+  {{if .User.CanAssign}}<div class="actions"><a class="btn primary" href="/solicitudes/nueva">{{icon "plus"}}Nueva solicitud</a></div>{{end}}
 </div>
 
 <nav class="tabs" aria-label="Ver solicitudes">
@@ -15,14 +15,16 @@
   {{if .Data.Requests}}
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Qué se pide</th><th>Estado</th><th>Quién la hace</th><th>Pidió</th><th class="n">Último cambio</th></tr></thead>
+      <thead><tr><th>Qué se pide</th><th>Estado</th><th>Avance</th><th>Quién la hace</th><th>Pidió</th><th>Para cuándo</th><th class="n">Último cambio</th></tr></thead>
       <tbody>
       {{range .Data.Requests}}
         <tr>
           <td><a class="name" href="/solicitudes/{{.ID}}">{{.Title}}</a>{{if .ProjectName}}<span class="sub path">{{.ProjectName}}{{if .Folder}} / {{.Folder}}{{end}}</span>{{end}}</td>
           <td data-label="Estado:">{{template "request-status" .}}</td>
+          <td data-label="Avance:"><span class="num">{{.Done}} %</span><progress class="meter" max="100" value="{{.Done}}" aria-label="Avance de {{.Title}}"></progress></td>
           <td data-label="La hace:">{{if .Assignee}}{{if eq .AssigneeID $.User.ID}}<b>Tú</b>{{else}}{{.Assignee}}{{end}}{{else}}<span class="free">Libre</span>{{end}}</td>
           <td data-label="Pidió:">{{if eq .CreatedBy $.User.ID}}Tú{{else}}{{.Author}}{{end}}</td>
+          <td data-label="Para cuándo:" class="nowrap">{{if .DueAt.IsZero}}<span class="free">—</span>{{else}}{{shortDate .DueAt}}{{if late .}} <span class="pill neg">Atrasada</span>{{end}}{{end}}</td>
           <td class="n nowrap">{{when .UpdatedAt}}</td>
         </tr>
       {{end}}

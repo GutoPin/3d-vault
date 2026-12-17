@@ -38,9 +38,16 @@ const (
 	maxRequestTitle = 140
 	maxRequestBody  = 8000
 
-	actionCreateRequest = "crear_solicitud"
-	actionRequestStatus = "cambiar_solicitud"
+	actionCreateRequest   = "crear_solicitud"
+	actionRequestStatus   = "cambiar_solicitud"
+	actionRequestProgress = "avance_solicitud" // detail: "id|porcentaje|título"
+
+	// Una solicitud sin estimar pesa como una hora al calcular el avance.
+	defaultEstimateMinutes = 60
+	maxEstimateMinutes     = 10000 * 60
 )
+
+var errCannotAssign = &rules.Error{Code: rules.CodeForbidden, Message: "Solo un desarrollador o el administrador pueden crear y asignar solicitudes."}
 
 // Request es un pedido de trabajo a los modeladores.
 type Request struct {
@@ -57,7 +64,34 @@ type Request struct {
 	Author      string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
-	Comments    []RequestComment
+	// EstimateMinutes: 0 = sin estimar. DueAt: cero = sin fecha.
+	EstimateMinutes int64
+	DueAt           time.Time
+	// Progress es el % que declara quien la hace; resuelta = 100.
+	Progress int
+	Comments []RequestComment
+}
+
+// Open dice si todavía hay trabajo pendiente.
+func (r Request) Open() bool { return r.Status != RequestResolved }
+
+// Late dice si pasó la fecha sin resolverse.
+func (r Request) Late(now time.Time) bool { return r.Open() && !r.DueAt.IsZero() && now.After(r.DueAt) }
+
+// Weight es lo que pesa en el avance: su estimación, o una hora si no tiene.
+func (r Request) Weight() int64 {
+	if r.EstimateMinutes > 0 {
+		return r.EstimateMinutes
+	}
+	return defaultEstimateMinutes
+}
+
+// Done es el avance que cuenta: una resuelta es 100 %.
+func (r Request) Done() int {
+	if r.Status == RequestResolved {
+		return 100
+	}
+	return r.Progress
 }
 
 // StatusLabel es el estado para mostrar.
@@ -88,11 +122,34 @@ type NewRequestInput struct {
 	ProjectID  int64 // 0: sin proyecto
 	Folder     string
 	AssigneeID int64 // 0: libre, la toma quien pueda
+	// EstimateMinutes: 0 = sin estimar. DueAt: cero = sin fecha.
+	EstimateMinutes int64
+	DueAt           time.Time
+}
+
+func checkPlan(estimate int64) error {
+	if estimate < 0 || estimate > maxEstimateMinutes {
+		return invalidInput("La estimación debe estar entre 0 y 10 000 horas.")
+	}
+	return nil
+}
+
+func nullableTime(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return millis(t)
 }
 
 // CreateRequest guarda una solicitud nueva y avisa a quien se asigna y a los
 // mencionados.
 func (s *Service) CreateRequest(ctx context.Context, actor rules.Actor, in NewRequestInput) (Request, error) {
+	if !actor.CanAssign {
+		return Request{}, errCannotAssign
+	}
+	if err := checkPlan(in.EstimateMinutes); err != nil {
+		return Request{}, err
+	}
 	title, err := checkText(in.Title, "qué necesitas", maxRequestTitle)
 	if err != nil {
 		return Request{}, err
@@ -129,9 +186,9 @@ func (s *Service) CreateRequest(ctx context.Context, actor rules.Actor, in NewRe
 		}
 		now := millis(s.now())
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO requests(title, body, project_id, folder, assignee_id, status, created_by, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			title, body, nullableID(in.ProjectID), folder, nullableID(in.AssigneeID), status, actor.UserID, now, now)
+			INSERT INTO requests(title, body, project_id, folder, assignee_id, status, created_by, created_at, updated_at, estimate_minutes, due_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			title, body, nullableID(in.ProjectID), folder, nullableID(in.AssigneeID), status, actor.UserID, now, now, in.EstimateMinutes, nullableTime(in.DueAt))
 		if err != nil {
 			return fmt.Errorf("guardar la solicitud: %w", err)
 		}
@@ -166,22 +223,26 @@ func checkActiveUser(ctx context.Context, tx *sql.Tx, id int64) error {
 }
 
 const requestColumns = `r.id, r.title, r.body, coalesce(r.project_id, 0), coalesce(p.name, ''), r.folder,
-	coalesce(r.assignee_id, 0), coalesce(a.display_name, ''), r.status, r.created_by, c.display_name, r.created_at, r.updated_at`
+	coalesce(r.assignee_id, 0), coalesce(a.display_name, ''), r.status, r.created_by, c.display_name, r.created_at, r.updated_at,
+	r.estimate_minutes, coalesce(r.due_at, 0), r.progress`
 
 const requestFrom = ` FROM requests r JOIN users c ON c.id = r.created_by
 	LEFT JOIN users a ON a.id = r.assignee_id LEFT JOIN projects p ON p.id = r.project_id `
 
 func scanRequest(row scanner) (Request, error) {
 	var (
-		r            Request
-		created, upd int64
+		r                 Request
+		created, upd, due int64
 	)
 	err := row.Scan(&r.ID, &r.Title, &r.Body, &r.ProjectID, &r.ProjectName, &r.Folder, &r.AssigneeID, &r.Assignee,
-		&r.Status, &r.CreatedBy, &r.Author, &created, &upd)
+		&r.Status, &r.CreatedBy, &r.Author, &created, &upd, &r.EstimateMinutes, &due, &r.Progress)
 	if err != nil {
 		return Request{}, err
 	}
 	r.CreatedAt, r.UpdatedAt = fromMillis(created), fromMillis(upd)
+	if due != 0 {
+		r.DueAt = fromMillis(due)
+	}
 	return r, nil
 }
 
@@ -322,6 +383,9 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 			message = me + " la tomó."
 			notify = []int64{r.CreatedBy}
 		case RequestAssign:
+			if !actor.CanAssign {
+				return errCannotAssign
+			}
 			if assigneeID == 0 {
 				status, assignee = RequestOpen, 0
 				message = me + " la dejó libre."
@@ -364,9 +428,13 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 		default:
 			return invalidInput("Acción no válida.")
 		}
+		progress := r.Progress
+		if status == RequestReview || status == RequestResolved {
+			progress = 100
+		}
 		now := millis(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, assignee_id = ?, updated_at = ? WHERE id = ?`,
-			status, nullableID(assignee), now, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, assignee_id = ?, progress = ?, updated_at = ? WHERE id = ?`,
+			status, nullableID(assignee), progress, now, id); err != nil {
 			return fmt.Errorf("cambiar la solicitud: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO request_comments(request_id, user_id, body, created_at) VALUES (?, ?, ?, ?)`,
@@ -389,6 +457,83 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 		}
 		if err := s.addActivity(ctx, tx, activityEntry{userID: actor.UserID, action: actionRequestStatus, projectID: r.ProjectID, detail: r.Title + ": " + RequestStatusLabel(status)}); err != nil {
 			return err
+		}
+		if progress != r.Progress {
+			if err := s.logProgress(ctx, tx, actor.UserID, r, progress); err != nil {
+				return err
+			}
+		}
+		req, err = loadRequest(ctx, tx, id)
+		return err
+	})
+	return req, err
+}
+
+func (s *Service) logProgress(ctx context.Context, tx *sql.Tx, userID int64, r Request, progress int) error {
+	return s.addActivity(ctx, tx, activityEntry{userID: userID, action: actionRequestProgress, projectID: r.ProjectID,
+		detail: fmt.Sprintf("%d|%d|%s", r.ID, progress, r.Title)})
+}
+
+// SetRequestProgress guarda el % que declara quien hace la solicitud (o el admin).
+func (s *Service) SetRequestProgress(ctx context.Context, actor rules.Actor, id int64, progress int) (Request, error) {
+	if progress < 0 || progress > 100 {
+		return Request{}, invalidInput("El avance va de 0 a 100 %.")
+	}
+	var req Request
+	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+		r, err := loadRequest(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if r.AssigneeID != actor.UserID && !actor.IsAdmin {
+			return &rules.Error{Code: rules.CodeForbidden, Message: "El avance lo marca quien hace la solicitud."}
+		}
+		if r.Status != RequestWorking {
+			return invalidInput("Solo se marca el avance de una solicitud en curso.")
+		}
+		if progress == r.Progress {
+			req = r
+			return nil
+		}
+		me, err := loadUserName(ctx, tx, actor.UserID)
+		if err != nil {
+			return err
+		}
+		now := millis(s.now())
+		if _, err := tx.ExecContext(ctx, `UPDATE requests SET progress = ?, updated_at = ? WHERE id = ?`, progress, now, id); err != nil {
+			return fmt.Errorf("guardar el avance: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO request_comments(request_id, user_id, body, created_at) VALUES (?, ?, ?, ?)`,
+			id, actor.UserID, fmt.Sprintf("%s%s marcó un avance de %d %%.", eventMark, me, progress), now); err != nil {
+			return err
+		}
+		if err := s.logProgress(ctx, tx, actor.UserID, r, progress); err != nil {
+			return err
+		}
+		req, err = loadRequest(ctx, tx, id)
+		return err
+	})
+	return req, err
+}
+
+// PlanRequest cambia la estimación y la fecha. Lo hace quien la pidió, un
+// desarrollador o el admin.
+func (s *Service) PlanRequest(ctx context.Context, actor rules.Actor, id, estimateMinutes int64, due time.Time) (Request, error) {
+	if err := checkPlan(estimateMinutes); err != nil {
+		return Request{}, err
+	}
+	var req Request
+	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+		r, err := loadRequest(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if !actor.CanAssign && r.CreatedBy != actor.UserID {
+			return errCannotAssign
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE requests SET estimate_minutes = ?, due_at = ?, updated_at = ? WHERE id = ?`,
+			estimateMinutes, nullableTime(due), millis(s.now()), id); err != nil {
+			return fmt.Errorf("guardar la estimación: %w", err)
 		}
 		req, err = loadRequest(ctx, tx, id)
 		return err

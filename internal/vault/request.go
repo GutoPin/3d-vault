@@ -55,6 +55,11 @@ func (s *Service) RequestUnlock(ctx context.Context, actor rules.Actor, assetID 
 		}); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO notices(user_id, kind, by_user, asset_id, text, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			asset.Lock.UserID, noticeUnlock, actor.UserID, assetID, asset.Path, millis(s.now())); err != nil {
+			return fmt.Errorf("guardar el aviso: %w", err)
+		}
 		return s.addEvent(ctx, tx, asset.ProjectID, EventUnlockRequested, assetID, eventPayload{
 			Path: asset.Path, ActorName: user.DisplayName, Lock: asset.Lock,
 		})

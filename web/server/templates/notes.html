@@ -8,7 +8,7 @@
   </div>
   <div class="actions">
     {{if $d.IsFile}}<a class="btn" href="/assets/{{$d.AssetID}}">Ver el archivo</a>{{end}}
-    <a class="btn" href="/solicitudes/nueva?proyecto={{$d.Project.ID}}{{if and $d.Path (not $d.IsFile)}}&amp;carpeta={{$d.Path}}{{end}}">Pedir un modelo aquí</a>
+    {{if $.User.CanAssign}}<a class="btn" href="/solicitudes/nueva?proyecto={{$d.Project.ID}}{{if and $d.Path (not $d.IsFile)}}&amp;carpeta={{$d.Path}}{{end}}">Pedir un modelo aquí</a>{{end}}
   </div>
 </div>
 
