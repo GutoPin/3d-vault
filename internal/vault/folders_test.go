@@ -200,7 +200,8 @@ func TestDeleteAndRestoreProject(t *testing.T) {
 	if p.Archived || p.DeletedAt != nil {
 		t.Errorf("proyecto recuperado = %+v", p)
 	}
-	if got := e.mustHead(a.Asset.ID); got.Lock == nil || got.HeadVersion != 1 {
+	// Vuelve con sus versiones; el bloqueo se soltó al borrarlo (si no, seguía sumando horas).
+	if got := e.mustHead(a.Asset.ID); got.Lock != nil || got.HeadVersion != 1 {
 		t.Errorf("el archivo no volvió igual: %+v", got)
 	}
 	if e.activityCount(actionDeleteProject) != 1 || e.activityCount(actionRestoreProject) != 1 {

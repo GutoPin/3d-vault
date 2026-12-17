@@ -18,8 +18,8 @@ const (
 )
 
 // DeleteProject borra un proyecto: deja de aparecer en las listas y en Mi
-// carpeta y no admite cambios, pero conserva todos sus archivos y versiones y
-// se puede recuperar con RestoreProject, hasta que el administrador lo vacíe
+// carpeta y no admite cambios, pero conserva todos sus archivos y versiones (no
+// sus bloqueos) y se puede recuperar con RestoreProject, hasta que el administrador lo vacíe
 // (purge --project). Cualquier usuario puede hacerlo,
 // salvo que otra persona tenga bloqueado algún archivo: puede estar editándolo.
 func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectID int64) error {
@@ -47,6 +47,13 @@ func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectI
 		rows.Close()
 		if others := lockedByOthers(actor, locked); others != nil {
 			return lockedError("borrar el proyecto", others)
+		}
+		// Los bloqueos propios se sueltan: en un proyecto borrado nadie edita, y
+		// seguirían sumando horas. Al recuperarlo, los archivos vuelven libres.
+		for _, a := range locked {
+			if err := s.releaseLock(ctx, tx, actor, a, false); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE projects SET archived = 1, deleted_at = ?, deleted_by = ? WHERE id = ?`,
 			millis(s.now()), actor.UserID, projectID); err != nil {
