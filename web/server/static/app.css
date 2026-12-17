@@ -680,7 +680,8 @@ ul.setup-rules { list-style: disc; }
 .note-head form { margin-left: auto; }
 .note-head .sub { color: var(--muted); font-size: var(--fs-small); }
 .note-body { overflow-wrap: anywhere; line-height: 1.5; }
-.note.unseen { border-color: var(--warning); }
+.note.unseen { border-color: var(--accent); }
+.note-text a { color: var(--accent); }
 .note-event { padding: 2px var(--card-pad); font-size: var(--fs-small); }
 .note-event .sub { color: var(--muted); }
 .mention { padding: 0 3px; border-radius: 4px; background: var(--active); font-weight: 500; }
@@ -775,3 +776,6 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
 .search-busy { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border: 2px solid var(--muted); border-right-color: transparent; border-radius: 50%; opacity: 0; transition: opacity 120ms; }
 .search-busy.htmx-request { opacity: 1; animation: spin 700ms linear infinite; }
 .days { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; } .days legend { padding: 0; margin-bottom: 6px; font-weight: 600; } .day { display: inline-flex; gap: 6px; align-items: center; }
+.hours-table tbody th, .hours-table tfoot th { color: var(--text); font-size: inherit; font-weight: 500; background: none; }
+.hours-table tbody th a { color: inherit; }
+.input.pct { width: 90px; }

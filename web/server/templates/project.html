@@ -3,8 +3,8 @@
   <div>
     <div class="crumbs"><a href="/">Proyectos</a></div>
     <h1 class="path">{{.Data.Project.Name}}</h1>
-    <p class="sub">{{.Data.Summary}}{{with .Data.Project}}{{if .EstimateMinutes}} · Estimado: {{hours .EstimateMinutes}}{{end}}{{if not .DueAt.IsZero}} · Entrega: {{shortDate .DueAt}}{{end}}{{end}}</p>
-    {{if .Data.Project.Description}}<p class="sub">{{.Data.Project.Description}}</p>{{end}}
+    <p class="sub">{{.Data.Summary}}</p>
+    {{with .Data.Project}}{{if or .Description .EstimateMinutes (not .DueAt.IsZero)}}<p class="sub">{{.Description}}{{if and .Description (or .EstimateMinutes (not .DueAt.IsZero))}} · {{end}}{{if .EstimateMinutes}}Estimado: {{hours .EstimateMinutes}}{{end}}{{if and .EstimateMinutes (not .DueAt.IsZero)}} · {{end}}{{if not .DueAt.IsZero}}Entrega: {{shortDate .DueAt}}{{end}}</p>{{end}}{{end}}
     {{if and .User.CanAssign (not .Data.Project.Archived)}}
     <details class="plan-edit">
       <summary class="text-action">Editar plan del proyecto</summary>

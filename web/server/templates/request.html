@@ -32,10 +32,10 @@
 
 {{if and .Data.IsTaker (eq $r.Status "en_curso")}}
 <form class="assign-row" method="post" action="/solicitudes/{{$r.ID}}/avance">
-  <label for="progress">Mi avance</label>
-  <input class="input compact" id="progress" name="progress" type="number" min="0" max="100" step="5" value="{{$r.Progress}}" aria-describedby="progress-hint">
-  <span class="sub" id="progress-hint">%. Quien la pidió y el panel lo ven.</span>
+  <label for="progress">Mi avance (%)</label>
+  <input class="input compact pct" id="progress" name="progress" type="number" min="0" max="100" step="5" value="{{$r.Progress}}" aria-describedby="progress-hint">
   <button class="btn" type="submit">Guardar avance</button>
+  <span class="sub" id="progress-hint">Quien la pidió y el panel lo ven.</span>
 </form>
 {{end}}
 

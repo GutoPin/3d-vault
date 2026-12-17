@@ -57,14 +57,15 @@ const (
 	chartTop, chartBottom = 10.0, 26.0
 )
 
-// niceMax redondea hacia arriba a 1, 2, 2,5 o 5 por una potencia de 10.
-func niceMax(v float64) float64 {
+// niceStep redondea hacia arriba a 1, 2 o 5 por una potencia de 10: el paso
+// entre las líneas del eje.
+func niceStep(v float64) float64 {
 	if v <= 0 {
 		return 1
 	}
 	p := math.Pow(10, math.Floor(math.Log10(v)))
-	for _, m := range []float64{1, 2, 2.5, 5, 10} {
-		if v <= m*p {
+	for _, m := range []float64{1, 2, 5, 10} {
+		if v <= m*p*1.000001 {
 			return m * p
 		}
 	}
@@ -83,8 +84,9 @@ func rect(x, y, w, h float64) string {
 }
 
 // newColumnChart arma el gráfico. labels: una por columna; every: cada cuántas
-// columnas se escribe la etiqueta del eje; format: cómo se escribe un valor.
-func newColumnChart(title string, labels []string, series []chartSeries, every int, format func(float64) string) columnChart {
+// columnas se escribe la etiqueta del eje, contando desde la última; minTop: el
+// eje llega al menos hasta ahí; format: cómo se escribe un valor.
+func newColumnChart(title string, labels []string, series []chartSeries, every int, minTop float64, format func(float64) string) columnChart {
 	c := columnChart{Title: title, W: chartW, H: chartH, Base: chartH - chartBottom, Left: chartLeft, TickX: chartLeft - 6}
 	if len(series) > 1 {
 		c.Legend = series
@@ -99,11 +101,14 @@ func newColumnChart(title string, labels []string, series []chartSeries, every i
 	for _, t := range totals {
 		top = math.Max(top, t)
 	}
-	top = niceMax(top)
+	step := niceStep(math.Max(top, minTop) / 4)
+	top = step * math.Max(1, math.Ceil(top/step-1e-9))
+	if top < minTop {
+		top = step * math.Ceil(minTop/step-1e-9)
+	}
 	plotH := c.Base - chartTop
-	for i := 0; i <= 4; i++ {
-		v := top * float64(i) / 4
-		c.Ticks = append(c.Ticks, chartTick{Y: c.Base - plotH*float64(i)/4, Label: format(v)})
+	for v := 0.0; v <= top+step/2; v += step {
+		c.Ticks = append(c.Ticks, chartTick{Y: c.Base - plotH*v/top, Label: format(v)})
 	}
 	slot := (chartW - chartLeft - chartRight) / float64(len(labels))
 	barW := math.Min(slot*0.62, 36)
@@ -157,7 +162,7 @@ func newColumnChart(title string, labels []string, series []chartSeries, every i
 			col.Title += " (" + strings.Join(parts, ", ") + ")"
 		}
 		c.Columns = append(c.Columns, col)
-		if every > 0 && (i%every == 0 || i == len(labels)-1) {
+		if every > 0 && (len(labels)-1-i)%every == 0 {
 			c.XLabels = append(c.XLabels, chartLabel{X: chartLeft + slot*float64(i) + slot/2, Label: label})
 		}
 	}

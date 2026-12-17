@@ -11,11 +11,11 @@
   <li class="panel note{{if not .Seen}} unseen{{end}}">
     <div class="note-head">
       {{if not .Seen}}<span class="pill info">Nuevo</span>{{end}}
-      {{if eq .Kind "liberar"}}<b>{{.By}}</b> necesita <a class="path" href="/assets/{{.AssetID}}">{{.Text}}</a> y te pide que lo liberes
+      <span class="note-text">{{if eq .Kind "liberar"}}<b>{{.By}}</b> necesita <a class="path" href="/assets/{{.AssetID}}">{{.Text}}</a> y te pide que lo liberes
       {{else if .Note}}<b>{{.By}}</b> te mencionó en una nota de <a href="{{notesHref .Note.ProjectID .Note.Path}}">{{.Note.ProjectName}}{{if .Note.Path}} / {{.Note.Path}}{{end}}</a>
       {{else if and .RequestID (eq .Kind "solicitud_cambio")}}Solicitud <a href="/solicitudes/{{.RequestID}}">«{{.Request}}»</a>: {{.Text}}
       {{else if .RequestID}}<b>{{.By}}</b> {{.Text}} la solicitud <a href="/solicitudes/{{.RequestID}}">«{{.Request}}»</a>
-      {{else}}<b>{{.By}}</b> {{.Text}} <span class="free">(la nota ya se borró)</span>{{end}}
+      {{else}}<b>{{.By}}</b> {{.Text}} <span class="free">(la nota ya se borró)</span>{{end}}</span>
       <span class="sub">{{when .CreatedAt}}</span>
     </div>
     {{if .Note}}<p class="note-body">{{mentions .Note.Body $.User.Username}}</p>{{end}}

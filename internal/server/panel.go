@@ -124,6 +124,8 @@ func countText(v float64) string { return strconv.Itoa(int(math.Round(v))) }
 
 func minutesText(v float64) string { return hours(int64(math.Round(v))) }
 
+func hoursText(v float64) string { return minutesText(v * 60) }
+
 func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	now := time.Now()
@@ -263,7 +265,7 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		{Label: "Horas del equipo esta semana", Value: minutesText(weekHours), Delta: delta(weekHours, prevHours, minutesText)},
 		{Label: "Versiones subidas esta semana", Value: countText(weekUploads), Sub: formatBytes(weekBytes), Delta: delta(weekUploads, prevUploads, countText)},
 		{Label: "Solicitudes resueltas esta semana", Value: strconv.Itoa(resolvedWeek), Delta: delta(float64(resolvedWeek), float64(resolvedPrev), countText)},
-		{Label: "Solicitudes abiertas", Value: strconv.Itoa(open), Sub: strconv.Itoa(late) + " atrasadas"},
+		{Label: "Solicitudes abiertas", Value: strconv.Itoa(open), Sub: plural(late, "atrasada", "atrasadas")},
 		{Label: "Proyectos atrasados o en riesgo", Value: strconv.Itoa(statusCount[statusLate.Label] + statusCount[statusAtRisk.Label]),
 			Sub: strconv.Itoa(statusCount[statusOnTime.Label]) + " a tiempo"},
 	}
@@ -309,7 +311,7 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.UploadChart = newColumnChart("Versiones subidas por semana", weekLabels,
-		[]chartSeries{{Name: "Versiones", Class: "s1", Values: weekCounts}}, 2, countText)
+		[]chartSeries{{Name: "Versiones", Class: "s1", Values: weekCounts}}, 2, 4, countText)
 
 	// Horas por día, apiladas por persona: las 5 con más horas y «Otros».
 	dayLabels := make([]string, 14)
@@ -374,7 +376,13 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 	if len(series) == 0 {
 		series = []chartSeries{{Name: "Horas", Class: "s1", Values: make([]float64, 14)}}
 	}
-	data.HoursChart = newColumnChart("Horas por día", dayLabels, series, 2, minutesText)
+	// En horas, no en minutos: el eje se lee mejor.
+	for i := range series {
+		for j := range series[i].Values {
+			series[i].Values[j] /= 60
+		}
+	}
+	data.HoursChart = newColumnChart("Horas por día", dayLabels, series, 2, 2, hoursText)
 
 	if len(uploads) > 10 {
 		data.Recent = uploads[:10]

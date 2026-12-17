@@ -2,7 +2,7 @@
 // contraseña) con archivos, proyectos, personas y solicitudes. Ctrl K o «/» la
 // enfoca. Sin JS sigue siendo un formulario que lleva a /search.
 
-import { el } from './lib.js';
+import { count, el } from './lib.js';
 import { icon } from './ui.js';
 import { matchCommands, COMMANDS } from './commands.js';
 
@@ -55,7 +55,7 @@ if (form) {
       group(GROUPS[kind]);
       for (const h of mine) add(h.label, h.sub, h.href, ICONS[kind]);
     }
-    status.textContent = note ?? (options.length ? `${options.length} resultados` : '');
+    status.textContent = note ?? (options.length ? count(options.length, 'resultado', 'resultados') : '');
     setActive(options.length ? 0 : -1);
     open(true);
   }

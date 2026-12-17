@@ -32,7 +32,7 @@
           <td data-label="Avance:">{{if .HasPlan}}<span class="num">{{.Progress}} %</span><progress class="meter" max="100" value="{{.Progress}}" aria-label="Avance de {{.Name}}"></progress>{{else}}<span class="free">—</span>{{end}}</td>
           <td data-label="Horas:" class="n num nowrap">{{minHours .Spent}}{{if .Estimate}} <span class="sub{{if .OverSpent}} over{{end}}">de {{hours .Estimate}}</span>{{end}}</td>
           <td data-label="Entrega:" class="nowrap">{{if .Due.IsZero}}<span class="free">—</span>{{else}}{{shortDate .Due}}{{end}}</td>
-          <td data-label="Abiertas:" class="n num">{{.Open}}{{if .Late}} <span class="pill neg">{{.Late}} atrasadas</span>{{end}}</td>
+          <td data-label="Abiertas:" class="n num">{{.Open}}{{if .Late}} <span class="pill neg">{{plural .Late "atrasada" "atrasadas"}}</span>{{end}}</td>
         </tr>
       {{end}}
       </tbody>
