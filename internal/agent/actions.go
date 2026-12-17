@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -231,6 +232,12 @@ func (e *Engine) clientFor(ctx context.Context) (Config, *client.Client, error) 
 		return Config{}, nil, errors.New("esta PC aún no está configurada")
 	}
 	return cfg, e.newClient(cfg), nil
+}
+
+// Client devuelve el cliente de la cuenta conectada.
+func (e *Engine) Client(ctx context.Context) (*client.Client, error) {
+	_, c, err := e.clientFor(ctx)
+	return c, err
 }
 
 // LockResult es el resultado de bloquear.
@@ -568,6 +575,118 @@ func (e *Engine) MoveOnServer(ctx context.Context, assetID int64, newPath string
 		return err
 	}
 	e.note(ctx, "%s renombrado a %s en el servidor", oldPath, asset.Path)
+	return e.SyncNow(ctx)
+}
+
+// Versions devuelve el historial de un archivo, la más nueva primero.
+func (e *Engine) Versions(ctx context.Context, assetID int64) ([]vault.Version, error) {
+	_, c, err := e.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.Versions(ctx, assetID)
+}
+
+// localFile devuelve lo que esta PC sabe de un archivo y dónde está.
+func (e *Engine) localFile(ctx context.Context, assetID int64) (Config, *client.Client, FileRecord, string, string, error) {
+	cfg, c, err := e.clientFor(ctx)
+	if err != nil {
+		return cfg, nil, FileRecord{}, "", "", err
+	}
+	rec, found, err := e.store.File(ctx, assetID)
+	if err == nil && !found {
+		err = errors.New("este archivo no está en esta PC")
+	}
+	if err != nil {
+		return cfg, nil, rec, "", "", err
+	}
+	dir, target, err := e.pathsOf(ctx, cfg, rec)
+	return cfg, c, rec, dir, target, err
+}
+
+// SaveVersion baja una versión anterior junto al archivo, como «nombre (v3).ext».
+// No toca el archivo sincronizado ni pisa otra copia. Devuelve el nombre de la copia.
+func (e *Engine) SaveVersion(ctx context.Context, assetID, number int64) (string, error) {
+	_, c, rec, dir, target, err := e.localFile(ctx, assetID)
+	if err != nil {
+		return "", err
+	}
+	versions, err := c.Versions(ctx, assetID)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(versions, func(v vault.Version) bool { return v.Number == number })
+	if i < 0 {
+		return "", errors.New("esa versión ya no existe")
+	}
+	v := versions[i]
+
+	label := fmt.Sprintf("%s (v%d)", rec.Path, number)
+	e.mu.Lock()
+	e.current = label
+	e.mu.Unlock()
+	e.totalBytes.Add(v.SizeBytes)
+	defer func() {
+		e.finishTransfer(v.SizeBytes)
+		e.mu.Lock()
+		if e.current == label {
+			e.current = ""
+		}
+		e.mu.Unlock()
+	}()
+	// shortcut: en Linux la limpieza de temporales de una sincronización a la vez
+	// podría borrar este; en Windows un archivo abierto no se borra.
+	tmp, err := c.Download(ctx, v, filepath.Join(dir, tmpDirName), func(n int64) { e.doneBytes.Add(n) })
+	if err != nil {
+		return "", err
+	}
+	ext := filepath.Ext(target)
+	stem := strings.TrimSuffix(target, ext)
+	dest := fmt.Sprintf("%s (v%d)%s", stem, number, ext)
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(dest); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		dest = fmt.Sprintf("%s (v%d) %d%s", stem, number, n, ext)
+	}
+	if err := e.renameRetry(ctx, tmp, dest); err != nil {
+		_ = os.Remove(tmp)
+		return "", fmt.Errorf("guardar la copia: %w", err)
+	}
+	e.note(ctx, "Copia de la v%d de %s guardada como %s", number, rec.Path, filepath.Base(dest))
+	return filepath.Base(dest), nil
+}
+
+// Restore vuelve a una versión anterior: crea una versión nueva con su contenido.
+// Como al subir, bloquea el archivo si hace falta y lo libera al terminar.
+func (e *Engine) Restore(ctx context.Context, assetID, number int64) error {
+	cfg, c, rec, _, _, err := e.localFile(ctx, assetID)
+	if err != nil {
+		return err
+	}
+	if rec.Status == StatusChanged {
+		return errors.New("tienes cambios sin subir en este archivo: súbelos antes de volver a otra versión")
+	}
+	e.mu.Lock()
+	snap := e.snapshots[rec.ProjectID]
+	e.mu.Unlock()
+	i := slices.IndexFunc(snap.Assets, func(a vault.Asset) bool { return a.ID == assetID })
+	lockedHere := i >= 0 && e.mineHere(cfg, snap.Assets[i].Lock)
+	if !lockedHere {
+		if _, err := c.Lock(ctx, assetID, false); err != nil {
+			return err
+		}
+	}
+	result, err := c.Restore(ctx, assetID, number, rec.Version)
+	if !lockedHere {
+		if uerr := c.Unlock(ctx, assetID); uerr != nil {
+			e.log.WarnContext(ctx, "no se pudo liberar tras restaurar", slog.Any("error", uerr))
+		}
+	}
+	if err != nil {
+		return err
+	}
+	e.note(ctx, "%s: se volvió a la v%d (ahora es la v%d)", rec.Path, number, result.Version.Number)
 	return e.SyncNow(ctx)
 }
 

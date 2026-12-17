@@ -726,3 +726,30 @@ func TestRetryStopsWhenCanceled(t *testing.T) {
 		t.Fatalf("intentos = %d", attempts.Load())
 	}
 }
+
+func TestRequestUnlock(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	c := e.client(nil)
+	asset := e.push(c, randomBytes(t, 1024), "Primera versión").Commit.Asset
+
+	if err := c.RequestUnlock(e.ctx, asset.ID); err == nil {
+		t.Fatal("pedir un archivo sin bloquear debería fallar")
+	}
+	ana, err := e.svc.CreateUser(e.ctx, 0, vault.NewUserInput{Username: "ana", DisplayName: "Ana", Password: testPassword})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Lock(e.ctx, rules.Actor{UserID: ana.ID, ClientID: "pc-ana"}, asset.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RequestUnlock(e.ctx, asset.ID); err != nil {
+		t.Fatalf("RequestUnlock: %v", err)
+	}
+	// Repetirlo enseguida lo frena el servidor, con un mensaje para mostrar.
+	var ruleErr *rules.Error
+	if err := c.RequestUnlock(e.ctx, asset.ID); !errors.As(err, &ruleErr) || ruleErr.Message == "" {
+		t.Fatalf("segunda petición = %v", err)
+	}
+}

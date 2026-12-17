@@ -315,6 +315,30 @@ func (s *Store) SetExcluded(ctx context.Context, projectID int64, paths []string
 	return nil
 }
 
+func noticeKey(userID int64) string { return "aviso:" + strconv.FormatInt(userID, 10) }
+
+// LastNotice es el aviso más nuevo que ya se mostró en Windows a esa cuenta.
+func (s *Store) LastNotice(ctx context.Context, userID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, noticeKey(userID)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("leer los avisos mostrados: %w", err)
+	}
+	return id, nil
+}
+
+// SetLastNotice guarda el aviso más nuevo que ya se mostró.
+func (s *Store) SetLastNotice(ctx context.Context, userID, id int64) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings(key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, noticeKey(userID), strconv.FormatInt(id, 10)); err != nil {
+		return fmt.Errorf("guardar los avisos mostrados: %w", err)
+	}
+	return nil
+}
+
 // SetSelected elige o deja de elegir un proyecto.
 func (s *Store) SetSelected(ctx context.Context, id int64, selected bool) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE projects SET selected = ? WHERE id = ?`, selected, id)

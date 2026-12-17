@@ -347,6 +347,64 @@ func (c *Client) Delete(ctx context.Context, assetID, baseVersion int64) error {
 	return c.doJSON(ctx, jsonTimeout, http.MethodDelete, fmt.Sprintf("/api/assets/%d?base_version=%d", assetID, baseVersion), nil, nil)
 }
 
+// Restore crea una versión nueva con el contenido de la versión number. base es la
+// versión que tiene esta PC: si otro subió entretanto, el servidor lo rechaza.
+func (c *Client) Restore(ctx context.Context, assetID, number, base int64) (vault.CommitResult, error) {
+	var result vault.CommitResult
+	err := c.doJSON(ctx, commitTimeout, http.MethodPost, fmt.Sprintf("/api/assets/%d/restore/%d", assetID, number), map[string]int64{"base_version": base}, &result)
+	return result, err
+}
+
+// RequestUnlock avisa a quien tiene bloqueado el archivo de que lo necesitas.
+func (c *Client) RequestUnlock(ctx context.Context, assetID int64) error {
+	return c.doJSON(ctx, jsonTimeout, http.MethodPost, fmt.Sprintf("/api/assets/%d/request-unlock", assetID), nil, nil)
+}
+
+// PendingItem es un archivo que esta PC tiene sin subir. Status: new, changed,
+// missing, moved, conflict o error.
+type PendingItem struct {
+	Path   string `json:"path"`
+	Status string `json:"status"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// ReportPending cuenta al servidor lo que esta PC tiene sin subir en un proyecto,
+// para que los demás lo vean en la web. Una lista vacía quita el aviso.
+func (c *Client) ReportPending(ctx context.Context, projectID int64, items []PendingItem) error {
+	return c.doJSON(ctx, jsonTimeout, http.MethodPut, fmt.Sprintf("/api/projects/%d/pending", projectID), map[string]any{"items": items}, nil)
+}
+
+// Notice es un aviso para esta cuenta: una mención, un cambio en una solicitud o,
+// con Kind "liberar", que alguien necesita un archivo que tienes bloqueado.
+type Notice struct {
+	ID        int64     `json:"id"`
+	Kind      string    `json:"kind"`
+	Message   string    `json:"message"`
+	Link      string    `json:"link"`
+	AssetID   int64     `json:"asset_id,omitempty"`
+	RequestID int64     `json:"request_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Seen      bool      `json:"seen"`
+}
+
+// Notices devuelve los últimos avisos, el más nuevo primero.
+func (c *Client) Notices(ctx context.Context) ([]Notice, error) {
+	var out []Notice
+	err := c.doJSON(ctx, jsonTimeout, http.MethodGet, "/api/notices", nil, &out)
+	return out, err
+}
+
+// MarkNoticesSeen marca todos los avisos como vistos.
+func (c *Client) MarkNoticesSeen(ctx context.Context) error {
+	return c.doJSON(ctx, jsonTimeout, http.MethodPost, "/api/notices/seen", nil, nil)
+}
+
+// Call hace una petición JSON cualquiera a la API. La usa la ventana de la app para
+// las solicitudes, que solo muestra lo que el servidor responde.
+func (c *Client) Call(ctx context.Context, method, path string, in, out any) error {
+	return c.doJSON(ctx, jsonTimeout, method, path, in, out)
+}
+
 // streamStall es cuánto se espera sin recibir nada. El servidor envía un latido cada
 // 25 s, así que tanto silencio indica una conexión muerta que TCP aún no ha notado.
 const streamStall = 90 * time.Second

@@ -17,8 +17,8 @@
     <a class="nav-item" href="#cambios" data-tab="cambios"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#upload"></use></svg>Cambios<span class="count" id="count-cambios" hidden></span></a>
     <a class="nav-item" href="#archivos" data-tab="archivos"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#folder"></use></svg>Archivos</a>
     <a class="nav-item" href="#proyectos" data-tab="proyectos"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#package"></use></svg>Proyectos</a>
-    <button class="nav-item nav-web" type="button" data-act="web" data-path="/solicitudes" title="Se abre en el navegador"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#hand"></use></svg>Solicitudes</button>
-    <button class="nav-item nav-web" type="button" data-act="web" data-path="/avisos" title="Menciones con @ y solicitudes que te asignan. Se abre en el navegador"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#info"></use></svg>Avisos</button>
+    <a class="nav-item" href="#solicitudes" data-tab="solicitudes"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#hand"></use></svg>Solicitudes</a>
+    <a class="nav-item" href="#avisos" data-tab="avisos"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#info"></use></svg>Avisos<span class="count" id="count-avisos" hidden></span></a>
     <a class="nav-item" href="#ajustes" data-tab="ajustes"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#settings"></use></svg>Ajustes</a>
     <div class="bottom">
       <p class="who" id="who"></p>
@@ -26,6 +26,10 @@
     </div>
   </nav>
   <main id="main">
+    <div class="panel strip" id="strip" hidden>
+      <p><b id="strip-file" role="status"></b><span id="strip-text"></span></p>
+      <progress id="strip-bar" aria-label="Avance de la transferencia"></progress>
+    </div>
     <section data-view="inicio">
       <div class="hero" id="hero"></div>
       <div id="errors"></div>
@@ -43,6 +47,7 @@
       </div>
       <div class="panel bulk-delete" id="bulk-delete" hidden>
         <p class="sub">Lo borrado en esta PC sigue en 3D-Vault. Márcalo arriba para borrarlo también allí, de una vez.</p>
+        <span class="sub" id="delete-progress" role="status"></span>
         <button class="btn danger big" type="button" id="delete-btn"></button>
       </div>
       <form class="panel commit" id="commit" hidden>
@@ -57,9 +62,13 @@
 
     <section data-view="archivos" hidden>
       <div class="title-row"><div><h1>Archivos</h1><p class="sub" id="files-sub"></p></div>
-        <div class="title-actions"><input class="input" type="search" id="filter" placeholder="Buscar archivo" aria-label="Buscar archivo">
-        <button class="btn" type="button" data-act="create"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>Nuevo proyecto</button></div></div>
+        <div class="title-actions"><input class="input" type="search" id="filter" placeholder="Buscar archivo" aria-label="Buscar archivo"></div></div>
       <label class="check all-files"><input type="checkbox" id="all-files"> Ver también texturas, FBX y otros</label>
+      <div class="panel select-bar" id="files-bar" hidden>
+        <label class="check"><input type="checkbox" id="files-all"> Seleccionar todo</label>
+        <span class="sub" id="files-progress" role="status"></span>
+        <button class="btn danger" type="button" id="files-delete" disabled></button>
+      </div>
       <div id="files"></div>
     </section>
 
@@ -71,6 +80,18 @@
         <ul class="project-list" id="projects"></ul>
         <div class="form-foot"><button class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#check"></use></svg>Guardar</button></div>
       </form>
+    </section>
+
+    <section data-view="solicitudes" hidden>
+      <div class="title-row"><div><h1>Solicitudes</h1><p class="sub">Trabajo que te piden. Toma una libre, marca cuánto llevas y avisa cuando esté lista para revisar.</p></div>
+        <div class="title-actions"><button class="btn" type="button" data-act="req-reload"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"></use></svg>Actualizar</button>
+        <button class="btn primary" type="button" data-act="req-new" id="req-new" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>Nueva solicitud</button></div></div>
+      <div id="requests" aria-busy="true"><p class="empty">Cargando…</p></div>
+    </section>
+
+    <section data-view="avisos" hidden>
+      <div class="title-row"><div><h1>Avisos</h1><p class="sub">Menciones con @, cambios en tus solicitudes y archivos que alguien necesita. También salen en Windows.</p></div></div>
+      <div id="notices"></div>
     </section>
 
     <section data-view="ajustes" hidden>
@@ -131,6 +152,46 @@
     <div class="form-foot">
       <button class="btn ghost" type="submit" value="">Cancelar</button>
       <button class="btn primary" type="submit" value="ok">Crear</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="history-dialog" class="panel history-dialog" aria-labelledby="history-title">
+  <form method="dialog">
+    <h2 id="history-title">Versiones</h2>
+    <p class="sub">«Guardar una copia» la baja junto al archivo, con la versión en el nombre, sin tocar el tuyo. «Volver a esta versión» crea una versión nueva igual a esa: no se pierde ninguna.</p>
+    <ul class="history-list" id="history-list"></ul>
+    <div class="form-foot"><button class="btn ghost" type="submit" value="">Cerrar</button></div>
+  </form>
+</dialog>
+
+<dialog id="req-dialog" class="panel req-dialog" aria-labelledby="req-title">
+  <form method="dialog" id="req-form">
+    <h2 id="req-title"></h2>
+    <p class="sub" id="req-meta"></p>
+    <ul class="req-thread" id="req-thread" aria-live="polite"></ul>
+    <div class="field"><label for="req-message">Escribe un mensaje</label><textarea class="input" id="req-message" rows="3" maxlength="4000"></textarea></div>
+    <div class="form-foot">
+      <button class="btn ghost" type="submit" value="">Cerrar</button>
+      <button class="btn primary" type="submit" value="send" id="req-send">Enviar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="new-req-dialog" class="panel req-dialog" aria-labelledby="new-req-title">
+  <form method="dialog" id="new-req-form">
+    <h2 id="new-req-title">Nueva solicitud</h2>
+    <div class="field"><label for="nr-title">Título</label><input class="input" id="nr-title" maxlength="140" required autocomplete="off"></div>
+    <div class="field"><label for="nr-body">Qué hay que hacer</label><textarea class="input" id="nr-body" rows="4" maxlength="8000" required></textarea></div>
+    <div class="nr-grid">
+      <div class="field"><label for="nr-project">Proyecto</label><select class="input" id="nr-project"></select></div>
+      <div class="field"><label for="nr-folder">Carpeta</label><input class="input" id="nr-folder" placeholder="Opcional, por ejemplo personajes/ana" autocomplete="off"></div>
+      <div class="field"><label for="nr-assignee">Quién la hace</label><select class="input" id="nr-assignee"></select></div>
+      <div class="field"><label for="nr-estimate">Horas estimadas</label><input class="input" id="nr-estimate" type="number" min="0" step="0.5" placeholder="Opcional"></div>
+      <div class="field"><label for="nr-due">Para el día</label><input class="input" id="nr-due" type="date"></div>
+    </div>
+    <div class="form-foot">
+      <button class="btn ghost" type="submit" value="" formnovalidate>Cancelar</button>
+      <button class="btn primary" type="submit" value="ok" id="nr-create">Crear solicitud</button>
     </div>
   </form>
 </dialog>

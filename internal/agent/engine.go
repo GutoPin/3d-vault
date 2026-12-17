@@ -130,9 +130,10 @@ type Engine struct {
 	freeSpace func(path string) (uint64, error)
 	now       func() time.Time
 
-	wake      chan struct{}
-	reconnect chan struct{}
-	syncMu    sync.Mutex
+	wake       chan struct{}
+	reconnect  chan struct{}
+	noticeWake chan struct{}
+	syncMu     sync.Mutex
 
 	mu          sync.Mutex
 	online      bool
@@ -151,6 +152,8 @@ type Engine struct {
 	uploading   string
 	uploadIndex int
 	uploadCount int
+	notices     []client.Notice
+	reported    map[int64]sentPending
 }
 
 // NewEngine devuelve un Engine.
@@ -169,6 +172,8 @@ func NewEngine(opts Options) *Engine {
 		now:         opts.Now,
 		wake:        make(chan struct{}, 1),
 		reconnect:   make(chan struct{}, 1),
+		noticeWake:  make(chan struct{}, 1),
+		reported:    make(map[int64]sentPending),
 		busy:        make(map[int64]bool),
 		busyPaths:   make(map[string]bool),
 		snapshots:   make(map[int64]vault.Snapshot),
@@ -234,6 +239,7 @@ func (e *Engine) Run(ctx context.Context) error {
 		wg.Go(func() { e.watchLoop(ctx, watcher) })
 	}
 	wg.Go(func() { e.syncLoop(ctx) })
+	wg.Go(func() { e.noticeLoop(ctx) })
 	e.Wake()
 	wg.Wait()
 	return ctx.Err()
@@ -301,6 +307,7 @@ func (e *Engine) streamLoop(ctx context.Context) {
 		err = e.newClient(cfg).Stream(streamCtx, ids, func(string) {
 			e.setOnline(true)
 			e.Wake()
+			e.wakeNotices()
 		})
 		reconnectAsked := streamCtx.Err() != nil && ctx.Err() == nil
 		cancel()
@@ -447,6 +454,7 @@ func (e *Engine) Connect(ctx context.Context, server, username, password string)
 	}
 	e.Reconnect()
 	e.Wake()
+	e.wakeNotices()
 	return nil
 }
 
@@ -740,6 +748,8 @@ func (e *Engine) syncProject(ctx context.Context, cfg Config, c *client.Client, 
 
 	if err := e.scanNewFiles(ctx, dir, p); err != nil {
 		problems = append(problems, "No se pudo revisar la carpeta: "+err.Error())
+	} else {
+		e.reportPending(ctx, c, dir, p)
 	}
 
 	e.mu.Lock()

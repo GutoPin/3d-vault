@@ -8,12 +8,12 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -65,8 +65,9 @@ func New(o Options) http.Handler {
 		"connect": h.connect, "root": h.root, "projects": h.projects, "refresh": h.refresh,
 		"sync": h.sync, "pause": h.pause, "lock": h.lock, "unlock": h.unlock, "upload": h.upload,
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
-		"history": h.history, "autostart": h.autostart, "quit": h.quit, "blender": h.blender,
-		"folders": h.folders, "exclude": h.exclude, "create": h.create, "web": h.web,
+		"versions": h.versions, "savecopy": h.savecopy, "restore": h.restore, "askunlock": h.askunlock,
+		"autostart": h.autostart, "quit": h.quit, "blender": h.blender, "seen": h.seen, "server": h.server,
+		"folders": h.folders, "exclude": h.exclude, "create": h.create,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -142,6 +143,7 @@ type stateView struct {
 	Files         []agent.FileView
 	NewFiles      []agent.NewFile
 	Conflicts     []agent.Conflict
+	Notices       []client.Notice
 }
 
 func (h *handler) state(w http.ResponseWriter, r *http.Request) {
@@ -162,17 +164,19 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 	v.Projects, _ = h.Engine.Projects(ctx)
 	v.Files, _ = h.Engine.Files(ctx)
 	v.Conflicts, _ = h.Engine.Conflicts(ctx)
+	v.Notices = h.Engine.Notices()
 	writeJSON(w, http.StatusOK, v)
 }
 
 // request es el cuerpo de cualquier acción; cada una usa sus campos.
 type request struct {
-	Server, Username, Password, Root, Comment, Path, NewPath, Name string
-	AssetID, ProjectID, ConflictID                                 int64
-	Selected                                                       []int64
-	Folders                                                        []string
-	Items                                                          []uploadItem
-	Paused, Takeover, Release, Enabled                             bool
+	Server, Username, Password, Root, Comment, Path, NewPath, Name, Method string
+	AssetID, ProjectID, ConflictID, Number                                 int64
+	Body                                                                   json.RawMessage
+	Selected                                                               []int64
+	Folders                                                                []string
+	Items                                                                  []uploadItem
+	Paused, Takeover, Release, Enabled                                     bool
 }
 
 type uploadItem struct {
@@ -286,30 +290,49 @@ func (h *handler) dismiss(ctx context.Context, req request) (any, error) {
 	return nil, h.Engine.DismissConflict(ctx, req.ConflictID)
 }
 
-// webPages son las páginas de la web que la app abre desde su menú.
-var webPages = map[string]bool{"/solicitudes": true, "/avisos": true}
+// serverPaths es lo de la API del servidor que la ventana pide tal cual: las
+// solicitudes, quién soy y a quién se le puede asignar. Los permisos los pone el servidor.
+var serverPaths = regexp.MustCompile(`^/api/(requests(/[0-9]+)?|requests\?ver=(mias|libres|pedidas)|people|me)$`)
 
-// web abre en el navegador una página de la web: Solicitudes o Avisos, que
-// viven allí para que funcionen igual en cualquier PC.
-func (h *handler) web(ctx context.Context, req request) (any, error) {
-	if !webPages[req.Path] {
-		return nil, errors.New("página no válida")
+// server pasa una petición de la ventana al servidor con la sesión de esta PC.
+func (h *handler) server(ctx context.Context, req request) (any, error) {
+	if (req.Method != http.MethodGet && req.Method != http.MethodPost) || !serverPaths.MatchString(req.Path) {
+		return nil, errors.New("petición no válida")
 	}
-	cfg, err := h.Engine.Config(ctx)
+	c, err := h.Engine.Client(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return nil, agent.OpenURL(cfg.Server + req.Path)
+	var in any
+	if len(req.Body) > 0 {
+		in = req.Body
+	}
+	var out json.RawMessage
+	if err := c.Call(ctx, req.Method, req.Path, in, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// history abre en el navegador la ficha del archivo, con sus versiones: descargarlas
-// y restaurarlas se hace allí.
-func (h *handler) history(ctx context.Context, req request) (any, error) {
-	cfg, err := h.Engine.Config(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return nil, agent.OpenURL(fmt.Sprintf("%s/assets/%d#historial", cfg.Server, req.AssetID))
+func (h *handler) seen(ctx context.Context, _ request) (any, error) {
+	return nil, h.Engine.MarkNoticesSeen(ctx)
+}
+
+func (h *handler) askunlock(ctx context.Context, req request) (any, error) {
+	return nil, h.Engine.RequestUnlock(ctx, req.AssetID)
+}
+
+func (h *handler) versions(ctx context.Context, req request) (any, error) {
+	return h.Engine.Versions(ctx, req.AssetID)
+}
+
+func (h *handler) savecopy(ctx context.Context, req request) (any, error) {
+	name, err := h.Engine.SaveVersion(ctx, req.AssetID, req.Number)
+	return map[string]string{"name": name}, err
+}
+
+func (h *handler) restore(ctx context.Context, req request) (any, error) {
+	return nil, h.Engine.Restore(ctx, req.AssetID, req.Number)
 }
 
 // folders devuelve lo que hay en el servidor de un proyecto y las carpetas que esta

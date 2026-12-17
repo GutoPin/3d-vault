@@ -70,3 +70,15 @@ func TestOnlyTheWindowUsesTheAPI(t *testing.T) {
 		t.Fatalf("cookie = %+v", c)
 	}
 }
+
+// La ventana solo llega a las solicitudes del servidor, no al resto de la API.
+func TestServerPaths(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/requests": true, "/api/requests/12": true, "/api/requests?ver=libres": true, "/api/people": true, "/api/me": true,
+		"/api/tokens": false, "/api/requests/12/../../tokens": false, "/api/requests?ver=todas": false, "/api/me/": false,
+	} {
+		if serverPaths.MatchString(path) != want {
+			t.Errorf("%s: permitido = %v", path, !want)
+		}
+	}
+}

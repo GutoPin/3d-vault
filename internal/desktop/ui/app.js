@@ -37,6 +37,9 @@ async function post(name, body = {}) {
   return data;
 }
 
+// api pide algo a la API del servidor a través de la app, con la sesión de esta PC.
+const api = (method, path, body) => post('server', { Method: method, Path: path, Body: body });
+
 // run deja el botón ocupado mientras dura la acción y avisa del resultado.
 async function run(button, fn, okText) {
   if (button?.classList.contains('busy')) return;
@@ -60,13 +63,19 @@ async function run(button, fn, okText) {
 
 // ---------- pestañas ----------
 
+const currentTab = () => location.hash.slice(1) || 'inicio';
+
 function showTab() {
-  const tab = location.hash.slice(1) || 'inicio';
+  const tab = currentTab();
   document.querySelectorAll('[data-view]').forEach((s) => { s.hidden = s.dataset.view !== tab; });
   document.querySelectorAll('[data-tab]').forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  if (!state?.Connected) return;
+  if (tab === 'solicitudes') loadRequests();
+  if (tab === 'avisos') markSeen();
+  renderStrip(state);
 }
 addEventListener('hashchange', showTab);
 
@@ -110,12 +119,60 @@ function render() {
     return;
   }
   $('who').textContent = s.DisplayName;
+  measureRate(s.Status);
+  renderStrip(s);
   renderHero(s);
   renderChanges(s);
   renderUpload(s);
   renderFiles(s);
   renderProjects(s);
+  renderNotices(s);
   renderSettings(s);
+}
+
+// ---------- avance de lo que se sube o se baja ----------
+
+// La velocidad se calcula aquí, entre una lectura del estado y la siguiente, y se
+// suaviza para que el tiempo restante no salte a cada momento.
+const speed = { at: 0, done: 0, rate: 0 };
+function measureRate(st) {
+  const now = performance.now();
+  if (st.TotalBytes <= 0 || st.DoneBytes < speed.done) Object.assign(speed, { at: 0, done: 0, rate: 0 });
+  if (st.TotalBytes <= 0) return;
+  if (speed.at && now > speed.at) {
+    const rate = (st.DoneBytes - speed.done) / ((now - speed.at) / 1000);
+    speed.rate = speed.rate ? speed.rate * 0.7 + rate * 0.3 : rate;
+  }
+  Object.assign(speed, { at: now, done: st.DoneBytes });
+}
+
+function timeLeft(seconds) {
+  if (seconds < 60) return `quedan ${Math.max(1, Math.round(seconds))} s`;
+  const min = Math.round(seconds / 60);
+  return min < 60 ? `quedan ${min} min` : `quedan ${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+// progressText: «42 % · 1,2 GB de 3,0 GB · 8,5 MB/s · quedan 4 min».
+function progressText(st) {
+  const done = Math.min(st.DoneBytes, st.TotalBytes);
+  const parts = [`${Math.floor(100 * done / st.TotalBytes)} %`, `${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`];
+  if (speed.rate > 0) parts.push(`${formatBytes(speed.rate)}/s`, timeLeft((st.TotalBytes - done) / speed.rate));
+  return parts.join(' · ');
+}
+
+// renderStrip muestra el avance arriba en todas las pestañas menos Inicio, que
+// ya lo tiene grande.
+function renderStrip(s) {
+  const st = s.Status;
+  const on = st.TotalBytes > 0 && st.State !== 'paused' && currentTab() !== 'inicio';
+  $('strip').hidden = !on;
+  if (!on) return;
+  const file = st.UploadFile || st.CurrentFile;
+  const label = file ? `${st.UploadFile ? 'Subiendo' : 'Bajando'} ${file}` : 'Preparando…';
+  if ($('strip-file').textContent !== label) $('strip-file').textContent = label;
+  $('strip-text').textContent = ` · ${progressText(st)}`;
+  $('strip-bar').max = st.TotalBytes;
+  $('strip-bar').value = Math.min(st.DoneBytes, st.TotalBytes);
 }
 
 const HERO = {
@@ -149,8 +206,9 @@ function renderHero(s) {
   // El avance cambia a cada momento: se actualiza en su sitio, sin rehacer los botones.
   if (progress) {
     const done = Math.min(st.DoneBytes, st.TotalBytes);
-    $('hero-percent').textContent = `${Math.floor(100 * done / st.TotalBytes)} %`;
-    $('hero-bytes').textContent = ` · ${formatBytes(done)} de ${formatBytes(st.TotalBytes)}`;
+    const [percent, ...rest] = progressText(st).split(' · ');
+    $('hero-percent').textContent = percent;
+    $('hero-bytes').textContent = ` · ${rest.join(' · ')}`;
     $('hero-bar').max = st.TotalBytes;
     $('hero-bar').value = done;
   }
@@ -316,28 +374,38 @@ $('commit').addEventListener('submit', async (e) => {
   }
 });
 
-// Borrar en 3D-Vault, de una vez, lo marcado que se borró en esta PC. Va a la
-// Papelera del proyecto: se puede recuperar desde la web.
-$('delete-btn').addEventListener('click', async () => {
-  const rows = changeRows(state).filter((r) => r.kind === 'missing' && selected.has(r.key));
-  if (!rows.length) return;
-  const names = rows.slice(0, 5).map((r) => r.path).join(', ') + (rows.length > 5 ? ` y ${rows.length - 5} más` : '');
-  const question = `¿Borrar ${plural(rows.length, 'archivo', 'archivos')} en 3D-Vault para todos? (${names}). Quedan en la Papelera del proyecto y se pueden recuperar desde la web.`;
-  if (!await ask(question, { ok: 'Borrar', danger: true })) return;
+// deleteMany borra en 3D-Vault, con una sola pregunta, los archivos marcados
+// ({id, path}). Van a la Papelera del proyecto: se recuperan desde la web. line
+// muestra por cuál va. Devuelve los ids que se borraron.
+async function deleteMany(button, rows, line, question) {
+  if (!rows.length || !await ask(question, { ok: 'Borrar', danger: true, list: rows.slice(0, 8).map((r) => r.path).concat(rows.length > 8 ? [`y ${rows.length - 8} más`] : []) })) return [];
+  const done = [];
   const failed = [];
-  await run($('delete-btn'), async () => {
-    for (const r of rows) {
+  await run(button, async () => {
+    for (const [i, r] of rows.entries()) {
+      line.textContent = `Borrando ${i + 1} de ${rows.length}: ${r.path}`;
       try {
-        await post('delete', { AssetID: r.f.AssetID });
-        selected.delete(r.key);
+        await post('delete', { AssetID: r.id });
+        done.push(r.id);
       } catch (err) {
         failed.push(`${r.path}: ${err.message}`);
       }
     }
   });
-  const done = rows.length - failed.length;
-  if (done) toast(`${plural(done, 'archivo borrado', 'archivos borrados')} en 3D-Vault.`);
+  // El resumen queda a la vista: los avisos se van solos.
+  line.textContent = failed.length ? `${plural(done.length, 'borrado', 'borrados')}. No se pudo: ${failed.join('; ')}` : '';
+  if (done.length) toast(`${plural(done.length, 'archivo borrado', 'archivos borrados')} en 3D-Vault.`);
   for (const f of failed) toast(f, 'error');
+  return done;
+}
+
+// Borrar en 3D-Vault, de una vez, lo marcado que se borró en esta PC.
+$('delete-btn').addEventListener('click', async () => {
+  const rows = changeRows(state).filter((r) => r.kind === 'missing' && selected.has(r.key));
+  const n = plural(rows.length, 'archivo', 'archivos');
+  const done = await deleteMany($('delete-btn'), rows.map((r) => ({ id: r.f.AssetID, path: r.path })), $('delete-progress'),
+    `¿Borrar ${n} en 3D-Vault para todos? Quedan en la Papelera del proyecto y se pueden recuperar desde la web.`);
+  for (const r of rows) if (done.includes(r.f.AssetID)) selected.delete(r.key);
   drawn.changes = null;
   render();
 });
@@ -416,7 +484,9 @@ function folderItem(node, parent, depth, searching) {
 
 function fileItem(f, name) {
   const [label, mark, tone] = fileState(f);
+  const other = f.Lock && !f.LockedHere && !f.LockedElsewhere;
   return el('li', { class: 'file-row' },
+    el('input', { type: 'checkbox', 'data-file': f.AssetID, 'data-focus': `s${f.AssetID}`, checked: pickedFiles.has(f.AssetID), 'aria-label': `Marcar ${f.Path}` }),
     el('div', { class: 'change-main' },
       el('p', { class: 'change-path' }, name),
       el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · v${f.LocalVersion || f.HeadVersion} · ${formatBytes(f.SizeBytes)}`,
@@ -424,9 +494,26 @@ function fileItem(f, name) {
     el('div', { class: 'row-actions' },
       !f.Lock && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Bloquear ${f.Path}` }, icon('lock'), 'Bloquear'),
       f.LockedHere && el('button', { class: 'btn', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'data-changed': f.Status === 'changed' || undefined, 'aria-label': `Liberar ${f.Path}` }, icon('lock-open'), 'Liberar'),
+      other && el('button', { class: 'btn', type: 'button', 'data-act': 'askunlock', 'data-id': f.AssetID, 'data-who': f.Lock.display_name, 'data-focus': `u${f.AssetID}`, 'aria-label': `Pedir a ${f.Lock.display_name} que libere ${f.Path}` }, icon('hand'), 'Pedir que lo libere'),
       f.LockedElsewhere && el('button', { class: 'btn', type: 'button', 'data-act': 'takeover', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Traer a esta PC el bloqueo de ${f.Path}` }, icon('lock'), 'Traer el bloqueo a esta PC'),
       el('button', { class: 'btn ghost icon-only', type: 'button', 'data-act': 'history', 'data-id': f.AssetID, 'data-focus': `h${f.AssetID}`, title: 'Versiones anteriores', 'aria-label': `Versiones anteriores de ${f.Path}` }, icon('history')),
       el('button', { class: 'btn ghost icon-only', type: 'button', 'data-act': 'open', 'data-path': `${f.ProjectName}/${f.Path}`, 'data-focus': `o${f.AssetID}`, title: 'Abrir su carpeta', 'aria-label': `Abrir la carpeta de ${f.Path}` }, icon('folder'))));
+}
+
+// Archivos marcados para borrarlos de una vez, y los que se ven ahora con el filtro.
+const pickedFiles = new Set();
+let shownFiles = [];
+
+function updateFilesBar() {
+  const n = pickedFiles.size;
+  $('files-bar').hidden = !shownFiles.length;
+  $('files-all').checked = n > 0 && n === shownFiles.length;
+  $('files-all').indeterminate = n > 0 && n < shownFiles.length;
+  const del = $('files-delete');
+  if (!del.classList.contains('busy')) {
+    del.replaceChildren(icon('trash-2'), n ? `Borrar en 3D-Vault (${n})` : 'Marca qué borrar');
+    del.disabled = n === 0;
+  }
 }
 
 function renderFiles(s) {
@@ -436,6 +523,11 @@ function renderFiles(s) {
   const listed = (s.Files || []).filter((f) => everything || /\.blend$/i.test(f.Path) || f.LockedHere || f.LockedElsewhere);
   const files = listed.filter((f) => !q || f.Path.toLowerCase().includes(q));
   if (!changed('files', [files, q, everything, s.Projects])) return;
+  // Solo se borra lo que está a la vista: lo que el filtro esconde se desmarca.
+  shownFiles = files;
+  const ids = new Set(files.map((f) => f.AssetID));
+  for (const id of pickedFiles) if (!ids.has(id)) pickedFiles.delete(id);
+  updateFilesBar();
   $('files-sub').textContent = `${plural(listed.length, 'archivo', 'archivos')}${everything ? '' : ' .blend'} en esta PC. Bloquea un archivo antes de editarlo: así nadie más lo cambia a la vez.`;
   if (!files.length) {
     $('files').replaceChildren(el('div', { class: 'empty' }, (s.Files || []).length ? 'Ningún archivo coincide.' : 'Elige un proyecto en Proyectos para bajar sus archivos.'));
@@ -446,6 +538,25 @@ function renderFiles(s) {
   if (focused) $('files').querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 $('filter').addEventListener('input', () => renderFiles(state));
+$('files').addEventListener('change', (e) => {
+  const id = Number(e.target.dataset.file);
+  if (!id) return;
+  e.target.checked ? pickedFiles.add(id) : pickedFiles.delete(id);
+  updateFilesBar();
+});
+$('files-all').addEventListener('change', (e) => {
+  for (const f of shownFiles) e.target.checked ? pickedFiles.add(f.AssetID) : pickedFiles.delete(f.AssetID);
+  $('files').querySelectorAll('input[data-file]').forEach((b) => { b.checked = e.target.checked; });
+  updateFilesBar();
+});
+$('files-delete').addEventListener('click', async () => {
+  const rows = shownFiles.filter((f) => pickedFiles.has(f.AssetID)).map((f) => ({ id: f.AssetID, path: `${f.ProjectName}/${f.Path}` }));
+  const done = await deleteMany($('files-delete'), rows, $('files-progress'),
+    `¿Borrar ${plural(rows.length, 'archivo', 'archivos')} en 3D-Vault? Se borran para todos, también de esta PC. Quedan en la Papelera del proyecto y se pueden recuperar desde la web.`);
+  for (const id of done) pickedFiles.delete(id);
+  drawn.files = null;
+  render();
+});
 $('all-files').addEventListener('change', () => renderFiles(state));
 
 // ---------- proyectos ----------
@@ -569,6 +680,212 @@ async function createProject() {
   }
 }
 
+// ---------- versiones de un archivo ----------
+
+async function showHistory(button, id) {
+  let versions;
+  if (!await run(button, async () => { versions = await post('versions', { AssetID: id }); })) return;
+  const f = (state.Files || []).find((x) => x.AssetID === id);
+  const head = Math.max(...versions.map((v) => v.number));
+  $('history-title').textContent = `Versiones de ${f?.Path.split('/').pop() || 'este archivo'}`;
+  $('history-list').replaceChildren(...versions.map((v) => el('li', { class: 'history-row' },
+    el('div', { class: 'change-main' },
+      el('p', { class: 'change-path' }, `v${v.number}`, v.number === head && el('span', { class: 'pill info' }, 'La última'),
+        v.number === f?.LocalVersion && v.number !== head && el('span', { class: 'pill warn' }, 'La que tienes')),
+      el('p', {}, v.comment || 'Sin comentario'),
+      el('p', { class: 'meta' }, `${v.uploaded_by} · ${dateOf(v.created_at)} · ${formatBytes(v.size_bytes)}`)),
+    el('div', { class: 'row-actions' },
+      el('button', { class: 'btn', type: 'button', 'data-act': 'savecopy', 'data-id': id, 'data-n': v.number, 'aria-label': `Guardar una copia de la v${v.number}` }, icon('download'), 'Guardar una copia'),
+      v.number !== head && el('button', { class: 'btn', type: 'button', 'data-act': 'restore', 'data-id': id, 'data-n': v.number, 'data-head': head, 'aria-label': `Volver a la v${v.number}` }, icon('rotate-ccw'), 'Volver a esta versión')))));
+  $('history-dialog').showModal();
+}
+
+// ---------- avisos ----------
+
+const KIND_LABEL = { liberar: ['Te piden un archivo', 'warn'], mencion: ['Mención', 'info'], mencion_solicitud: ['Mención', 'info'] };
+
+let seenBusy = false;
+async function markSeen() {
+  if (seenBusy || !(state.Notices || []).some((n) => !n.seen)) return;
+  seenBusy = true;
+  await post('seen').catch(() => {}); // si falla, se reintenta al volver a la pestaña
+  seenBusy = false;
+}
+
+function renderNotices(s) {
+  const list = s.Notices || [];
+  const unread = list.filter((n) => !n.seen).length;
+  $('count-avisos').hidden = !unread;
+  $('count-avisos').textContent = unread;
+  if (unread && currentTab() === 'avisos' && !document.hidden) markSeen();
+  // Un archivo que alguien te pide se ve arriba mientras lo sigas teniendo bloqueado.
+  const held = new Map((s.Files || []).filter((f) => f.LockedHere || f.LockedElsewhere).map((f) => [f.AssetID, f]));
+  const asks = list.filter((n) => n.kind === 'liberar' && held.has(n.asset_id));
+  if (!changed('notices', [list, asks.map((n) => n.id)])) return;
+  if (currentTab() === 'solicitudes' && list.some((n) => n.request_id && !n.seen)) loadRequests();
+  const urgent = [...new Map(asks.map((n) => [n.asset_id, n])).values()];
+  $('notices').replaceChildren(
+    ...urgent.map((n) => {
+      const f = held.get(n.asset_id);
+      return el('div', { class: 'notice warn-notice' }, icon('hand'), el('span', {}, n.message),
+        el('button', { class: 'btn primary', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-changed': f.Status === 'changed' || undefined }, icon('lock-open'), 'Liberar'));
+    }),
+    list.length
+      ? el('ul', { class: 'panel notice-list' }, list.map((n) => {
+        const [label, tone] = KIND_LABEL[n.kind] || (n.request_id ? ['Solicitud', 'wait'] : ['Aviso', '']);
+        return el('li', { class: n.seen ? '' : 'unread' },
+          el('span', { class: `pill ${tone}` }, label),
+          el('div', { class: 'change-main' }, el('p', {}, n.message), el('p', { class: 'meta' }, dateOf(n.created_at))),
+          n.request_id ? el('button', { class: 'btn ghost', type: 'button', 'data-act': 'req-open', 'data-id': n.request_id }, 'Ver solicitud') : '');
+      }))
+      : el('p', { class: 'empty' }, 'No tienes avisos.'));
+}
+
+// ---------- solicitudes ----------
+
+let me = null; // la cuenta: id y rol, para saber qué puede hacer
+const canAssign = () => me?.role === 'admin' || me?.role === 'desarrollador';
+const STATUS = { abierta: ['Abierta', 'warn'], en_curso: ['En curso', 'info'], por_revisar: ['Por revisar', 'wait'], resuelta: ['Resuelta', 'pos'] };
+const dayOf = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short' });
+const hoursOf = (min) => `${String(Math.round(min / 6) / 10).replace('.', ',')} h`;
+
+let loadingRequests = null;
+function loadRequests() {
+  loadingRequests ??= (async () => {
+    try {
+      me ??= await api('GET', '/api/me');
+      $('req-new').hidden = !canAssign();
+      const [mine, free, asked] = await Promise.all([
+        api('GET', '/api/requests?ver=mias'), api('GET', '/api/requests?ver=libres'),
+        canAssign() ? api('GET', '/api/requests?ver=pedidas') : null]);
+      $('requests').replaceChildren(
+        requestGroup('Asignadas a mí', mine, 'No tienes solicitudes asignadas.'),
+        requestGroup('Libres', free, 'No hay solicitudes libres. Cuando alguien pida algo sin asignarlo, aparece aquí.'),
+        asked && requestGroup('Las que pedí', asked, 'Todavía no pediste nada.'));
+    } catch (err) {
+      $('requests').replaceChildren(el('p', { class: 'notice' }, `No se pudieron cargar las solicitudes: ${err.message}`));
+    } finally {
+      $('requests').removeAttribute('aria-busy');
+      loadingRequests = null;
+    }
+  })();
+  return loadingRequests;
+}
+
+// Lo abierto primero, por fecha de entrega; lo resuelto, plegado al final.
+function requestGroup(title, list, empty) {
+  const due = (r) => known(r.DueAt) ? r.DueAt : '9'; // sin fecha, al final
+  const open = list.filter((r) => r.Status !== 'resuelta').sort((a, b) => due(a).localeCompare(due(b)));
+  const done = list.filter((r) => r.Status === 'resuelta');
+  return el('section', { class: 'req-group' },
+    el('div', { class: 'ledger-head' }, el('h2', {}, title, ' ', el('span', { class: 'count' }, String(open.length)))),
+    open.length ? el('ul', { class: 'req-list' }, open.map(requestCard)) : el('p', { class: 'empty' }, empty),
+    done.length ? el('details', { class: 'req-done' }, el('summary', {}, plural(done.length, 'resuelta', 'resueltas')), el('ul', { class: 'req-list' }, done.map(requestCard))) : '');
+}
+
+function requestCard(r) {
+  const [label, tone] = STATUS[r.Status] || [r.Status, ''];
+  const late = r.Status !== 'resuelta' && known(r.DueAt) && new Date(r.DueAt) < new Date();
+  const mineToDo = r.AssigneeID === me.id && r.Status === 'en_curso';
+  const owner = r.CreatedBy === me.id || me.is_admin;
+  const where = [r.ProjectName, r.Folder].filter(Boolean).join(' / ');
+  const act = (name, text, cls = 'btn') => el('button', { class: cls, type: 'button', 'data-act': 'req', 'data-do': name, 'data-id': r.ID }, text);
+  return el('li', { class: 'panel req-card' },
+    el('div', { class: 'req-head' }, el('h3', {}, r.Title), el('span', { class: `pill ${tone}` }, label), late && el('span', { class: 'pill neg' }, 'Atrasada')),
+    el('p', { class: 'meta' }, [where, `pedida por ${r.Author}`, r.Assignee ? `la hace ${r.Assignee}` : 'libre'].filter(Boolean).join(' · ')),
+    r.Body && el('p', { class: 'req-body' }, r.Body),
+    el('div', { class: 'req-progress' },
+      el('progress', { max: 100, value: r.Progress, 'aria-label': `Avance de ${r.Title}` }), el('b', {}, `${r.Progress} %`),
+      el('span', { class: 'meta' }, r.EstimateMinutes ? `estimado ${hoursOf(r.EstimateMinutes)}` : 'sin estimación', ' · ',
+        known(r.DueAt) ? el('span', { class: late ? 'late' : '' }, `para el ${dayOf(r.DueAt)}`) : 'sin fecha')),
+    el('div', { class: 'row-actions' },
+      r.Status === 'abierta' && !r.AssigneeID && act('tomar', 'Tomarla', 'btn primary'),
+      mineToDo && el('span', { class: 'req-set' },
+        el('input', { class: 'input compact', type: 'number', min: 0, max: 100, step: 5, value: r.Progress, 'aria-label': `Avance de ${r.Title}, en %` }),
+        act('avance', 'Guardar avance')),
+      mineToDo && act('terminar', 'Marcar por revisar', 'btn primary'),
+      owner && r.Status === 'por_revisar' && act('resolver', 'Resolver', 'btn primary'),
+      owner && r.Status === 'en_curso' && act('resolver', 'Resolver'),
+      owner && r.Status === 'por_revisar' && act('reabrir', 'Devolver'),
+      owner && r.Status === 'resuelta' && act('reabrir', 'Volver a abrir'),
+      el('button', { class: 'btn ghost', type: 'button', 'data-act': 'req-open', 'data-id': r.ID }, 'Mensajes')));
+}
+
+const REQ_DONE = { tomar: 'Es tuya. Marca el avance a medida que trabajes.', avance: 'Avance guardado.', terminar: 'Lista para revisar: se le avisó a quien la pidió.', resolver: 'Solicitud resuelta.', reabrir: 'Solicitud devuelta: vuelve a estar en curso.' };
+
+async function changeRequest(b) {
+  const body = { action: b.dataset.do };
+  if (body.action === 'avance') {
+    body.progress = Number(b.previousElementSibling.value);
+    if (!Number.isInteger(body.progress) || body.progress < 0 || body.progress > 100) {
+      toast('El avance va de 0 a 100 %.', 'error');
+      return;
+    }
+  }
+  if (await run(b, () => api('POST', `/api/requests/${b.dataset.id}`, body), REQ_DONE[body.action])) await loadRequests();
+}
+
+// openRequest muestra los mensajes de una solicitud y deja escribir uno.
+let openRequestId = 0;
+async function openRequest(button, id) {
+  let r;
+  if (!await run(button, async () => { r = await api('GET', `/api/requests/${id}`); })) return;
+  openRequestId = id;
+  drawRequest(r);
+  if (!$('req-dialog').open) $('req-dialog').showModal();
+}
+
+function drawRequest(r) {
+  const [label] = STATUS[r.Status] || [r.Status];
+  $('req-title').textContent = r.Title;
+  $('req-meta').textContent = `${label} · ${r.Progress} % · pedida por ${r.Author}${r.Assignee ? ` · la hace ${r.Assignee}` : ''}`;
+  const comments = r.Comments || [];
+  $('req-thread').replaceChildren(
+    el('li', {}, el('p', { class: 'meta' }, `${r.Author} · ${dateOf(r.CreatedAt)}`), el('p', {}, r.Body)),
+    ...comments.map((c) => c.Body.startsWith('· ')
+      ? el('li', { class: 'req-event meta' }, `${c.Body.slice(2)} · ${dateOf(c.CreatedAt)}`)
+      : el('li', {}, el('p', { class: 'meta' }, `${c.Author} · ${dateOf(c.CreatedAt)}`), el('p', {}, c.Body))));
+}
+
+$('req-form').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'send') return; // Cerrar
+  e.preventDefault();
+  const text = $('req-message').value.trim();
+  if (!text) {
+    $('req-message').focus();
+    return;
+  }
+  let r;
+  if (await run(e.submitter, async () => { r = await api('POST', `/api/requests/${openRequestId}`, { action: 'mensaje', body: text }); }, 'Mensaje enviado.')) {
+    $('req-message').value = '';
+    drawRequest(r);
+  }
+});
+
+async function newRequest(button) {
+  let people;
+  if (!await run(button, async () => { people = await api('GET', '/api/people'); })) return;
+  $('nr-project').replaceChildren(el('option', { value: 0 }, 'Sin proyecto'), ...(state.Projects || []).map((p) => el('option', { value: p.ID }, p.Name)));
+  $('nr-assignee').replaceChildren(el('option', { value: 0 }, 'Libre: la toma quien pueda'),
+    ...people.map((p) => el('option', { value: p.id }, `${p.display_name} (${p.role})`)));
+  $('new-req-form').reset();
+  $('new-req-dialog').showModal();
+}
+
+$('new-req-form').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'ok') return; // Cancelar
+  e.preventDefault(); // la ventana se cierra solo si el servidor la acepta
+  const body = {
+    title: $('nr-title').value.trim(), body: $('nr-body').value.trim(), folder: $('nr-folder').value.trim(),
+    project_id: Number($('nr-project').value), assignee_id: Number($('nr-assignee').value),
+    estimate: $('nr-estimate').value, due: $('nr-due').value,
+  };
+  if (await run(e.submitter, () => api('POST', '/api/requests', body), 'Solicitud creada. Quien la tenga asignada recibe un aviso.')) {
+    $('new-req-dialog').close();
+    await loadRequests();
+  }
+});
+
 // ---------- ajustes ----------
 
 function renderSettings(s) {
@@ -611,7 +928,21 @@ const ACTIONS = {
   refresh: (b) => { drawn.projects = null; projectsDirty = false; return run(b, () => post('refresh'), 'Lista actualizada.'); },
   'open-root': (b) => run(b, () => post('open', {})),
   open: (b) => run(b, () => post('open', { Path: b.dataset.path })),
-  history: (b) => run(b, () => post('history', { AssetID: Number(b.dataset.id) }), 'Se abrió el historial en el navegador.'),
+  history: (b) => showHistory(b, Number(b.dataset.id)),
+  savecopy: (b) => run(b, async () => {
+    const { name } = await post('savecopy', { AssetID: Number(b.dataset.id), Number: Number(b.dataset.n) });
+    toast(`Copia guardada junto al archivo como ${name}.`);
+  }),
+  restore: async (b) => {
+    const n = Number(b.dataset.n);
+    if (!await ask(`¿Volver a la v${n}? Se crea la v${Number(b.dataset.head) + 1} con el contenido de la v${n} y llega a todos. Ninguna versión se pierde.`, { ok: 'Volver a esta versión' })) return;
+    if (await run(b, () => post('restore', { AssetID: Number(b.dataset.id), Number: n }), `Listo: el archivo volvió a la v${n}.`)) $('history-dialog').close();
+  },
+  askunlock: (b) => run(b, () => post('askunlock', { AssetID: Number(b.dataset.id) }), `Listo: ${b.dataset.who} recibirá un aviso de que necesitas este archivo.`),
+  req: (b) => changeRequest(b),
+  'req-open': (b) => openRequest(b, Number(b.dataset.id)),
+  'req-new': (b) => newRequest(b),
+  'req-reload': (b) => run(b, () => loadRequests()),
   dismiss: (b) => run(b, () => post('dismiss', { ConflictID: Number(b.dataset.id) })),
   lock: (b) => run(b, () => post('lock', { AssetID: Number(b.dataset.id) }), 'Bloqueado. Ya puedes editarlo.'),
   takeover: async (b) => {
@@ -624,7 +955,6 @@ const ACTIONS = {
     await run(b, () => post('unlock', { AssetID: Number(b.dataset.id) }), 'Liberado.');
   },
   recover: (b) => run(b, () => post('recover', { AssetID: Number(b.dataset.id) }), 'Recuperado.'),
-  web: (b) => run(b, () => post('web', { Path: b.dataset.path }), 'Abierto en el navegador.'),
   delete: async (b) => {
     if (await ask(`¿Borrar ${b.dataset.path} en 3D-Vault para todos? Se puede recuperar desde la web.`, { ok: 'Borrar', danger: true })) {
       await run(b, () => post('delete', { AssetID: Number(b.dataset.id) }), 'Borrado en 3D-Vault.');
@@ -652,6 +982,6 @@ document.addEventListener('click', (e) => {
   if (b && ACTIONS[b.dataset.act]) ACTIONS[b.dataset.act](b);
 });
 
-showTab();
 await refresh();
+showTab();
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
