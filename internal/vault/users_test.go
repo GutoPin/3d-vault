@@ -167,14 +167,16 @@ func TestRolesAndProfile(t *testing.T) {
 	boss := e.admin.UserID
 	ana := e.newActor("rosa", "Rosa", false, "pc-rosa", "PC de Rosa").UserID
 
-	wantRule(t, e.svc.UpdateUser(e.ctx, boss, boss, "Jefa", RoleModeler), rules.CodeLastAdmin)
-	if err := e.svc.UpdateUser(e.ctx, boss, ana, "Ana Pérez", RoleDeveloper); err != nil {
+	wantRule(t, e.svc.UpdateUser(e.ctx, boss, boss, "Jefa", RoleModeler, ""), rules.CodeLastAdmin)
+	if err := e.svc.UpdateUser(e.ctx, boss, ana, "Ana Pérez", RoleDeveloper, "+51 987 654 321"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := e.svc.GetUser(e.ctx, ana)
-	if got.Role != RoleDeveloper || !got.CanAssign() || got.IsAdmin || got.DisplayName != "Ana Pérez" {
+	if got.Role != RoleDeveloper || !got.CanAssign() || got.IsAdmin || got.DisplayName != "Ana Pérez" || got.Phone != "+51987654321" {
 		t.Fatalf("ana: %+v", got)
 	}
+	// Un teléfono mal escrito no se guarda.
+	wantRule(t, e.svc.UpdateUser(e.ctx, boss, ana, "Ana Pérez", RoleDeveloper, "12ab"), rules.CodeInvalidInput)
 
 	_, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "12ab", true)
 	wantRule(t, err, rules.CodeInvalidInput)

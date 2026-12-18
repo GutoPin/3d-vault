@@ -80,13 +80,13 @@ func TestSuperAdmin(t *testing.T) {
 	}
 	// Ahora un admin común no lo cambia, ni nombra a otro.
 	wantRule(t, e.svc.SetSuper(e.ctx, e.admin.UserID, e.admin.UserID, true), rules.CodeForbidden)
-	wantRule(t, e.svc.UpdateUser(e.ctx, e.admin.UserID, other.UserID, "Bill", RoleModeler), rules.CodeForbidden)
+	wantRule(t, e.svc.UpdateUser(e.ctx, e.admin.UserID, other.UserID, "Bill", RoleModeler, ""), rules.CodeForbidden)
 	wantRule(t, e.svc.SetActive(e.ctx, e.admin.UserID, other.UserID, false), rules.CodeForbidden)
 	// No se queda sin super admin.
 	wantRule(t, e.svc.SetSuper(e.ctx, other.UserID, other.UserID, false), rules.CodeLastAdmin)
 	// Ni desactivándose ni bajándose de rol: un admin común se nombraría el primero.
 	wantRule(t, e.svc.SetActive(e.ctx, other.UserID, other.UserID, false), rules.CodeLastAdmin)
-	wantRule(t, e.svc.UpdateUser(e.ctx, other.UserID, other.UserID, "Bill", RoleModeler), rules.CodeLastAdmin)
+	wantRule(t, e.svc.UpdateUser(e.ctx, other.UserID, other.UserID, "Bill", RoleModeler, ""), rules.CodeLastAdmin)
 	// Un admin común tampoco le corta la app.
 	token, _, err := e.svc.CreateToken(e.ctx, other.UserID, "PC de Bill")
 	if err != nil {

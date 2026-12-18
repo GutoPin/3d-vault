@@ -1150,7 +1150,7 @@ func (s *Server) webUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	user, _ := currentUser(r)
 	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
-		return s.svc.UpdateUser(r.Context(), user.ID, id, r.PostForm.Get("display_name"), r.PostForm.Get("role"))
+		return s.svc.UpdateUser(r.Context(), user.ID, id, r.PostForm.Get("display_name"), r.PostForm.Get("role"), r.PostForm.Get("phone"))
 	})
 }
 

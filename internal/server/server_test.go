@@ -1175,6 +1175,17 @@ func TestWebUserAdministration(t *testing.T) {
 	resp, body = admin.post(fmt.Sprintf("/admin/users/%d/active", e.admin.ID), url.Values{"active": {"0"}}, nil)
 	wantPage(t, resp, body, http.StatusConflict, "único administrador")
 
+	// El admin edita nombre, rol y teléfono de una cuenta en su fila.
+	resp, _ = admin.post(fmt.Sprintf("/admin/users/%d", e.ana.ID), url.Values{"display_name": {"Ana Pérez"}, "role": {"desarrollador"}, "phone": {"+51 987 654 321"}}, nil)
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("editar usuario = %d", resp.StatusCode)
+	}
+	if u, _ := e.svc.GetUser(e.ctx, e.ana.ID); u.Phone != "+51987654321" || u.DisplayName != "Ana Pérez" || u.Role != "desarrollador" {
+		t.Fatalf("usuario tras editar = %+v", u)
+	}
+	resp, body = admin.get("/admin/users")
+	wantPage(t, resp, body, http.StatusOK, `name="phone" value="&#43;51987654321"`)
+
 	resp, _ = admin.post("/admin/users/password", url.Values{"user_id": {strconv.FormatInt(e.ana.ID, 10)}, "password": {"nueva-contraseña-larga"}}, nil)
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("cambiar contraseña = %d", resp.StatusCode)

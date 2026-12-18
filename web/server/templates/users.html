@@ -17,7 +17,7 @@
           <td><input class="input compact" form="u{{.ID}}" name="display_name" value="{{.DisplayName}}" maxlength="100" aria-label="Nombre visible de {{.Username}}"></td>
           <td>{{.Username}}</td>
           <td data-label="Rol:"><select class="input compact" form="u{{.ID}}" name="role" aria-label="Rol de {{.Username}}">{{$role := .Role}}{{range $roles}}<option value="{{.Value}}"{{if eq .Value $role}} selected{{end}}>{{.Label}}</option>{{end}}</select></td>
-          <td data-label="Teléfono:">{{with .Phone}}{{.}}{{else}}<span class="free">—</span>{{end}}
+          <td data-label="Teléfono:"><input class="input compact" form="u{{.ID}}" name="phone" value="{{.Phone}}" maxlength="20" inputmode="tel" placeholder="—" aria-label="Teléfono de {{.Username}}">
             {{if $.Data.WhatsApp}}{{if not .WhatsApp}}<br><span class="sub">WhatsApp apagado</span>{{else}}{{with index $.Data.WhatsApp .ID}}<br><span class="sub"{{if .Error}} data-tip="{{.Error}}"{{end}}>WhatsApp: {{if eq .State "error"}}<span class="neg-text">no llegó</span>{{else if eq .State "leido"}}leído{{else}}{{.State}}{{end}} · {{when .At}}</span>{{end}}{{end}}{{end}}</td>
           <td>{{if .IsActive}}<span class="pill pos">Activo</span>{{else}}<span class="pill">Desactivado</span>{{end}}{{if .IsSuper}} <span class="pill info" data-tip="Ve todo: el trabajo de todos, sus tiempos y todas las carpetas, también las privadas">Super admin</span>{{end}}</td>
           <td class="row-actions">

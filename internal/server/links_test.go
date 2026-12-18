@@ -177,7 +177,7 @@ func TestWebDeleteProject(t *testing.T) {
 	e := newEnv(t)
 	project := e.newProject()
 	// Borrar un proyecto del equipo es de desarrolladores y administradores.
-	if err := e.svc.UpdateUser(e.ctx, e.admin.ID, e.ana.ID, "Ana", vault.RoleDeveloper); err != nil {
+	if err := e.svc.UpdateUser(e.ctx, e.admin.ID, e.ana.ID, "Ana", vault.RoleDeveloper, ""); err != nil {
 		t.Fatal(err)
 	}
 	e.newAsset(project.ID, "ESCENAS/a.blend")
@@ -217,7 +217,7 @@ func TestWebPurgedProject(t *testing.T) {
 	e := newEnv(t)
 	project := e.newProject()
 	// Borrar un proyecto del equipo es de desarrolladores y administradores.
-	if err := e.svc.UpdateUser(e.ctx, e.admin.ID, e.ana.ID, "Ana", vault.RoleDeveloper); err != nil {
+	if err := e.svc.UpdateUser(e.ctx, e.admin.ID, e.ana.ID, "Ana", vault.RoleDeveloper, ""); err != nil {
 		t.Fatal(err)
 	}
 	asset := e.newAsset(project.ID, "ESCENAS/a.blend")

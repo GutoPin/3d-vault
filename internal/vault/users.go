@@ -336,8 +336,12 @@ func (s *Service) SetActive(ctx context.Context, actorID, userID int64, active b
 
 // UpdateUser cambia el nombre visible y el rol de una cuenta (lo hace el admin).
 // Siempre queda al menos un administrador activo.
-func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, displayName, role string) error {
+func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, displayName, role, phone string) error {
 	role, err := checkRole(role)
+	if err != nil {
+		return err
+	}
+	phone, err = checkPhone(phone)
 	if err != nil {
 		return err
 	}
@@ -371,7 +375,7 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, display
 			}
 		}
 		// Quien deja de ser admin deja de ser super admin.
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, role = ?, is_super = is_super AND ? = 'admin' WHERE id = ?`, display, role, role, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, role = ?, phone = ?, is_super = is_super AND ? = 'admin' WHERE id = ?`, display, role, phone, role, userID); err != nil {
 			return fmt.Errorf("actualizar usuario: %w", err)
 		}
 		return s.addActivity(ctx, tx, activityEntry{userID: actorID, action: actionUpdateUser, detail: target.Username + ": " + RoleLabel(role)})
