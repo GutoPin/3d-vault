@@ -1,11 +1,14 @@
 package server
 
 import (
+	"database/sql"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"3d-vault/internal/vault"
 )
@@ -106,5 +109,67 @@ func TestStreamHidesPrivate(t *testing.T) {
 	e.newAsset(team.ID, "del-equipo.blend")
 	if ev := nextEvent(t, stream); !strings.Contains(ev.data, "del-equipo.blend") {
 		t.Fatalf("llegó %+v", ev)
+	}
+}
+
+// Una escena del equipo que enlaza algo de una carpeta privada no delata a quien
+// no la ve qué hay ahí: ni en la ficha, ni en los enlaces, ni en el render.
+func TestLinksIntoPrivate(t *testing.T) {
+	e := newEnv(t)
+	team := e.newProject()
+	priv, err := e.svc.CreatePrivateProject(e.ctx, e.ana.Actor(), "Privado", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := e.upload(e.anaToken, randomBytes(t, 4<<10))
+	resp := e.do(apiCall{method: http.MethodPost, path: "/api/assets", token: e.anaToken, clientID: "pc-ana", body: map[string]any{
+		"project_id": priv.ID, "path": "secreto.png", "sha256": m.SHA256, "size_bytes": m.Size, "drive_file_id": m.DriveFileID, "comment": "Lo mío",
+	}})
+	wantStatus(t, resp, http.StatusCreated)
+	secret := decode[vault.CommitResult](t, resp)
+	scene := e.newAsset(team.ID, "escena.blend")
+	err = e.db.WriteTx(e.ctx, func(tx *sql.Tx) error {
+		sha := scene.Version.FileSHA256
+		if _, err := tx.Exec(`DELETE FROM blend_refs WHERE file_sha256 = ?`, sha); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO blend_scans(file_sha256, scanned_at, error) VALUES (?, 1, '')`, sha); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`INSERT INTO blend_refs(file_sha256, idx, kind, raw_path) VALUES (?, 0, 'image', '//../Privado/secreto.png')`, sha)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	juan := e.newBrowser()
+	juan.login("juan")
+	for _, path := range []string{fmt.Sprintf("/assets/%d", scene.Asset.ID), fmt.Sprintf("/projects/%d", team.ID)} {
+		resp, body := juan.get(path)
+		wantStatus(t, resp, http.StatusOK)
+		if strings.Contains(body, fmt.Sprintf("/assets/%d\"", secret.Asset.ID)) {
+			t.Errorf("%s delata la carpeta privada", path)
+		}
+	}
+	for _, path := range []string{fmt.Sprintf("/api/assets/%d/links", scene.Asset.ID), fmt.Sprintf("/api/assets/%d/render", scene.Asset.ID)} {
+		resp := e.do(apiCall{method: http.MethodGet, path: path, token: e.juanToken})
+		wantStatus(t, resp, http.StatusOK)
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if strings.Contains(string(body), `"status":"ok"`) || strings.Contains(string(body), `"name":"Privado/`) || strings.Contains(string(body), `"matches"`) {
+			t.Errorf("%s delata la carpeta privada: %s", path, body)
+		}
+	}
+	// Ana sí la ve: el enlace está bien.
+	resp = e.do(apiCall{method: http.MethodGet, path: fmt.Sprintf("/api/assets/%d/render", scene.Asset.ID), token: e.anaToken})
+	wantStatus(t, resp, http.StatusOK)
+	if plan := decode[vault.RenderPlan](t, resp); len(plan.Files) != 2 {
+		t.Errorf("Ana: plan = %+v", plan)
+	}
+
+	// Corregir horas en una carpeta que no ve es como si no existiera.
+	if err := e.svc.AddAdjustment(e.ctx, e.juan.Actor(), e.juan.ID, priv.ID, time.Now().Format(time.DateOnly), 60, "Prueba"); err == nil {
+		t.Error("Juan corrigió horas en una carpeta privada ajena")
 	}
 }

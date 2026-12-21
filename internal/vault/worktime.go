@@ -364,6 +364,13 @@ func (s *Service) AddAdjustment(ctx context.Context, actor rules.Actor, userID, 
 		if _, err := loadProject(ctx, tx, projectID); err != nil {
 			return err
 		}
+		// Una carpeta privada que esa persona no ve es como si no existiera.
+		if a, err := userAccess(ctx, tx, userID, projectID); err != nil || !a.CanRead() {
+			if err != nil {
+				return err
+			}
+			return notFound("El proyecto")
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO time_adjustments(user_id, project_id, day, minutes, note, created_by, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?)`, userID, projectID, day, minutes, note, actor.UserID, millis(s.now()))
 		return err

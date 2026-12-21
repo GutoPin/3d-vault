@@ -91,9 +91,11 @@ func (s *Server) visibleLinks(r *http.Request, id int64) (vault.AssetLinks, erro
 	if err != nil || len(hidden) == 0 {
 		return links, err
 	}
+	// Un enlace a una carpeta privada que no ve sale como faltante: ni a qué
+	// archivo apunta ni si existe.
 	for i, l := range links.Uses {
 		if l.Project != nil && hidden[l.Project.ID] {
-			links.Uses[i].Project, links.Uses[i].Target, links.Uses[i].Path = nil, nil, ""
+			links.Uses[i] = vault.Link{Kind: l.Kind, Raw: l.Raw, Pattern: l.Pattern, Status: vault.LinkMissing}
 		}
 	}
 	users := links.UsedBy[:0]

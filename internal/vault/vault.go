@@ -310,8 +310,8 @@ func (s *Service) createProject(ctx context.Context, actor rules.Actor, name, de
 		var owner sql.NullInt64
 		err := tx.QueryRowContext(ctx, `SELECT archived, owner_id FROM projects WHERE name_key = ?`, key).Scan(&archived, &owner)
 		if err == nil && owner.Valid && owner.Int64 != actor.UserID && !actor.IsAdmin {
-			// Es la carpeta privada de otra persona: no se dice de quién ni que existe.
-			return &rules.Error{Code: rules.CodeNameExists, Message: fmt.Sprintf("El nombre «%s» ya está en uso. Elige otro.", clean)}
+			// Es la carpeta privada de otra persona: el mismo texto que un proyecto, sin decir de quién.
+			return &rules.Error{Code: rules.CodeNameExists, Message: fmt.Sprintf("Ya existe un proyecto llamado «%s».", clean)}
 		}
 		if err == nil && archived {
 			return &rules.Error{Code: rules.CodeNameExists, Message: fmt.Sprintf("Ya hay un proyecto borrado llamado «%s». Recupéralo en Proyectos borrados, o usa otro nombre.", clean)}

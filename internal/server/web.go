@@ -628,7 +628,12 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 	if state != stateLocked && state != stateMine && state != stateBroken {
 		state = ""
 	}
-	links, err := s.svc.ProjectLinks(r.Context(), id)
+	hidden, err := s.hiddenProjects(r)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	links, err := s.svc.ProjectLinks(r.Context(), id, hidden)
 	if err != nil {
 		s.webFail(w, r, err)
 		return

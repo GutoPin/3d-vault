@@ -177,14 +177,14 @@ func (s *Service) CreateRequest(ctx context.Context, actor rules.Actor, in NewRe
 			if err != nil {
 				return err
 			}
-			if project.Archived {
-				return invalidInput("Ese proyecto está borrado.")
-			}
 			if a, err := projectAccess(ctx, tx, actor, in.ProjectID); err != nil || !a.CanRead() {
 				if err != nil {
 					return err
 				}
 				return notFound("El proyecto")
+			}
+			if project.Archived {
+				return invalidInput("Ese proyecto está borrado.")
 			}
 		}
 		status := RequestOpen
@@ -405,6 +405,9 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 		if err != nil {
 			return err
 		}
+		if err := checkSeesRequest(ctx, tx, actor, r); err != nil {
+			return err
+		}
 		me, err := loadUserName(ctx, tx, actor.UserID)
 		if err != nil {
 			return err
@@ -610,6 +613,9 @@ func (s *Service) CommentRequest(ctx context.Context, actor rules.Actor, id int6
 		if err != nil {
 			return err
 		}
+		if err := checkSeesRequest(ctx, tx, actor, r); err != nil {
+			return err
+		}
 		now := millis(s.now())
 		if _, err := tx.ExecContext(ctx, `INSERT INTO request_comments(request_id, user_id, body, created_at) VALUES (?, ?, ?, ?)`,
 			id, actor.UserID, body, now); err != nil {
@@ -647,4 +653,17 @@ func loadUserName(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
 		return "", notFound("el usuario")
 	}
 	return name, err
+}
+
+// checkSeesRequest: una solicitud de una carpeta privada que no ve es como si no
+// existiera. Cubre las vías sin guarda de ruta, como responder por WhatsApp.
+func checkSeesRequest(ctx context.Context, tx *sql.Tx, actor rules.Actor, r Request) error {
+	a, err := projectAccess(ctx, tx, actor, r.ProjectID)
+	if err != nil {
+		return err
+	}
+	if !a.CanRead() {
+		return notFound("La solicitud")
+	}
+	return nil
 }

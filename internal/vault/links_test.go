@@ -96,7 +96,7 @@ func TestAssetLinks(t *testing.T) {
 		t.Errorf("la textura la usan %d archivos, want 2", len(tl.UsedBy))
 	}
 
-	sums, err := e.svc.ProjectLinks(e.ctx, e.project.ID)
+	sums, err := e.svc.ProjectLinks(e.ctx, e.project.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

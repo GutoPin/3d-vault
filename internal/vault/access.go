@@ -301,6 +301,11 @@ func (s *Service) UnshareProject(ctx context.Context, actor rules.Actor, project
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil
 		}
+		// Sus solicitudes abiertas ahí quedan libres: ya no las puede hacer.
+		if _, err := tx.ExecContext(ctx, `UPDATE requests SET assignee_id = NULL, status = CASE WHEN status = ? THEN ? ELSE status END, updated_at = ?
+			WHERE project_id = ? AND assignee_id = ? AND status <> ?`, RequestWorking, RequestOpen, millis(s.now()), projectID, userID, RequestResolved); err != nil {
+			return fmt.Errorf("soltar sus solicitudes: %w", err)
+		}
 		// Sus bloqueos ahí se sueltan: ya no puede tocar esos archivos.
 		rows, err := tx.QueryContext(ctx, `SELECT l.asset_id FROM locks l JOIN assets a ON a.id = l.asset_id WHERE a.project_id = ? AND l.user_id = ?`, projectID, userID)
 		if err != nil {

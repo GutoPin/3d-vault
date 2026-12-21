@@ -84,4 +84,42 @@ func TestSuperAdmin(t *testing.T) {
 	wantRule(t, e.svc.SetActive(e.ctx, e.admin.UserID, other.UserID, false), rules.CodeForbidden)
 	// No se queda sin super admin.
 	wantRule(t, e.svc.SetSuper(e.ctx, other.UserID, other.UserID, false), rules.CodeLastAdmin)
+	// Ni desactivándose ni bajándose de rol: un admin común se nombraría el primero.
+	wantRule(t, e.svc.SetActive(e.ctx, other.UserID, other.UserID, false), rules.CodeLastAdmin)
+	wantRule(t, e.svc.UpdateUser(e.ctx, other.UserID, other.UserID, "Bill", RoleModeler), rules.CodeLastAdmin)
+	// Un admin común tampoco le corta la app.
+	token, _, err := e.svc.CreateToken(e.ctx, other.UserID, "PC de Bill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRule(t, e.svc.RevokeToken(e.ctx, e.admin, token.ID), rules.CodeForbidden)
+}
+
+// Al dejar de compartir, sus solicitudes ahí quedan libres y ya no puede
+// escribir en ellas (por ejemplo, respondiendo por WhatsApp).
+func TestUnshareFreesRequests(t *testing.T) {
+	e := newEnv(t)
+	priv, err := e.svc.CreatePrivateProject(e.ctx, e.ana, "Borradores", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ShareProject(e.ctx, e.ana, priv.ID, e.juan.UserID, AccessEditor); err != nil {
+		t.Fatal(err)
+	}
+	e.ana.CanAssign = true
+	r, err := e.svc.CreateRequest(e.ctx, e.ana, NewRequestInput{Title: "Modelar la tolva", Body: "La de la mina", ProjectID: priv.ID, AssigneeID: e.juan.UserID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ChangeRequest(e.ctx, e.juan, r.ID, RequestTake, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.UnshareProject(e.ctx, e.ana, priv.ID, e.juan.UserID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.GetRequest(e.ctx, r.ID)
+	if err != nil || got.AssigneeID != 0 || got.Status != RequestOpen {
+		t.Fatalf("solicitud = %+v, %v", got, err)
+	}
+	wantRule(t, e.svc.CommentRequest(e.ctx, e.juan, r.ID, "Ya casi"), rules.CodeNotFound)
 }

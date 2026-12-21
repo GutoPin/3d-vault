@@ -47,7 +47,10 @@ type RenderPlan struct {
 // de 3D-Vault. Se renderiza en Linux, que distingue mayúsculas: una escena de
 // Windows que apunta a «vehiculos/» no encontraría «VEHICULOS/». Si dos .blend lo
 // escriben distinto, el archivo va dos veces.
-func (s *Service) RenderPlan(ctx context.Context, assetID int64) (RenderPlan, error) {
+//
+// Lo enlazado desde carpetas privadas que quien lo pide no ve (hidden) no va: sale
+// como faltante, con la ruta tal como la escribe el .blend.
+func (s *Service) RenderPlan(ctx context.Context, assetID int64, hidden map[int64]bool) (RenderPlan, error) {
 	g, err := s.loadGraph(ctx)
 	if err != nil {
 		return RenderPlan{}, err
@@ -116,6 +119,10 @@ func (s *Service) RenderPlan(ctx context.Context, assetID int64) (RenderPlan, er
 			}
 			if l.Broken() {
 				report(RenderIssue{From: n.asset.Path, Kind: l.Kind, Path: shown, Status: l.Status})
+				continue
+			}
+			if hidden[l.Target.ProjectID] {
+				report(RenderIssue{From: n.asset.Path, Kind: l.Kind, Path: l.Raw, Status: LinkMissing})
 				continue
 			}
 			rel := strings.ReplaceAll(strings.TrimPrefix(l.Raw, "//"), `\`, "/")

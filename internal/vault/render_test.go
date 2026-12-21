@@ -13,7 +13,7 @@ func TestRenderPlan(t *testing.T) {
 	scene := e.addFile("escenas/escena_01.blend", fixture(t, "escena_01.blend"))
 
 	// Sin el maestro no se puede enviar; la textura que falta solo avisa.
-	plan, err := e.svc.RenderPlan(e.ctx, scene.Asset.ID)
+	plan, err := e.svc.RenderPlan(e.ctx, scene.Asset.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestRenderPlan(t *testing.T) {
 	// porque en Linux «MAESTROS/» no es «maestros/».
 	e.addFile("MAESTROS/camion_maestro.blend", fixture(t, "camion_maestro.blend"))
 	e.addFile("texturas/madera.png", randomBytes(t, 100))
-	plan, err = e.svc.RenderPlan(e.ctx, scene.Asset.ID)
+	plan, err = e.svc.RenderPlan(e.ctx, scene.Asset.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestRenderPlan(t *testing.T) {
 	}
 
 	png := e.newAsset("texturas/otra.png")
-	if _, err := e.svc.RenderPlan(e.ctx, png.Asset.ID); err == nil {
+	if _, err := e.svc.RenderPlan(e.ctx, png.Asset.ID, nil); err == nil {
 		t.Error("se aceptó enviar a render algo que no es un .blend")
 	}
 }

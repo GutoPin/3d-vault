@@ -500,8 +500,9 @@ func (s *Service) AssetLinks(ctx context.Context, assetID int64) (AssetLinks, er
 }
 
 // ProjectLinks resume los enlaces de cada archivo de un proyecto que usa o es
-// usado por otro.
-func (s *Service) ProjectLinks(ctx context.Context, projectID int64) (map[int64]LinkSummary, error) {
+// usado por otro. Lo de carpetas privadas que quien mira no ve (hidden) cuenta como
+// roto, y los .blend de esas carpetas no suman en «lo usan».
+func (s *Service) ProjectLinks(ctx context.Context, projectID int64, hidden map[int64]bool) (map[int64]LinkSummary, error) {
 	g, err := s.loadGraph(ctx)
 	if err != nil {
 		return nil, err
@@ -514,12 +515,12 @@ func (s *Service) ProjectLinks(ctx context.Context, projectID int64) (map[int64]
 			if b.ProjectID == projectID {
 				sum := out[b.ID]
 				sum.Uses++
-				if l.Broken() {
+				if l.Broken() || hidden[l.Target.ProjectID] {
 					sum.Broken++
 				}
 				out[b.ID] = sum
 			}
-			if t := l.Target; t != nil && t.ProjectID == projectID && t.ID != b.ID && !counted[t.ID] {
+			if t := l.Target; t != nil && t.ProjectID == projectID && t.ID != b.ID && !counted[t.ID] && !hidden[b.ProjectID] {
 				counted[t.ID] = true
 				sum := out[t.ID]
 				sum.UsedBy++

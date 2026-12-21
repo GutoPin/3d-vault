@@ -299,6 +299,11 @@ func (s *Service) SetActive(ctx context.Context, actorID, userID int64, active b
 		if err := checkTouchSuper(ctx, tx, actorID, target); err != nil {
 			return err
 		}
+		if !active {
+			if err := checkLastSuper(ctx, tx, target); err != nil {
+				return err
+			}
+		}
 		if !active && target.IsAdmin {
 			var admins int
 			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1`).Scan(&admins); err != nil {
@@ -351,6 +356,11 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, display
 		if err := checkTouchSuper(ctx, tx, actorID, target); err != nil {
 			return err
 		}
+		if role != RoleAdmin {
+			if err := checkLastSuper(ctx, tx, target); err != nil {
+				return err
+			}
+		}
 		if target.IsAdmin && role != RoleAdmin && target.IsActive {
 			var admins int
 			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1`).Scan(&admins); err != nil {
@@ -379,6 +389,22 @@ func checkTouchSuper(ctx context.Context, tx *sql.Tx, actorID int64, target User
 	}
 	if !super {
 		return &rules.Error{Code: rules.CodeForbidden, Message: "Solo un super admin puede cambiar a otro super admin."}
+	}
+	return nil
+}
+
+// checkLastSuper: si ya hay super admin, siempre queda uno activo. Si no, un
+// admin cualquiera podría nombrarse el primero.
+func checkLastSuper(ctx context.Context, tx *sql.Tx, target User) error {
+	if !target.IsSuper || !target.IsActive {
+		return nil
+	}
+	var supers int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_super = 1 AND is_active = 1`).Scan(&supers); err != nil {
+		return fmt.Errorf("contar super admins: %w", err)
+	}
+	if supers <= 1 {
+		return &rules.Error{Code: rules.CodeLastAdmin, Message: "Es el único super admin. Nombra a otro antes."}
 	}
 	return nil
 }
@@ -541,6 +567,13 @@ func (s *Service) RevokeToken(ctx context.Context, actor rules.Actor, tokenID in
 		if owner != actor.UserID && !actor.IsAdmin {
 			// Igual que si no existiera: no revela tokens de otros.
 			return notFound("El token")
+		}
+		target, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, owner))
+		if err != nil {
+			return fmt.Errorf("leer el dueño del token: %w", err)
+		}
+		if err := checkTouchSuper(ctx, tx, actor.UserID, target); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, millis(s.now()), tokenID); err != nil {

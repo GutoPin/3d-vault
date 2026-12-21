@@ -115,7 +115,12 @@ func (s *Server) apiRenderPlan(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, err)
 		return
 	}
-	plan, err := s.svc.RenderPlan(r.Context(), id)
+	hidden, err := s.hiddenProjects(r)
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	plan, err := s.svc.RenderPlan(r.Context(), id, hidden)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -136,7 +141,12 @@ func (s *Server) apiRenderSend(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, err)
 		return
 	}
-	plan, err := s.svc.RenderPlan(r.Context(), id)
+	hidden, err := s.hiddenProjects(r)
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	plan, err := s.svc.RenderPlan(r.Context(), id, hidden)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
