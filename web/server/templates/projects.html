@@ -6,12 +6,16 @@
   </div>
 </div>
 
+{{with .Data.MyRequests}}
+<div class="notice info my-turn" role="status">{{icon "hand"}}<span>Te toca: {{range $i, $r := .}}{{if $i}}, {{end}}<a href="/solicitudes/{{$r.ID}}">{{$r.Title}}</a>{{end}}{{with $.Data.MoreMine}} y {{.}} más{{end}}. Todo lo tuyo está en <a href="/mi-trabajo">Mi trabajo</a>.</span></div>
+{{end}}
+
 {{if .Data.Projects}}
 <ul class="project-cards">
   {{range .Data.Projects}}
   <li>
     <a class="project-card" href="/projects/{{.ID}}">
-      <span class="project-card-head">{{icon "folder"}}<span class="name">{{.Name}}</span></span>
+      <span class="project-card-head">{{icon "folder"}}<span class="name">{{.Name}}</span>{{if .Private}}<span class="pill {{if eq (accessLabel .Access) "Visor"}}warn{{else}}info{{end}}">{{if eq .OwnerID $.User.ID}}Privada{{else}}De {{.Owner}}{{with accessLabel .Access}} · {{.}}{{end}}{{end}}</span>{{end}}</span>
       {{if .Description}}<span class="sub">{{.Description}}</span>{{end}}
       <span class="project-card-facts">
         <span title="Archivos">{{icon "file"}}{{.Assets}}<span class="visually-hidden"> archivos</span></span>
@@ -53,21 +57,25 @@
 
 <section class="settings-row" id="nuevo-proyecto">
   <div>
-    <h2>Nuevo proyecto</h2>
+    {{if .Data.FormPrivate}}<h2>Nueva carpeta privada</h2>
+    <p>Para tus trabajos locales o lo que ya no usas: solo la ves tú (y los administradores), hasta que la compartas.</p>
+    {{else}}<h2>Nuevo proyecto</h2>
     <p>Cada proyecto es una carpeta que los modeladores eligen sincronizar. Su nombre será el de esa carpeta.</p>
-    <p>Una <strong>carpeta privada</strong> es para tus trabajos locales o lo que ya no usas: solo la ves tú (y los administradores), hasta que la compartas.</p>
+    <p>Una <strong>carpeta privada</strong> es para tus trabajos locales o lo que ya no usas: solo la ves tú (y los administradores), hasta que la compartas.</p>{{end}}
   </div>
   <form class="panel form-grid" method="post" action="/projects">
     <div class="field">
       <label for="name">Nombre</label>
-      <input class="input" id="name" name="name" required maxlength="100" value="{{.Data.FormName}}">
+      <input class="input" id="name" name="name" required maxlength="100" value="{{.Data.FormName}}"{{if .Data.FormPrivate}} autofocus{{end}}>
     </div>
     <div class="field">
       <label for="description">Descripción</label>
       <input class="input" id="description" name="description" maxlength="300" value="{{.Data.FormDescription}}">
     </div>
-    <label class="wide day"><input type="checkbox" name="privada" value="1"{{if .Data.FormPrivate}} checked{{end}}> Privada: solo para mí</label>
-    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear</button></div>
+    {{if .Data.FormPrivate}}<input type="hidden" name="privada" value="1">
+    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear carpeta privada</button></div>
+    {{else}}<label class="wide day"><input type="checkbox" name="privada" value="1"> Privada: solo para mí</label>
+    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear proyecto</button></div>{{end}}
   </form>
 </section>
 {{end}}

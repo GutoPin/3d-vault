@@ -28,8 +28,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	want := vault.SearchKey(q)
-	has := func(text string) bool { return strings.Contains(vault.SearchKey(text), want) }
+	has := func(text string) bool { return vault.Matches(text, q) }
 	me, _ := currentUser(r)
 
 	projects, err := s.svc.VisibleProjects(ctx, me.Actor())

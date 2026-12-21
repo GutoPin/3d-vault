@@ -795,3 +795,11 @@ th[aria-sort] { color: var(--text); }
 .member-list { list-style: none; margin: 0 0 20px; padding: 0 0 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
 .member-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .member-name { flex: 1; min-width: 140px; font-weight: 500; }
+.plan-edit > summary.btn { display: inline-flex; list-style: none; } .plan-edit > summary.btn::-webkit-details-marker { display: none; }
+.plan-edit[open] > .panel { margin-top: 10px; }
+.btn.danger-text { color: var(--negative); }
+/* Un botón de borrar apagado no debe verse rojo y listo para pulsar. */
+.btn.danger:disabled { background: var(--surface); color: var(--muted); border-color: var(--control); }
+.my-turn { display: flex; align-items: center; gap: 8px; }
+.my-turn a { color: inherit; text-decoration: underline; font-weight: 600; }
+.project-card-head .pill { margin-left: auto; white-space: nowrap; }

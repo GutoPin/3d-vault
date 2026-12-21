@@ -117,3 +117,20 @@ func TestSearchAssetsAndLockedBy(t *testing.T) {
 		t.Fatalf("Ana no bloquea nada: %+v", locked)
 	}
 }
+
+func TestMatches(t *testing.T) {
+	for _, tc := range []struct {
+		text, query string
+		want        bool
+	}{
+		{"viejo/modelo-viejo.blend", "modelo viejo", true},
+		{"viejo/modelo-viejo.blend", "VIEJO modelo", true},
+		{"Camión_rojo.blend", "camion rojo", true},
+		{"camion.blend", "camion rojo", false},
+		{"camion.blend", "  ", false},
+	} {
+		if got := Matches(tc.text, tc.query); got != tc.want {
+			t.Errorf("Matches(%q, %q) = %v", tc.text, tc.query, got)
+		}
+	}
+}

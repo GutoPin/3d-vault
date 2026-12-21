@@ -2,7 +2,7 @@
 {{$asset := .Data.Asset}}
 <div class="title-row">
   <div>
-    <div class="crumbs"><a href="/">{{if .Data.Project.Private}}Carpetas privadas{{else}}Proyectos{{end}}</a><span>/</span><a href="/projects/{{.Data.Project.ID}}">{{.Data.Project.Name}}</a></div>
+    <div class="crumbs"><a href="/">{{with .Data.Project}}{{if not .Private}}Proyectos{{else if eq .OwnerID $.User.ID}}Mis carpetas privadas{{else if accessLabel .Access}}Compartidas conmigo{{else}}Privadas de otros{{end}}{{end}}</a><span>/</span><a href="/projects/{{.Data.Project.ID}}">{{.Data.Project.Name}}</a></div>
     <h1 class="path" data-current-asset="{{$asset.ID}}" data-current-path="{{$asset.Path}}">{{.Data.FileName}}</h1>
     <p class="sub path">{{$asset.Path}}</p>
   </div>
@@ -30,7 +30,7 @@
   <div class="fact"><div class="label">Tamaño</div><div class="value">{{formatBytes $asset.SizeBytes}}</div></div>
   <div class="fact">
     <div class="label">Bloqueo</div>
-    {{with $asset.Lock}}<div class="value">{{.DisplayName}}</div><div class="note">{{.ClientName}}, {{when .LockedAt}}</div>
+    {{with $asset.Lock}}<div class="value">{{if eq .UserID $.User.ID}}Lo editas tú{{else}}Lo edita {{.DisplayName}}{{end}}</div><div class="note">desde {{when .LockedAt}}, en {{if eq .ClientName "Navegador"}}la web{{else}}{{.ClientName}}{{end}}</div>
     {{else}}<div class="value">Libre</div>{{end}}
   </div>
   <div class="fact"><div class="label">Última subida</div><div class="value">{{$asset.UploadedBy}}</div><div class="note">{{when $asset.UpdatedAt}}</div></div>
@@ -68,7 +68,7 @@
   {{if .Uses}}<p>{{plural (len .Uses) "archivo externo" "archivos externos"}} en la última versión.</p>{{end}}
 </div>
 {{if .Pending}}<p class="notice warn" role="status">Revisando qué archivos usa este .blend. Vuelve a cargar la página en un momento.</p>{{end}}
-{{if .Error}}<p class="notice warn">No se pudo leer qué archivos usa este .blend, así que no se muestran sus enlaces.</p>{{end}}
+{{if .Error}}<p class="sub">No se pudo ver qué texturas o modelos usa este .blend. El archivo está bien; solo no se listan.</p>{{end}}
 {{with .Broken}}<p class="notice warn">{{if eq . 1}}1 archivo enlazado no se verá{{else}}{{.}} archivos enlazados no se verán{{end}} en otras PCs. Quien tenga este .blend puede arreglarlo en Blender con <strong>Archivo → Datos externos → Hacer relativas las rutas</strong> (Make Paths Relative), o subiendo lo que falta. <a href="/guia?tema=problemas">Ver cómo</a>.</p>{{end}}
 {{if .Uses}}
 <div class="panel table-panel">

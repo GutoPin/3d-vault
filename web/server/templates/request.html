@@ -9,7 +9,7 @@
   <div class="actions">
     {{if ne $r.Status "resuelta"}}
       {{if not .Data.IsTaker}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="tomar"><button class="btn{{if not $r.Assignee}} primary{{end}}" type="submit"{{if $r.Assignee}} data-confirm="La tiene {{$r.Assignee}}. ¿Tomarla tú?"{{end}}>{{icon "hand"}}Tomarla yo</button></form>{{end}}
-      {{if and (ne $r.Status "por_revisar") (or .Data.IsTaker .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="terminar"><button class="btn{{if .Data.IsTaker}} primary{{end}}" type="submit" data-tip="El modelo está listo: le llega un aviso a quien la pidió">{{icon "eye"}}Marcar por revisar</button></form>{{end}}
+      {{if and (ne $r.Status "por_revisar") (or .Data.IsTaker .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="terminar"><button class="btn{{if .Data.IsTaker}} primary{{end}}" type="submit" data-tip="El modelo está listo: le llega un aviso a quien la pidió">{{icon "circle-check"}}{{if .Data.IsTaker}}Terminé: enviar a revisión{{else}}Marcar por revisar{{end}}</button></form>{{end}}
       {{if or .Data.IsMine $.User.IsAdmin}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="resolver"><button class="btn{{if eq $r.Status "por_revisar"}} primary{{end}}" type="submit">{{icon "circle-check"}}Marcar resuelta</button></form>{{end}}
       {{if and (eq $r.Status "por_revisar") (or .Data.IsMine $.User.IsAdmin)}}<form method="post" action="/solicitudes/{{$r.ID}}/accion"><input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit" data-tip="Falta algo: vuelve a quien la hace">{{icon "rotate-ccw"}}Devolver</button></form>{{end}}
     {{else}}
@@ -35,7 +35,7 @@
   <label for="progress">Mi avance (%)</label>
   <input class="input compact pct" id="progress" name="progress" type="number" min="0" max="100" step="5" value="{{$r.Progress}}" aria-describedby="progress-hint">
   <button class="btn" type="submit">Guardar avance</button>
-  <span class="sub" id="progress-hint">Quien la pidió y el panel lo ven.</span>
+  <span class="sub" id="progress-hint">{{if ge $r.Progress 100}}¿La terminaste? Pulsa <b>Terminé: enviar a revisión</b>, arriba.{{else}}Quien la pidió y el panel lo ven. Al terminar, pulsa <b>Terminé: enviar a revisión</b>.{{end}}</span>
 </form>
 {{end}}
 

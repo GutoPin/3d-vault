@@ -1070,7 +1070,7 @@ func TestWebAssetActions(t *testing.T) {
 		t.Fatalf("bloquear = %d", resp.StatusCode)
 	}
 	resp, body = b.get(path)
-	wantPage(t, resp, body, http.StatusOK, "Liberar", "Navegador", `id="web-upload"`, `data-lock-client="web"`)
+	wantPage(t, resp, body, http.StatusOK, "Liberar", "en la web", `id="web-upload"`, `data-lock-client="web"`)
 
 	// Otro usuario lo ve bloqueado y no tiene botón; un POST directo se rechaza.
 	other := e.newBrowser()

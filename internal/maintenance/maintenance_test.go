@@ -62,7 +62,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	actor := rules.Actor{UserID: user.ID, ClientID: "pc-1", ClientName: "PC"}
+	actor := rules.Actor{UserID: user.ID, CanAssign: true, ClientID: "pc-1", ClientName: "PC"}
 	project, err := svc.CreateProject(ctx, actor, "Mina", "")
 	if err != nil {
 		t.Fatalf("CreateProject: %v", err)

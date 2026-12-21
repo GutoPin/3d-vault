@@ -188,17 +188,22 @@ function renderHero(s) {
   const st = s.Status;
   const [mark, tone] = st.Online === false && st.State !== 'paused' ? ['cloud-off', 'neg'] : HERO[st.State] || HERO.ok;
   const progress = st.TotalBytes > 0 && st.State !== 'paused';
-  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, progress, st.LastSync, s.Paused])) {
+  // «Sincronizar» no sube lo que cambiaste: eso se elige en Cambios. Se dice claro.
+  const toUpload = changeRows(s).filter(uploadKind).length;
+  const waiting = toUpload > 0 && (st.State === 'ok' || st.State === 'pending');
+  if (changed('hero', [st.State, st.Message, st.Online, st.CurrentFile, progress, st.LastSync, s.Paused, waiting && toUpload])) {
     $('hero').replaceChildren(
       el('div', { class: `hero-state state ${tone}` }, icon(mark), el('div', {},
-        el('p', { class: 'hero-title' }, st.Message || 'Listo'),
+        el('p', { class: 'hero-title' }, waiting ? `Tienes ${plural(toUpload, 'archivo', 'archivos')} sin subir` : st.Message || 'Listo'),
+        waiting && el('p', { class: 'sub' }, 'Ve a Cambios, revisa y pulsa Subir.'),
         st.CurrentFile && el('p', { class: 'sub' }, st.CurrentFile),
         st.LastSync && !st.LastSync.startsWith('0001') && el('p', { class: 'sub' }, `Última revisión: ${timeOf(st.LastSync)}`))),
       progress ? el('div', { class: 'hero-progress' },
         el('p', {}, el('b', { id: 'hero-percent' }), el('span', { id: 'hero-bytes' })),
         el('progress', { id: 'hero-bar', 'aria-label': 'Progreso' })) : '',
       el('div', { class: 'hero-actions' },
-        el('button', { class: 'btn primary big', type: 'button', 'data-act': 'sync', disabled: s.Paused }, icon('refresh-cw'), 'Sincronizar ahora'),
+        waiting && el('a', { class: 'btn primary big', href: '#cambios' }, icon('upload'), 'Subir mis cambios'),
+        el('button', { class: `btn ${waiting ? '' : 'primary '}big`, type: 'button', 'data-act': 'sync', disabled: s.Paused }, icon('refresh-cw'), 'Sincronizar ahora'),
         el('button', { class: 'btn big', type: 'button', 'data-act': 'pause' }, icon(s.Paused ? 'refresh-cw' : 'pause'), s.Paused ? 'Reanudar' : 'Pausar'),
         el('button', { class: 'btn big', type: 'button', 'data-act': 'open-root' }, icon('folder'), 'Abrir carpeta')),
     );
@@ -212,7 +217,7 @@ function renderHero(s) {
     $('hero-bar').max = st.TotalBytes;
     $('hero-bar').value = done;
   }
-  const pending = changeRows(s).length;
+  const pending = changeRows(s).filter((r) => !r.ro).length;
   $('count-cambios').hidden = !pending;
   $('count-cambios').textContent = pending;
 
@@ -238,20 +243,22 @@ const projectName = (s, id) => (s.Projects || []).find((p) => p.ID === id)?.Name
 // ---------- cambios: lo que hay en esta PC y no en el servidor ----------
 
 const selected = new Set();
+const autoPicked = new Set(); // lo que ya se marcó solo una vez
 
 function changeRows(s) {
   const rows = [];
   for (const f of s.Files || []) {
     if (f.Status === 'changed') {
       const other = f.Lock && !f.LockedHere && !f.LockedElsewhere;
-      rows.push({ key: `a${f.AssetID}`, kind: 'changed', f, path: f.Path, project: f.ProjectName,
+      rows.push({ key: `a${f.AssetID}`, kind: 'changed', f, path: f.Path, project: f.ProjectName, ro: f.ReadOnly,
         blocked: f.ReadOnly ? 'Solo lectura: te compartieron este proyecto como visor' : other ? `Bloqueado por ${f.Lock.display_name}` : f.HeadVersion > f.LocalVersion ? 'Hay una versión más nueva en el servidor' : '' });
     } else if (f.Status === 'missing') {
       rows.push({ key: `m${f.AssetID}`, kind: 'missing', f, path: f.Path, project: f.ProjectName });
     }
   }
   for (const n of s.NewFiles || []) {
-    rows.push({ key: `n${n.ProjectID}:${n.Path}`, kind: n.RenamedFrom ? 'moved' : 'new', n, path: n.Path, project: n.ProjectName, blocked: n.Problem });
+    rows.push({ key: `n${n.ProjectID}:${n.Path}`, kind: n.RenamedFrom ? 'moved' : 'new', n, path: n.Path, project: n.ProjectName, blocked: n.Problem,
+      ro: (s.Projects || []).some((p) => p.ID === n.ProjectID && p.ReadOnly) });
   }
   return rows;
 }
@@ -272,6 +279,13 @@ function renderChanges(s) {
   if (!changed('changes', rows)) return;
   const keys = new Set(rows.map((r) => r.key));
   for (const k of selected) if (!keys.has(k)) selected.delete(k);
+  for (const r of rows) {
+    // Lo que bloqueaste y cambiaste, o lo nuevo que pusiste, casi siempre es para subir.
+    if (((r.kind === 'changed' && r.f.LockedHere) || r.kind === 'new') && uploadKind(r) && !autoPicked.has(r.key)) {
+      selected.add(r.key);
+      autoPicked.add(r.key);
+    }
+  }
 
   if (!rows.length) {
     $('changes').replaceChildren(el('div', { class: 'empty big-empty' }, icon('circle-check'), 'Todo lo de esta PC ya está en 3D-Vault.'));
@@ -464,7 +478,7 @@ function folderItem(node, parent, depth, searching) {
   const p = node.project ? state.Projects.find((x) => x.ID === node.project) : null;
   const box = el('details', { open: isOpen(node, parent, depth, searching) },
     el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name),
-      p?.ReadOnly && el('span', { class: 'pill warn tree-badge', title: p.Badge }, 'Solo lectura'),
+      p?.Badge && el('span', { class: `pill ${p.ReadOnly ? 'warn' : 'info'} tree-badge`, title: p.Badge }, p.ReadOnly ? p.Badge.replace(' · Visor', ' · solo lectura') : p.Badge),
       p && el('span', { class: 'meta project-where', title: p.Dir }, `${formatBytes(p.LocalBytes)} · ${p.Dir}`),
       node.updated && el('span', { class: 'meta folder-date', title: `Lo último que se subió aquí${node.by ? `, por ${node.by}` : ''}` }, `modificado ${dateOf(node.updated)}`),
       el('span', { class: 'meta' }, String(node.count)),
@@ -763,7 +777,7 @@ function loadRequests() {
       $('requests').replaceChildren(
         requestGroup('Asignadas a mí', mine, 'No tienes solicitudes asignadas.'),
         requestGroup('Libres', free, 'No hay solicitudes libres. Cuando alguien pida algo sin asignarlo, aparece aquí.'),
-        asked && requestGroup('Las que pedí', asked, 'Todavía no pediste nada.'));
+        asked ? requestGroup('Las que pedí', asked, 'Todavía no pediste nada.') : '');
     } catch (err) {
       $('requests').replaceChildren(el('p', { class: 'notice' }, `No se pudieron cargar las solicitudes: ${err.message}`));
     } finally {
@@ -805,7 +819,7 @@ function requestCard(r) {
       mineToDo && el('span', { class: 'req-set' },
         el('input', { class: 'input compact', type: 'number', min: 0, max: 100, step: 5, value: r.Progress, 'aria-label': `Avance de ${r.Title}, en %` }),
         act('avance', 'Guardar avance')),
-      mineToDo && act('terminar', 'Marcar por revisar', 'btn primary'),
+      mineToDo && act('terminar', 'Terminé: enviar a revisión', 'btn primary'),
       owner && r.Status === 'por_revisar' && act('resolver', 'Resolver', 'btn primary'),
       owner && r.Status === 'en_curso' && act('resolver', 'Resolver'),
       owner && r.Status === 'por_revisar' && act('reabrir', 'Devolver'),
@@ -916,6 +930,7 @@ $('login-form').addEventListener('submit', async (e) => {
   const ok = await run(e.submitter, () => post('connect', { Server: $('server').value.trim(), Username: $('username').value, Password: $('password').value }));
   $('password').value = '';
   if (ok) {
+    document.querySelectorAll('.toast.error').forEach((t) => t.remove());
     toast(`Hola, ${state.DisplayName}.`);
     location.hash = (state.Projects || []).some((p) => p.Selected) ? '#inicio' : '#proyectos';
     render();
@@ -925,7 +940,11 @@ $('login-form').addEventListener('submit', async (e) => {
 // ---------- botones con data-act ----------
 
 const ACTIONS = {
-  sync: (b) => run(b, () => post('sync'), 'Sincronizado.'),
+  sync: async (b) => {
+    if (!await run(b, () => post('sync'))) return;
+    const n = changeRows(state).filter(uploadKind).length;
+    toast(n ? `Bajado lo nuevo. ${n === 1 ? 'Tu cambio aún no se sube' : `Tus ${n} cambios aún no se suben`}: ve a Cambios y pulsa Subir.` : 'Todo al día.', n ? 'warn' : 'ok');
+  },
   pause: (b) => run(b, () => post('pause', { Paused: !state.Paused }), state.Paused ? 'Sincronización activada.' : 'Sincronización en pausa.'),
   refresh: (b) => { drawn.projects = null; projectsDirty = false; return run(b, () => post('refresh'), 'Lista actualizada.'); },
   'open-root': (b) => run(b, () => post('open', {})),

@@ -61,11 +61,16 @@ func loadPages() (*pageSet, error) {
 		"sub":           func(a, b int) int { return a - b },
 		"hours":         hours,
 		"neg":           func(n int64) int64 { return -n },
-		"minHours":      func(m float64) string { return hours(int64(math.Round(m))) },
-		"hoursInput":    hoursInput,
-		"dateInput":     dateInput,
-		"shortDate":     shortDate,
-		"late":          func(r vault.Request) bool { return r.Late(time.Now()) },
+		"minHours": func(m float64) string {
+			if m > 0 && m < 0.5 {
+				return "menos de 1 min"
+			}
+			return hours(int64(math.Round(m)))
+		},
+		"hoursInput": hoursInput,
+		"dateInput":  dateInput,
+		"shortDate":  shortDate,
+		"late":       func(r vault.Request) bool { return r.Late(time.Now()) },
 		// roleTone es el color del rol: admin violeta, desarrollador azul.
 		"roleTone": func(role string) string {
 			return map[string]string{vault.RoleAdmin: "wait", vault.RoleDeveloper: "info"}[role]
@@ -479,6 +484,9 @@ type projectsData struct {
 	FormName        string
 	FormDescription string
 	FormPrivate     bool
+	// Lo que le toca a quien mira: las primeras solicitudes suyas sin resolver.
+	MyRequests []vault.Request
+	MoreMine   int
 }
 
 func (s *Server) webProjects(w http.ResponseWriter, r *http.Request) {
@@ -502,7 +510,19 @@ func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status i
 		s.webFail(w, r, err)
 		return
 	}
+	actor := user.Actor()
+	mine, err := s.svc.ListRequests(r.Context(), vault.RequestFilter{AssigneeID: user.ID, Viewer: &actor})
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	if len(mine) > 3 {
+		data.MoreMine, mine = len(mine)-3, mine[:3]
+	}
+	data.MyRequests = mine
+	byID := map[int64]vault.Project{}
 	for _, p := range all {
+		byID[p.ID] = p
 		if p.Archived {
 			data.Deleted = append(data.Deleted, p)
 		}
@@ -510,6 +530,9 @@ func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status i
 	data.Projects = nil
 	for _, p := range summaries {
 		if !p.Archived && !hidden[p.ID] {
+			// Para la etiqueta de las privadas: el resumen no trae dueño ni permiso.
+			full := byID[p.ID]
+			p.Private, p.OwnerID, p.Owner, p.Access = full.Private, full.OwnerID, full.Owner, full.Access
 			data.Projects = append(data.Projects, p)
 		}
 	}
@@ -768,7 +791,7 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 	data.HasFiles = len(snap.Assets) > 0
 	switch {
 	case len(snap.Assets) == 0:
-		data.EmptyMessage = "Este proyecto aún no tiene archivos. Los modeladores los agregan desde su carpeta sincronizada."
+		data.EmptyMessage = "Este proyecto aún no tiene archivos. Agrégalos abajo, en «Agregar archivos o carpetas», o desde la app de escritorio."
 		switch {
 		case !data.Access.CanWrite():
 			data.EmptyMessage = "Esta carpeta aún no tiene archivos."
@@ -919,8 +942,9 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		Preview:     s.assetPreview(r.Context(), asset),
 		Thumbs:      s.historyThumbs(r.Context(), asset, versions),
 	}
-	if a, err := s.svc.ProjectAccess(r.Context(), user.Actor(), asset.ProjectID); err == nil && !a.CanWrite() {
-		data.ReadOnly = true
+	if a, err := s.svc.ProjectAccess(r.Context(), user.Actor(), asset.ProjectID); err == nil {
+		data.Project.Access = a
+		data.ReadOnly = !a.CanWrite()
 	}
 	if counts, err := s.svc.NoteCounts(r.Context(), asset.ProjectID); err == nil {
 		data.Notes = counts[rules.FoldKey(asset.Path)]

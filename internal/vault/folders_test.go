@@ -177,9 +177,13 @@ func TestDeleteAndRestoreProject(t *testing.T) {
 	a := e.newAsset("ESCENAS/a.blend")
 	e.mustLock(e.ana, a.Asset.ID)
 
-	wantRule(t, e.svc.DeleteProject(e.ctx, e.juan, e.project.ID), rules.CodeLocked)
+	// Un modelador no borra un proyecto del equipo; un desarrollador sí.
+	wantRule(t, e.svc.DeleteProject(e.ctx, e.juan, e.project.ID), rules.CodeForbidden)
+	juan, ana := e.juan, e.ana
+	juan.CanAssign, ana.CanAssign = true, true
+	wantRule(t, e.svc.DeleteProject(e.ctx, juan, e.project.ID), rules.CodeLocked)
 	// Quien tiene el bloqueo sí puede.
-	if err := e.svc.DeleteProject(e.ctx, e.ana, e.project.ID); err != nil {
+	if err := e.svc.DeleteProject(e.ctx, ana, e.project.ID); err != nil {
 		t.Fatal(err)
 	}
 	p, err := e.svc.GetProject(e.ctx, e.project.ID)

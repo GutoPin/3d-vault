@@ -3,7 +3,7 @@
   <div>
     <div class="crumbs"><a href="/">{{with .Data.Project}}{{if not .Private}}Proyectos{{else if eq .OwnerID $.User.ID}}Mis carpetas privadas{{else if (accessLabel $.Data.Access)}}Compartidas conmigo{{else}}Privadas de otros{{end}}{{end}}</a></div>
     <h1 class="path">{{.Data.Project.Name}}</h1>
-    {{with .Data.Project}}{{if .Private}}<p class="sub"><span class="pill info">Privada</span>{{if eq .OwnerID $.User.ID}} Solo la ves tú{{if $.Data.Members}} y con quienes la compartiste{{end}}.{{else if eq (accessLabel $.Data.Access) ""}} De {{.Owner}}.{{else}} De {{.Owner}} · compartida contigo como <strong>{{accessLabel $.Data.Access}}</strong>{{if eq (accessLabel $.Data.Access) "Visor"}}: puedes verla y bajarla, no cambiarla{{end}}.{{end}}</p>{{end}}{{end}}
+    {{with .Data.Project}}{{if .Private}}<p class="sub"><span class="pill info">Privada</span>{{if eq .OwnerID $.User.ID}}{{if $.Data.Members}} La ven tú y {{range $i, $m := $.Data.Members}}{{if $i}}, {{end}}{{$m.Name}} ({{accessLabel $m.Role}}){{end}}.{{else}} Solo la ves tú.{{end}}{{else if eq (accessLabel $.Data.Access) ""}} De {{.Owner}}.{{else}} De {{.Owner}} · compartida contigo como <strong>{{accessLabel $.Data.Access}}</strong>{{if eq (accessLabel $.Data.Access) "Visor"}}: puedes verla y bajarla, no cambiarla{{end}}.{{end}}</p>{{end}}{{end}}
     <p class="sub">{{.Data.Summary}}</p>
     {{with .Data.Project}}{{if or .Description .EstimateMinutes (not .DueAt.IsZero)}}<p class="sub">{{.Description}}{{if and .Description (or .EstimateMinutes (not .DueAt.IsZero))}} · {{end}}{{if .EstimateMinutes}}Estimado: {{hours .EstimateMinutes}}{{end}}{{if and .EstimateMinutes (not .DueAt.IsZero)}} · {{end}}{{if not .DueAt.IsZero}}Entrega: {{shortDate .DueAt}}{{end}}</p>{{end}}{{end}}
   </div>
@@ -12,15 +12,15 @@
     <a class="btn" href="{{notesHref .Data.Project.ID ""}}" data-tip="Indicaciones para todo el proyecto. Escribe @usuario para avisarle.">Notas{{if .Data.Notes}} ({{.Data.Notes}}){{end}}</a>
     {{if .User.CanAssign}}<a class="btn" href="/solicitudes/nueva?proyecto={{.Data.Project.ID}}" data-tip="Pide un modelo a los modeladores">Nueva solicitud</a>{{end}}
     <a class="btn" href="/activity?project={{.Data.Project.ID}}" data-tip="Historial de este proyecto: quién subió, bloqueó o borró qué">Actividad</a>
-    <a class="btn" href="/projects/{{.Data.Project.ID}}/papelera" data-tip="Archivos borrados de este proyecto. Desde aquí se recuperan.">Papelera</a>
-    {{if and (not .Data.Project.Archived) (or (not .Data.Project.Private) .Data.CanShare)}}<form method="post" action="/projects/{{.Data.Project.ID}}/borrar" data-danger data-confirm="¿Borrar «{{.Data.Project.Name}}»? {{.Data.Summary}} Desaparece del menú y de la app en cada PC y nadie podrá cambiar sus archivos; las copias que ya están en las PCs no se tocan. Se recupera en Todos los proyectos → Proyectos borrados, salvo que el administrador lo vacíe para liberar espacio."><button class="btn" type="submit" data-tip="Lo quita de la lista y de la app. Se puede recuperar.">Borrar proyecto</button></form>{{end}}
+    {{if .Data.Access.CanWrite}}<a class="btn" href="/projects/{{.Data.Project.ID}}/papelera" data-tip="Archivos borrados de este proyecto. Desde aquí se recuperan.">Papelera</a>{{end}}
+    {{if and (not .Data.Project.Archived) (or (and (not .Data.Project.Private) .User.CanAssign) .Data.CanShare)}}<form method="post" action="/projects/{{.Data.Project.ID}}/borrar" data-danger data-confirm="¿Borrar «{{.Data.Project.Name}}»? {{.Data.Summary}} Desaparece del menú y de la app en cada PC y nadie podrá cambiar sus archivos; las copias que ya están en las PCs no se tocan. Se recupera en Todos los proyectos → Proyectos borrados, salvo que el administrador lo vacíe para liberar espacio."><button class="btn danger-text" type="submit" data-tip="Lo quita de la lista y de la app. Se puede recuperar.">{{if .Data.Project.Private}}Borrar carpeta{{else}}Borrar proyecto{{end}}</button></form>{{end}}
     {{if .Data.HasFiles}}<a class="btn" href="/projects/{{.Data.Project.ID}}/download.zip" title="La última versión de cada archivo, con sus carpetas">Descargar todo (.zip)</a>{{end}}
   </div>
 </div>
 {{if or .Data.CanShare (and .User.CanAssign (not .Data.Project.Archived))}}<div class="title-tools">
     {{if .Data.CanShare}}
     <details class="plan-edit" id="compartir">
-      <summary class="text-action">Compartir{{if .Data.Members}} ({{len .Data.Members}}){{end}}</summary>
+      <summary class="btn">{{icon "users"}}Compartir{{if .Data.Members}} ({{len .Data.Members}}){{end}}</summary>
       <div class="panel">
         {{if .Data.Members}}<ul class="member-list">
           {{range .Data.Members}}<li>
@@ -35,7 +35,7 @@
           <div class="field"><label for="share-user">Compartir con</label>
             <select class="input" id="share-user" name="user" required><option value="">Elige a alguien</option>{{range .Data.People}}<option value="{{.ID}}">{{.DisplayName}} (@{{.Username}})</option>{{end}}</select></div>
           <div class="field"><label for="share-rol">Permiso</label>
-            <select class="input" id="share-rol" name="rol"><option value="visor">Visor: ve y baja</option><option value="editor">Editor: también sube y cambia</option></select></div>
+            <select class="input" id="share-rol" name="rol"><option value="visor">Visor: solo ver y descargar</option><option value="editor">Editor: también subir y cambiar</option></select></div>
           <div class="wide form-foot"><button class="btn primary" type="submit">Compartir</button></div>
         </form>
       </div>

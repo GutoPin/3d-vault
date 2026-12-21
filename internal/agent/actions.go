@@ -220,7 +220,7 @@ func (e *Engine) CurrentStatus(ctx context.Context) Status {
 	case status.CurrentFile != "":
 		status.State, status.Message = StateTransfer, "Bajando archivos."
 	case pending > 0:
-		status.State, status.Message = StatePending, "Todo sincronizado, con cambios pendientes de revisar."
+		status.State, status.Message = StatePending, "Tienes cambios sin subir: revísalos en Cambios."
 	default:
 		status.State, status.Message = StateOK, "Todo sincronizado."
 	}
@@ -735,7 +735,15 @@ func (e *Engine) SetRoot(ctx context.Context, root string) error {
 		if transferring {
 			return errors.New("espera a que terminen las subidas para cambiar la carpeta")
 		}
-		if _, err := os.Stat(cfg.Root); err == nil {
+		if entries, err := os.ReadDir(cfg.Root); err == nil && len(entries) == 0 {
+			// Aún vacía (recién creada al entrar): no hay nada que mover, sirve en cualquier disco.
+			if err := os.Remove(cfg.Root); err != nil {
+				return fmt.Errorf("quitar la carpeta vacía: %w", err)
+			}
+			if err := e.store.ForgetFiles(ctx); err != nil {
+				return err
+			}
+		} else if err == nil {
 			if _, err := os.Stat(root); err == nil {
 				return errors.New("esa carpeta ya existe: elige una que no exista, y el contenido se moverá allí")
 			}
@@ -743,7 +751,8 @@ func (e *Engine) SetRoot(ctx context.Context, root string) error {
 				return fmt.Errorf("crear la carpeta: %w", err)
 			}
 			if err := os.Rename(cfg.Root, root); err != nil {
-				return fmt.Errorf("mover la carpeta (entre discos distintos hay que moverla a mano): %w", err)
+				slog.Warn("mover la carpeta de 3D-Vault", "de", cfg.Root, "a", root, "error", err)
+				return fmt.Errorf("no se pudo mover la carpeta allí; si es otro disco, cierra 3D-Vault, mueve «%s» a mano a %s y vuelve a elegirla", cfg.Root, root)
 			}
 		} else if err := e.store.ForgetFiles(ctx); err != nil {
 			// La carpeta anterior ya no está: sus registros harían que todo pareciera

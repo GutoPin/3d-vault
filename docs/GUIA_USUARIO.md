@@ -41,11 +41,11 @@ La ventana tiene siete pantallas. Mientras sube o baja algo, arriba, en todas, s
 
 | Pantalla | Para qué |
 |---|---|
-| **Inicio** | El estado en grande, **Sincronizar ahora**, **Pausar**, **Abrir carpeta** y lo último que pasó |
+| **Inicio** | El estado en grande, **Sincronizar ahora**, **Pausar**, **Abrir carpeta** y lo último que pasó. **Sincronizar ahora** baja lo nuevo, pero no sube lo tuyo: si tienes algo sin subir, Inicio lo dice y el botón **Subir mis cambios** te lleva a **Cambios** |
 | **Cambios** | Lo que hay en tu PC y no en 3D-Vault. Marcas qué subir, escribes qué cambiaste y pulsas **Subir** |
 | **Archivos** | Tus `.blend` en sus carpetas: quién los edita, cuándo cambiaron y quién los subió. **Bloquear**, **Liberar**, **Pedir que lo libere** y las versiones (el reloj). Marca varios para borrarlos de una vez. En la fila del proyecto, cuánto pesa en tu PC y dónde está |
 | **Proyectos** | Qué proyectos tener en esta PC, qué carpetas de cada uno, y **Nuevo proyecto** |
-| **Solicitudes** | Lo que te piden: tomar una libre, marcar tu avance, **Marcar por revisar** y los mensajes |
+| **Solicitudes** | Lo que te piden: tomar una libre, marcar tu avance, **Terminé: enviar a revisión** y los mensajes |
 | **Avisos** | Menciones, cambios en tus solicitudes y archivos que alguien te pide liberar. También salen como avisos de Windows |
 | **Ajustes** | La carpeta, el código de Blender, **Abrir 3D-Vault al encender la PC**, pausar y cerrar |
 
@@ -93,7 +93,7 @@ Borrar un archivo en tu PC **nunca** lo borra del servidor por sí solo: la app 
 
 ## Archivos nuevos
 
-Copia o guarda el archivo dentro de la carpeta del proyecto. En **Cambios** aparece como **Nuevo**: márcalo, escribe un comentario y pulsa **Subir**. Desde ese momento lo tienen todos.
+Copia o guarda el archivo dentro de la carpeta del proyecto. En **Cambios** aparece como **Nuevo**, ya marcado: escribe un comentario y pulsa **Subir**. Si no lo quieres subir, desmárcalo. Desde ese momento lo tienen todos.
 
 Los archivos de respaldo de Blender (`.blend1`, `.blend2`…) y los temporales se ignoran solos.
 
@@ -181,7 +181,7 @@ Todo lo que no es tu carpeta se hace en la web, desde cualquier navegador.
 - **Varios a la vez:** en la lista del proyecto marca archivos (o todos) y pulsa **Descargar .zip** o **Mover a la papelera**. Lo bloqueado por otra persona no se toca. En la **Papelera**, marca los que quieras y pulsa **Recuperar los marcados**.
 - **Renombrar y borrar carpetas:** en la página del proyecto o en el menú de la izquierda. Al renombrar, los archivos se mueven con su historial y la app los cambia de lugar en cada PC sin volver a bajarlos. Al borrar una carpeta con archivos, van a la **Papelera** del proyecto, desde donde se recuperan.
 - **Carpetas vacías:** se crean desde el menú de la izquierda y llegan a cada PC.
-- **Borrar un proyecto:** en su página, **Borrar proyecto**. Se recupera en **Todos los proyectos → Proyectos borrados**. Desaparece también de la app; las copias que ya están en las PCs no se tocan.
+- **Borrar un proyecto:** en su página, **Borrar proyecto** (un proyecto del equipo lo borran el administrador o un desarrollador; tu carpeta privada, tú). Se recupera en **Todos los proyectos → Proyectos borrados**. Desaparece también de la app; las copias que ya están en las PCs no se tocan.
 
 ### Carpetas privadas
 
@@ -195,7 +195,7 @@ Todo lo que no es tu carpeta se hace en la web, desde cualquier navegador.
 
 - **Notas.** En un proyecto, cada carpeta tiene **Notas** y cada archivo un botón **Notas** en su ficha. Sirven para dejar indicaciones: «usa la escala real», «la cabina va aparte». Las del proyecto entero están en el botón **Notas** de arriba.
 - **Menciones.** Escribe **@** y elige a la persona de la lista (por ejemplo `@ana`). Le llega un aviso. Tu nombre aparece resaltado.
-- **Solicitudes.** Son los modelos que te piden. Las crea y las asigna el administrador o un desarrollador; cada una puede tener horas estimadas, fecha de entrega, y el proyecto y la carpeta donde se hace. Si una está libre, pulsa **Tomarla**. Mientras trabajas, marca cuánto llevas (en %). Cuando termines, **Marcar por revisar**. Solo quien la pidió (o el administrador) la marca **Resuelta** o la **Devuelve** si falta algo. Si pasa la fecha, sale **Atrasada**. Dentro de cada solicitud se pueden escribir mensajes.
+- **Solicitudes.** Son los modelos que te piden. Las crea y las asigna el administrador o un desarrollador; cada una puede tener horas estimadas, fecha de entrega, y el proyecto y la carpeta donde se hace. Si una está libre, pulsa **Tomarla**. Mientras trabajas, marca cuánto llevas (en %). Cuando termines, pulsa **Terminé: enviar a revisión**. Solo quien la pidió (o el administrador) la marca **Resuelta** o la **Devuelve** si falta algo. Si pasa la fecha, sale **Atrasada**. Dentro de cada solicitud se pueden escribir mensajes.
 - **Avisos.** Te llega uno cuando te mencionan, cuando te asignan o cambian una solicitud y cuando alguien te pide que liberes un archivo. En la web están en la campana de arriba; en la app, en **Avisos**, y además salen como aviso de Windows. Un pedido de liberar sale arriba, con su botón **Liberar**.
 - **Todo esto está también en la app**, en **Solicitudes** y **Avisos**, sin abrir el navegador.
 - **Por WhatsApp.** Si pones tu teléfono en **Mi cuenta → Perfil** (con +51), los avisos de solicitudes y menciones también te llegan por WhatsApp. Si pediste una solicitud, además te avisa cuando alguien sube archivos a su carpeta. **Responde (desliza a la derecha) sobre un aviso** y tu respuesta se escribe en esa solicitud. Cuando una que pediste queda por revisar, el mensaje trae los botones **Aprobar** y **Devolver**. Para dejar de recibirlos, quita la marca **Recibir avisos por WhatsApp**. Con **Enviarme un mensaje de prueba** compruebas que llega.

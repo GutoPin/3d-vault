@@ -32,6 +32,9 @@ func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectI
 			if err := checkOwner(ctx, tx, actor, p); err != nil {
 				return err
 			}
+		} else if !actor.CanAssign && !actor.IsAdmin {
+			// Un proyecto del equipo es de todos: lo borra quien organiza el trabajo.
+			return &rules.Error{Code: rules.CodeForbidden, Message: "Solo un administrador o desarrollador puede borrar un proyecto del equipo."}
 		}
 		if p.Archived {
 			return nil

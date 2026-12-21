@@ -197,10 +197,9 @@ func (s *Service) SearchAssets(ctx context.Context, viewer rules.Actor, text str
 	if err != nil {
 		return nil, err
 	}
-	want := searchKey(text)
 	found := []Asset{}
 	for _, a := range all {
-		if strings.Contains(searchKey(a.Path), want) {
+		if Matches(a.Path, text) {
 			found = append(found, a)
 			if len(found) == limit {
 				break
@@ -210,8 +209,23 @@ func (s *Service) SearchAssets(ctx context.Context, viewer rules.Actor, text str
 	return found, nil
 }
 
-// SearchKey pliega mayúsculas y quita los acentos, para buscar sin que importen.
-func SearchKey(s string) string { return searchKey(s) }
+// Matches dice si text tiene todas las palabras de query, en cualquier orden, sin
+// que importen mayúsculas ni acentos: «modelo viejo» encuentra «modelo-viejo.blend».
+// Cada palabra vale tal cual («n_7» no encuentra «nX7») o con guiones, «_»,
+// puntos y barras como espacios.
+func Matches(text, query string) bool {
+	words := strings.Fields(searchKey(query))
+	raw := searchKey(text)
+	spaced := searchSpaces.Replace(raw)
+	for _, w := range words {
+		if !strings.Contains(raw, w) && !strings.Contains(spaced, searchSpaces.Replace(w)) {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+var searchSpaces = strings.NewReplacer("-", " ", "_", " ", ".", " ", "/", " ", `\`, " ")
 
 // searchKey pliega mayúsculas y quita los acentos (las marcas que deja NFD).
 func searchKey(s string) string {

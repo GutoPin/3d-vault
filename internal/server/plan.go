@@ -41,6 +41,10 @@ func parseDay(raw string) (time.Time, error) {
 
 // hours escribe minutos como horas: 90 → «1,5 h», 480 → «8 h».
 func hours(minutes int64) string {
+	// Menos de una hora va en minutos: «0,1 h» o «0 h» no le dicen nada a nadie.
+	if minutes != 0 && minutes > -60 && minutes < 60 {
+		return strconv.FormatInt(minutes, 10) + " min"
+	}
 	h := float64(minutes) / 60
 	text := strconv.FormatFloat(math.Round(h*10)/10, 'f', -1, 64)
 	return strings.Replace(text, ".", ",", 1) + " h"

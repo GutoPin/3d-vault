@@ -1278,7 +1278,7 @@ func (e *Engine) download(ctx context.Context, cfg Config, c *client.Client, dir
 		e.note(ctx, "%s", message)
 		e.notify(message, "Si lo tienes abierto, usa Archivo → Revertir.")
 	} else {
-		e.note(ctx, "%s descargado (v%d)", asset.Path, asset.HeadVersion)
+		e.note(ctx, "%s descargado (v%d) · %s", asset.Path, asset.HeadVersion, p.Name)
 	}
 	return nil
 }

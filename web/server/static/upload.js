@@ -96,7 +96,7 @@ function projectUpload(ds) {
     const folders = new Set(items.filter((i) => i.rel.includes('/')).map((i) => i.rel.split('/')[0]));
     const bytes = items.reduce((s, i) => s + i.file.size, 0);
     const what = folders.size ? `${count(folders.size, 'carpeta', 'carpetas')}: ${[...folders].join(', ')}` : count(items.length, 'archivo', 'archivos');
-    picked.textContent = `${what} · ${count(items.length, 'archivo', 'archivos')}, ${fmtBytes(bytes)}`;
+    picked.textContent = folders.size ? `${what} · ${count(items.length, 'archivo', 'archivos')}, ${fmtBytes(bytes)}` : `${what}, ${fmtBytes(bytes)}`;
   };
 
   const choose = (list) => {
@@ -180,7 +180,7 @@ function projectUpload(ds) {
     if (p.update.length) lines.push(`${count(p.update.length, 'archivo que ya existe', 'archivos que ya existen')}: se suben como versión nueva si cambiaron`);
     if (p.locked.length) lines.push(`${count(p.locked.length, 'archivo bloqueado', 'archivos bloqueados')} por otra persona: no se suben (${p.locked.slice(0, 3).map((j) => j.path).join(', ')}${p.locked.length > 3 ? '…' : ''})`);
     if (p.skipped.length) lines.push(`${count(p.skipped.length, 'archivo temporal', 'archivos temporales')} de Blender o del sistema: se omiten`);
-    lines.push(`En total, hasta ${fmtBytes(bytes)}. Lo que el servidor ya tiene igual no se vuelve a subir.`);
+    lines.push(`En total, ${fmtBytes(bytes)}. Lo que el servidor ya tiene igual no se vuelve a subir.`);
     return ask('¿Agregar al proyecto?', { ok: 'Subir', list: lines });
   }
 
