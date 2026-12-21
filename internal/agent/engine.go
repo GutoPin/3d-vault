@@ -1308,7 +1308,7 @@ func (e *Engine) scanNewFiles(ctx context.Context, dir string, p Project) error 
 		parsed, parseErr := rules.NormalizePath(rel)
 		file := NewFile{ProjectID: p.ID, ProjectName: p.Name, Path: rel, Size: info.Size()}
 		if readOnly {
-			file.Problem = "Solo lectura: te compartieron " + p.Name + " como visor. Para subirlo, guárdalo en otro proyecto."
+			file.Problem = "Solo lectura: te compartieron " + p.Name + " como visor. Para subirlo, muévelo a otro proyecto."
 		}
 		if parseErr != nil {
 			var ruleErr *rules.Error

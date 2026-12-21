@@ -123,3 +123,18 @@ func TestUnshareFreesRequests(t *testing.T) {
 	}
 	wantRule(t, e.svc.CommentRequest(e.ctx, e.juan, r.ID, "Ya casi"), rules.CodeNotFound)
 }
+
+func TestStatusLabelAssigned(t *testing.T) {
+	for _, tc := range []struct {
+		r    Request
+		want string
+	}{
+		{Request{Status: RequestWorking}, "Asignada"},
+		{Request{Status: RequestWorking, Progress: 10}, "En curso"},
+		{Request{Status: RequestOpen}, "Abierta"},
+	} {
+		if got := tc.r.StatusLabel(); got != tc.want {
+			t.Errorf("%+v = %q, quiero %q", tc.r, got, tc.want)
+		}
+	}
+}

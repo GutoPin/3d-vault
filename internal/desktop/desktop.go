@@ -67,7 +67,7 @@ func New(o Options) http.Handler {
 		"recover": h.recover, "delete": h.delete, "move": h.move, "open": h.open, "dismiss": h.dismiss,
 		"versions": h.versions, "savecopy": h.savecopy, "restore": h.restore, "askunlock": h.askunlock,
 		"autostart": h.autostart, "quit": h.quit, "blender": h.blender, "seen": h.seen, "server": h.server,
-		"folders": h.folders, "exclude": h.exclude, "create": h.create,
+		"folders": h.folders, "exclude": h.exclude, "create": h.create, "relocate": h.relocate,
 	} {
 		h.mux.HandleFunc("POST /api/"+name, h.action(fn))
 	}
@@ -171,7 +171,7 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 // request es el cuerpo de cualquier acción; cada una usa sus campos.
 type request struct {
 	Server, Username, Password, Root, Comment, Path, NewPath, Name, Method string
-	AssetID, ProjectID, ConflictID, Number                                 int64
+	AssetID, ProjectID, ConflictID, Number, ToProjectID                    int64
 	Body                                                                   json.RawMessage
 	Selected                                                               []int64
 	Folders                                                                []string
@@ -286,6 +286,11 @@ func (h *handler) move(ctx context.Context, req request) (any, error) {
 	return nil, h.Engine.MoveOnServer(ctx, req.AssetID, req.NewPath)
 }
 
+func (h *handler) relocate(ctx context.Context, req request) (any, error) {
+	name, err := h.Engine.MoveNewFile(ctx, req.ProjectID, req.Path, req.ToProjectID)
+	return map[string]string{"name": name}, err
+}
+
 func (h *handler) dismiss(ctx context.Context, req request) (any, error) {
 	return nil, h.Engine.DismissConflict(ctx, req.ConflictID)
 }
@@ -385,6 +390,12 @@ func (h *handler) open(ctx context.Context, req request) (any, error) {
 		return nil, err
 	}
 	target := cfg.Root
+	if req.Path == "" {
+		// Aún sin proyectos la carpeta no existe: se crea al pedir abrirla.
+		if err := os.MkdirAll(target, 0o750); err != nil {
+			return nil, err
+		}
+	}
 	if req.Path != "" {
 		rel := filepath.FromSlash(req.Path)
 		if !filepath.IsLocal(rel) {

@@ -99,7 +99,13 @@ func (r Request) Done() int {
 }
 
 // StatusLabel es el estado para mostrar.
-func (r Request) StatusLabel() string { return RequestStatusLabel(r.Status) }
+func (r Request) StatusLabel() string {
+	// Asignada y sin avance: nadie la empezó todavía, aunque cuente como en curso.
+	if r.Status == RequestWorking && r.Progress == 0 {
+		return "Asignada"
+	}
+	return RequestStatusLabel(r.Status)
+}
 
 // RequestComment es un mensaje dentro de una solicitud. Los que empiezan con «· »
 // los escribe 3D-Vault al cambiar el estado.

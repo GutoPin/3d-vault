@@ -760,7 +760,9 @@ func (e *Engine) SetRoot(ctx context.Context, root string) error {
 			return err
 		}
 	}
-	if err := os.MkdirAll(root, 0o750); err != nil {
+	// Solo se comprueba que se pueda crear: la carpeta aparece al bajar el primer
+	// proyecto (o al abrirla). Así no queda una carpeta vacía por solo entrar.
+	if err := os.MkdirAll(filepath.Dir(root), 0o750); err != nil {
 		return fmt.Errorf("crear la carpeta: %w", err)
 	}
 	cfg.Root = root
@@ -903,4 +905,75 @@ func (e *Engine) BlenderCode(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return "3DV1:" + base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// MoveNewFile lleva un archivo nuevo, todavía sin subir, a la misma ruta dentro
+// de otro proyecto de esta PC. Es para lo que se guardó donde no se puede subir,
+// como una carpeta compartida como visor. Devuelve el nombre del proyecto destino.
+func (e *Engine) MoveNewFile(ctx context.Context, fromID int64, path string, toID int64) (string, error) {
+	var file *NewFile
+	for _, n := range e.NewFiles() {
+		if n.ProjectID == fromID && n.Path == path && n.RenamedFrom == nil {
+			file = &n
+			break
+		}
+	}
+	if file == nil {
+		return "", errors.New("ese archivo ya no está entre los cambios; actualiza la lista")
+	}
+	cfg, err := e.store.LoadConfig(ctx)
+	if err != nil {
+		return "", err
+	}
+	projects, err := e.store.Projects(ctx)
+	if err != nil {
+		return "", err
+	}
+	var to *Project
+	for i := range projects {
+		if projects[i].ID == toID && projects[i].Selected {
+			to = &projects[i]
+		}
+	}
+	if to == nil || toID == fromID {
+		return "", errors.New("elige otro proyecto de esta PC")
+	}
+	if e.readOnly(toID) {
+		return "", fmt.Errorf("«%s» también es de solo lectura para ti", to.Name)
+	}
+	parsed, err := rules.NormalizePath(path)
+	if err != nil {
+		return "", err
+	}
+	fromDir, err := projectDir(cfg, file.ProjectName)
+	if err != nil {
+		return "", err
+	}
+	toDir, err := projectDir(cfg, to.Name)
+	if err != nil {
+		return "", err
+	}
+	src := filepath.Join(fromDir, filepath.FromSlash(parsed.Clean))
+	dst := filepath.Join(toDir, filepath.FromSlash(parsed.Clean))
+	if _, err := os.Lstat(dst); err == nil {
+		return "", fmt.Errorf("ya hay un %s en «%s»; cámbiale el nombre primero", filepath.Base(dst), to.Name)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return "", fmt.Errorf("crear la carpeta: %w", err)
+	}
+	if err := os.Rename(src, dst); err != nil {
+		return "", fmt.Errorf("no se pudo mover: %w", err)
+	}
+	e.mu.Lock()
+	kept := e.newFiles[fromID][:0:0]
+	for _, n := range e.newFiles[fromID] {
+		if n.Path != path {
+			kept = append(kept, n)
+		}
+	}
+	e.newFiles[fromID] = kept
+	e.mu.Unlock()
+	e.note(ctx, "%s movido de %s a %s", parsed.Clean, file.ProjectName, to.Name)
+	e.Wake()
+	return to.Name, nil
 }

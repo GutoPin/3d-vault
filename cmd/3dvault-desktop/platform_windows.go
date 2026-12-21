@@ -217,6 +217,7 @@ func runUI(ctx context.Context, stop context.CancelFunc, engine *agent.Engine, o
 					open()
 				case <-folderItem.ClickedCh:
 					if cfg, err := engine.Config(ctx); err == nil && cfg.Root != "" {
+						_ = os.MkdirAll(cfg.Root, 0o750)
 						_ = agent.OpenFolder(cfg.Root)
 					}
 				case <-quitItem.ClickedCh:

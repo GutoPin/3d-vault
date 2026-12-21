@@ -308,11 +308,22 @@ function renderChanges(s) {
           el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · ${r.project}`,
             r.n?.RenamedFrom && ` · antes: ${r.n.RenamedFrom.Path}`, r.blocked && el('span', { class: 'blocked' }, ` · ${r.blocked}`))),
         el('div', { class: 'row-actions' },
+          r.kind === 'new' && r.ro && relocateControl(r),
           r.kind === 'moved' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'move', 'data-id': r.n.RenamedFrom.AssetID, 'data-path': r.path }, icon('folder'), 'Mover también en 3D-Vault'),
           r.kind === 'missing' && el('button', { class: 'btn', type: 'button', 'data-act': 'recover', 'data-id': r.f.AssetID }, icon('download'), 'Recuperar'),
           r.kind === 'missing' && el('button', { class: 'btn danger', type: 'button', 'data-act': 'delete', 'data-id': r.f.AssetID, 'data-path': r.path }, icon('trash-2'), 'Borrar en 3D-Vault')));
     })));
   updateCommit(rows);
+}
+
+// relocateControl: un archivo nuevo en una carpeta de solo lectura se puede llevar,
+// tal cual, a otro proyecto de esta PC donde sí se sube.
+function relocateControl(r) {
+  const targets = (state.Projects || []).filter((p) => p.Selected && !p.ReadOnly && p.ID !== r.n.ProjectID);
+  if (!targets.length) return null;
+  return el('span', { class: 'req-set' },
+    el('select', { class: 'input compact', 'aria-label': `Proyecto al que mover ${r.path}` }, targets.map((p) => el('option', { value: p.ID }, p.Name))),
+    el('button', { class: 'btn primary', type: 'button', 'data-act': 'relocate', 'data-id': r.n.ProjectID, 'data-path': r.path }, icon('folder'), 'Mover allí'));
 }
 
 // renderUpload muestra en Cambios el avance de la subida: qué archivo de la tanda,
@@ -800,7 +811,7 @@ function requestGroup(title, list, empty) {
 }
 
 function requestCard(r) {
-  const [label, tone] = STATUS[r.Status] || [r.Status, ''];
+  const [label, tone] = r.Status === 'en_curso' && !r.Progress ? ['Asignada', 'info'] : STATUS[r.Status] || [r.Status, ''];
   const late = r.Status !== 'resuelta' && known(r.DueAt) && new Date(r.DueAt) < new Date();
   const mineToDo = r.AssigneeID === me.id && r.Status === 'en_curso';
   const owner = r.CreatedBy === me.id || me.is_admin;
@@ -982,6 +993,13 @@ const ACTIONS = {
     }
   },
   move: (b) => run(b, () => post('move', { AssetID: Number(b.dataset.id), NewPath: b.dataset.path }), 'Movido también en 3D-Vault.'),
+  relocate: (b) => {
+    const to = Number(b.previousElementSibling.value);
+    return run(b, async () => {
+      const { name } = await post('relocate', { ProjectID: Number(b.dataset.id), Path: b.dataset.path, ToProjectID: to });
+      toast(`Movido a ${name}: ahí ya lo puedes subir.`);
+    });
+  },
   folders: (b) => chooseFolders(b, Number(b.dataset.id)),
   create: () => createProject(),
   blender: (b) => run(b, async () => {
