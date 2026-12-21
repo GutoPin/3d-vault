@@ -126,11 +126,18 @@ func TestWhatsAppOutbox(t *testing.T) {
 	}
 
 	// Ana responde al aviso: queda en la solicitud y se le confirma.
-	if err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.1", "51987654321", "wamid.1", "¿Con cabina?")); err != nil {
-		t.Fatal(err)
+	for range 2 { // Meta lo reintenta: no se repite
+		if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.1", "51987654321", "wamid.1", "¿Con cabina?")); err != nil || !ours {
+			t.Fatalf("respuesta = %v, %v", ours, err)
+		}
 	}
-	if err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.1", "51987654321", "wamid.1", "¿Con cabina?")); err != nil {
-		t.Fatal(err) // Meta lo reintenta: no se repite
+	// Lo que no responde a un aviso de 3D-Vault es de la otra app del número.
+	before := len(e.outbox())
+	if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.9", "51987654321", "", "Hola, quiero una cotización")); err != nil || ours {
+		t.Fatalf("mensaje ajeno = %v, %v", ours, err)
+	}
+	if len(e.outbox()) != before {
+		t.Fatal("se contestó un mensaje que no era de 3D-Vault")
 	}
 	full, _ := e.svc.GetRequest(e.ctx, req.ID)
 	n := 0
@@ -155,8 +162,13 @@ func TestWhatsAppOutbox(t *testing.T) {
 	if last := out[len(out)-1]; last.userID != e.admin.UserID || last.template != waReview {
 		t.Fatalf("por revisar = %+v", last)
 	}
+	if err := e.svc.sendDueWhatsApp(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	review := e.outbox()[len(out)-1].waID
 	button := func(id, from string) whatsapp.Incoming {
 		m := whatsapp.Incoming{ID: id, From: from, Type: "button"}
+		m.Context.ID = review
 		m.Button.Payload = fmt.Sprintf("resolver:%d", req.ID)
 		return m
 	}
@@ -164,19 +176,22 @@ func TestWhatsAppOutbox(t *testing.T) {
 	if _, err := e.svc.UpdateProfile(e.ctx, e.ana.UserID, "Ana", "", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.WhatsAppIncoming(e.ctx, button("in.2", "51987654321")); err != nil {
-		t.Fatal(err)
+	if ours, err := e.svc.WhatsAppIncoming(e.ctx, button("in.2", "51987654321")); err != nil || !ours {
+		t.Fatalf("botón = %v, %v", ours, err)
 	}
 	if r, _ := e.svc.GetRequest(e.ctx, req.ID); r.Status != RequestResolved {
 		t.Fatalf("aprobar por WhatsApp = %s", r.Status)
 	}
 
 	// Estados que manda Meta.
-	if err := e.svc.WhatsAppStatus(e.ctx, whatsapp.Status{ID: "wamid.1", Status: "read"}); err != nil {
-		t.Fatal(err)
+	if ours, err := e.svc.WhatsAppStatus(e.ctx, whatsapp.Status{ID: "wamid.1", Status: "read"}); err != nil || !ours {
+		t.Fatal(ours, err)
 	}
-	if err := e.svc.WhatsAppStatus(e.ctx, whatsapp.Status{ID: "wamid.1", Status: "delivered"}); err != nil {
+	if _, err := e.svc.WhatsAppStatus(e.ctx, whatsapp.Status{ID: "wamid.1", Status: "delivered"}); err != nil {
 		t.Fatal(err) // llega tarde: no baja de «leído»
+	}
+	if ours, _ := e.svc.WhatsAppStatus(e.ctx, whatsapp.Status{ID: "wamid.ajeno", Status: "read"}); ours {
+		t.Fatal("estado ajeno tomado como propio")
 	}
 	if out = e.outbox(); out[0].state != "leido" {
 		t.Fatalf("estado = %+v", out[0])

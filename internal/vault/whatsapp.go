@@ -455,41 +455,57 @@ func hoursText(minutes int64) string {
 
 // ---------- entrantes ----------
 
-// WhatsAppStatus anota lo que Meta cuenta de un mensaje enviado.
-func (s *Service) WhatsAppStatus(ctx context.Context, st whatsapp.Status) error {
+// WhatsAppStatus anota lo que Meta cuenta de un mensaje enviado. ours dice si
+// el mensaje era de 3D-Vault: el número lo comparte otra app (ver el webhook).
+func (s *Service) WhatsAppStatus(ctx context.Context, st whatsapp.Status) (ours bool, err error) {
 	rank := map[string]int{"pendiente": 0, "enviado": 1, "entregado": 2, "leido": 3, "error": 4}
 	state := map[string]string{"sent": "enviado", "delivered": "entregado", "read": "leido", "failed": "error"}[st.Status]
-	if state == "" || st.ID == "" {
-		return nil
+	if st.ID == "" {
+		return false, nil
 	}
 	errText := ""
 	for _, e := range st.Errors {
 		errText = strings.TrimSpace(fmt.Sprintf("%s %s (código %d)", e.Title, e.Message, e.Code))
 	}
-	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		var cur string
 		err := tx.QueryRowContext(ctx, `SELECT state FROM whatsapp_out WHERE wa_id = ?`, st.ID).Scan(&cur)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
-		if err != nil || rank[state] <= rank[cur] {
+		if err != nil {
 			return err
+		}
+		ours = true
+		if state == "" || rank[state] <= rank[cur] {
+			return nil
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE whatsapp_out SET state = ?, error = ? WHERE wa_id = ?`, state, errText, st.ID)
 		return err
 	})
+	return ours, err
 }
 
-// WhatsAppIncoming atiende un mensaje que alguien mandó al número: un botón
-// (aprobar o devolver), una respuesta a un aviso (va a la solicitud) o
-// cualquier otra cosa (se le explica cómo usarlo). Lo hace como esa persona,
-// con sus permisos de siempre.
-func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming) error {
-	if m.ID == "" || m.From == "" {
-		return nil
+// WhatsAppIncoming atiende una respuesta a un aviso de 3D-Vault: un botón
+// (aprobar o devolver) o un texto, que va a la solicitud del aviso. Lo hace como
+// esa persona, con sus permisos de siempre. Lo que no responde a un aviso de
+// 3D-Vault no es suyo (ours = false): el número lo comparte otra app.
+func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming) (ours bool, err error) {
+	if m.ID == "" || m.From == "" || m.Context.ID == "" {
+		return false, nil
+	}
+	var reqID int64
+	err = s.db.ReadTx(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT coalesce(request_id, 0) FROM whatsapp_out WHERE wa_id = ?`, m.Context.ID).Scan(&reqID)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
 	}
 	var fresh bool
-	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO whatsapp_in(wa_id, created_at) VALUES (?, ?)`, m.ID, millis(s.now()))
 		if err != nil {
 			return err
@@ -499,14 +515,14 @@ func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming) err
 		return err
 	})
 	if err != nil || !fresh {
-		return err
+		return true, err
 	}
 	user, ok, err := s.userByWhatsApp(ctx, m.From)
 	if err != nil || !ok {
 		if err == nil {
-			slog.Info("WhatsApp: mensaje de un número que no es de nadie", "de", m.From)
+			slog.Info("WhatsApp: respuesta de un número que no es de nadie", "de", m.From)
 		}
-		return err
+		return true, err
 	}
 	actor := user.Actor()
 	actor.ClientID, actor.ClientName = "whatsapp", "WhatsApp"
@@ -529,39 +545,24 @@ func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming) err
 		default:
 			reply = fmt.Sprintf("Listo: «%s» volvió a %s para que la corrija.", r.Title, orSomeone(r.Assignee))
 		}
-	case m.Type == "text" && m.Context.ID != "":
-		var reqID int64
-		err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-			return tx.QueryRowContext(ctx, `SELECT coalesce(request_id, 0) FROM whatsapp_out WHERE wa_id = ?`, m.Context.ID).Scan(&reqID)
-		})
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if reqID == 0 {
-			reply, err = s.whatsAppHelp(ctx, user)
-			if err != nil {
-				return err
-			}
-			break
-		}
+	case m.Type == "text" && reqID != 0:
 		if err := s.CommentRequest(ctx, actor, reqID, m.Text.Body); err != nil {
 			reply = "No se pudo escribir en la solicitud: " + userMessage(err)
 			break
 		}
 		r, err := s.GetRequest(ctx, reqID)
 		if err != nil {
-			return err
+			return true, err
 		}
 		reply = fmt.Sprintf("✓ Lo escribí en «%s».", r.Title)
 	case m.Type == "text":
-		reply, err = s.whatsAppHelp(ctx, user)
-		if err != nil {
-			return err
+		if reply, err = s.whatsAppHelp(ctx, user); err != nil {
+			return true, err
 		}
 	default:
 		reply = "Por ahora solo leo texto y los botones. Los archivos se suben con la app de 3D-Vault."
 	}
-	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+	return true, s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		return s.queueWhatsApp(ctx, tx, waMsg{userID: user.ID, kind: "respuesta", params: []string{reply}, always: true})
 	})
 }
@@ -593,7 +594,7 @@ func (s *Service) whatsAppHelp(ctx context.Context, u User) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString("Hola " + firstName(u.DisplayName) + ". Para escribir en una solicitud, responde (desliza a la derecha) sobre su aviso.")
+	b.WriteString("Hola " + firstName(u.DisplayName) + ". Para escribir en una solicitud, responde (desliza a la derecha) sobre el aviso de esa solicitud.")
 	seen := map[int64]bool{}
 	n := 0
 	for _, r := range append(mine, asked...) {

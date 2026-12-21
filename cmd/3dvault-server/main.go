@@ -133,6 +133,7 @@ type config struct {
 	whatsApp                 *whatsapp.Client
 	publicURL                string
 	whatsAppSecret, waVerify string
+	waForward                string
 }
 
 const minSecretKey = 32
@@ -199,6 +200,7 @@ func loadConfig() (config, error) {
 		}
 		cfg.whatsApp = &whatsapp.Client{Token: token, PhoneID: phone, Version: version, BaseURL: os.Getenv("WHATSAPP_API_BASE")}
 		cfg.whatsAppSecret, cfg.waVerify = os.Getenv("FB_APP_SECRET"), os.Getenv("WHATSAPP_VERIFY_TOKEN")
+		cfg.waForward = os.Getenv("WHATSAPP_FORWARD_URL")
 	}
 	return cfg, nil
 }
@@ -321,6 +323,7 @@ func serve(ctx context.Context) error {
 		DesktopApp:          cfg.desktopApp,
 		WhatsAppSecret:      cfg.whatsAppSecret,
 		WhatsAppVerifyToken: cfg.waVerify,
+		WhatsAppForward:     cfg.waForward,
 		Render:              cfg.render,
 		Backups: server.BackupConfig{
 			Dir:        cfg.backupDir,

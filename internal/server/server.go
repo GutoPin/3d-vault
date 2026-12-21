@@ -61,6 +61,9 @@ type Config struct {
 	// responde a su saludo. Sin ambos, /webhooks/whatsapp no existe.
 	WhatsAppSecret      string
 	WhatsAppVerifyToken string
+	// WhatsAppForward recibe, tal cual, lo que llega al número y no es de
+	// 3D-Vault: el webhook de la otra app que usa el mismo número.
+	WhatsAppForward string
 }
 
 // Server contiene las dependencias de los manejadores.
@@ -74,6 +77,7 @@ type Server struct {
 	insecureCookies bool
 	waSecret        string
 	waVerify        string
+	waForward       string
 	heartbeat       time.Duration
 	maxStreamAge    time.Duration
 	now             func() time.Time
@@ -106,6 +110,7 @@ func New(cfg Config) (http.Handler, error) {
 		insecureCookies: cfg.InsecureCookies,
 		waSecret:        cfg.WhatsAppSecret,
 		waVerify:        cfg.WhatsAppVerifyToken,
+		waForward:       cfg.WhatsAppForward,
 		renderCfg:       cfg.Render,
 		heartbeat:       cfg.Heartbeat,
 		maxStreamAge:    cfg.MaxStreamAge,

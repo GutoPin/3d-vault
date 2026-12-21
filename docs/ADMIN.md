@@ -55,7 +55,7 @@ Sin las variables de Drive el servidor no arranca.
 
 Los avisos de la campana también salen por WhatsApp, desde el número de la empresa, a quien tenga su teléfono en el perfil y no lo haya apagado: solicitud asignada, menciones, cambios y mensajes en una solicitud, y «por revisar» (con botones **Aprobar** y **Devolver**). A quien pidió una solicitud le llega también cuando alguien sube archivos a su carpeta, agrupados (espera un minuto por si siguen llegando). Al empezar la jornada, cada modelador recibe un recordatorio de lo que vence hoy o mañana o ya venció; al terminarla, los admins reciben un resumen del día. «Te piden que liberes un archivo» se queda solo en la campana.
 
-Las respuestas vuelven: responder a un aviso de una solicitud lo escribe en ella como esa persona, con sus permisos. Un mensaje suelto recibe una ayuda con sus solicitudes abiertas. Se reconoce a la persona por el teléfono de su perfil.
+Las respuestas vuelven: responder (deslizar) sobre un aviso de una solicitud lo escribe en ella como esa persona, con sus permisos. Se reconoce a la persona por el teléfono de su perfil. Un mensaje suelto, que no responde a un aviso, no es de 3D-Vault: se deja para la otra app del número (ver el paso 3).
 
 **Puesta en marcha (una vez):**
 
@@ -71,6 +71,8 @@ Las respuestas vuelven: responder a un aviso de una solicitud lo escribe en ella
      -d '{"webhook_configuration":{"override_callback_uri":"https://TU_DOMINIO/webhooks/whatsapp","verify_token":"WHATSAPP_VERIFY_TOKEN"}}'
    ```
    La app de Meta debe estar suscrita al campo `messages` de la cuenta de WhatsApp Business.
+
+   **Si otra app usa el mismo número** (hoy, la de metalurgia), pon su webhook en `WHATSAPP_FORWARD_URL` **antes** de este paso. Desde ese momento todo lo que llega al número pasa por 3D-Vault: se queda solo con las respuestas a sus avisos y con los estados de sus mensajes, y reenvía el resto tal cual, con la firma de Meta, a esa app. Si esa app no responde, 3D-Vault le dice a Meta que reintente. Para deshacerlo, borra el `override_callback_uri` del número (mismo `curl` con `"override_callback_uri":""`) y vuelve a recibir la otra app directamente.
 4. En **Mi cuenta**, pon tu teléfono y pulsa **Enviarme un mensaje de prueba**.
 
 **Si a alguien no le llega:** en **Usuarios**, bajo su teléfono, sale el estado del último mensaje (enviado, entregado, leído o «no llegó», con el motivo de Meta al pasar el ratón). Lo más común: el número sin código de país (los de 9 dígitos que empiezan con 9 se toman como de Perú) o una plantilla aún no aprobada. El Panel cuenta los mensajes de la semana.

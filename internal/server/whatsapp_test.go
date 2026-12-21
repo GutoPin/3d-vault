@@ -4,27 +4,29 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"3d-vault/internal/vault"
 )
 
+// El número lo comparte otra app: lo que no es de 3D-Vault se le reenvía tal cual.
 func TestWhatsAppWebhook(t *testing.T) {
-	e := newEnv(t, func(c *Config) { c.WhatsAppSecret, c.WhatsAppVerifyToken = "secreto", "saludo" })
-	if _, err := e.svc.UpdateProfile(e.ctx, e.admin.ID, e.admin.DisplayName, "+51 987 654 321", true); err != nil {
-		t.Fatal(err)
+	var got struct {
+		body, sig string
+		n         int
 	}
-	req, err := e.svc.CreateRequest(e.ctx, e.admin.Actor(), vault.NewRequestInput{Title: "Pala", Body: "Hidráulica", AssigneeID: e.ana.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.svc.ChangeRequest(e.ctx, e.ana.Actor(), req.ID, vault.RequestDone, 0); err != nil {
-		t.Fatal(err)
-	}
+	otherStatus := http.StatusOK
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got.body, got.sig, got.n = string(b), r.Header.Get("X-Hub-Signature-256"), got.n+1
+		w.WriteHeader(otherStatus)
+	}))
+	defer other.Close()
+	e := newEnv(t, func(c *Config) {
+		c.WhatsAppSecret, c.WhatsAppVerifyToken, c.WhatsAppForward = "secreto", "saludo", other.URL
+	})
 
 	// El saludo de Meta.
 	res, err := http.Get(e.server.URL + "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=saludo&hub.challenge=123")
@@ -37,7 +39,10 @@ func TestWhatsAppWebhook(t *testing.T) {
 		t.Fatalf("saludo = %d %q", res.StatusCode, body)
 	}
 
-	hook := fmt.Sprintf(`{"entry":[{"changes":[{"value":{"messages":[{"id":"in.1","from":"51987654321","type":"button","button":{"payload":"resolver:%d"}}]}}]}]}`, req.ID)
+	hook := `{"entry":[{"changes":[{"value":{"messages":[{"id":"in.1","from":"51999888777","type":"text","text":{"body":"Quiero una cotización"}}]}}]}]}`
+	mac := hmac.New(sha256.New, []byte("secreto"))
+	mac.Write([]byte(hook))
+	good := "sha256=" + hex.EncodeToString(mac.Sum(nil))
 	post := func(sig string) int {
 		r, _ := http.NewRequest(http.MethodPost, e.server.URL+"/webhooks/whatsapp", strings.NewReader(hook))
 		r.Header.Set("X-Hub-Signature-256", sig)
@@ -48,18 +53,16 @@ func TestWhatsAppWebhook(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	if got := post("sha256=00"); got != http.StatusUnauthorized {
-		t.Fatalf("firma mala = %d", got)
+
+	if code := post("sha256=00"); code != http.StatusUnauthorized || got.n != 0 {
+		t.Fatalf("firma mala = %d, reenvíos %d", code, got.n)
 	}
-	if r, _ := e.svc.GetRequest(e.ctx, req.ID); r.Status == vault.RequestResolved {
-		t.Fatal("se aceptó un mensaje sin firma válida")
+	if code := post(good); code != http.StatusOK || got.n != 1 || got.body != hook || got.sig != good {
+		t.Fatalf("reenvío = %d %+v", code, got)
 	}
-	mac := hmac.New(sha256.New, []byte("secreto"))
-	mac.Write([]byte(hook))
-	if got := post("sha256=" + hex.EncodeToString(mac.Sum(nil))); got != http.StatusOK {
-		t.Fatalf("firma buena = %d", got)
-	}
-	if r, _ := e.svc.GetRequest(e.ctx, req.ID); r.Status != vault.RequestResolved {
-		t.Fatalf("el botón Aprobar no la resolvió: %s", r.Status)
+	// Si la otra app falla, Meta debe reintentar.
+	otherStatus = http.StatusInternalServerError
+	if code := post(good); code != http.StatusBadGateway {
+		t.Fatalf("otra app caída = %d", code)
 	}
 }
