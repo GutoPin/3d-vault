@@ -51,6 +51,32 @@ Sin las variables de Drive el servidor no arranca.
 - **Semáforo:** **Atrasado** si pasó la fecha de entrega sin llegar al 100 %. **En riesgo** si alguna solicitud abierta está atrasada, o si el tiempo transcurrido desde que se creó el proyecto va más de 15 puntos por delante del avance. Si no, **A tiempo**. Un proyecto sin fecha sale **Sin fecha** (o **En riesgo** si tiene solicitudes atrasadas), y uno sin fecha ni solicitudes, **Sin solicitudes**. El avance del proyecto es el de sus solicitudes, pesado por sus horas estimadas.
 - **Reportes** (`/reportes`, desde el Panel o desde **Mi trabajo → Mi reporte**): una semana o un mes, por persona y por proyecto, con el periodo anterior al lado. Se bajan en CSV para Excel o se imprimen. Cada persona ve solo lo suyo; el admin, todo.
 
+## Avisos por WhatsApp
+
+Los avisos de la campana también salen por WhatsApp, desde el número de la empresa, a quien tenga su teléfono en el perfil y no lo haya apagado: solicitud asignada, menciones, cambios y mensajes en una solicitud, y «por revisar» (con botones **Aprobar** y **Devolver**). A quien pidió una solicitud le llega también cuando alguien sube archivos a su carpeta, agrupados (espera un minuto por si siguen llegando). Al empezar la jornada, cada modelador recibe un recordatorio de lo que vence hoy o mañana o ya venció; al terminarla, los admins reciben un resumen del día. «Te piden que liberes un archivo» se queda solo en la campana.
+
+Las respuestas vuelven: responder a un aviso de una solicitud lo escribe en ella como esa persona, con sus permisos. Un mensaje suelto recibe una ayuda con sus solicitudes abiertas. Se reconoce a la persona por el teléfono de su perfil.
+
+**Puesta en marcha (una vez):**
+
+1. En **WhatsApp Manager → Plantillas de mensajes**, crea estas tres, categoría **Utilidad**, idioma **Español (es)**, con el texto exacto:
+   - `vault_aviso`: `Hola {{1}}, {{2}}. Ábrelo aquí: {{3}}`. Pie: `Responde a este mensaje para escribir en la solicitud`.
+   - `vault_por_revisar`: `Hola {{1}}, {{2}} terminó «{{3}}» y está lista para revisar: {{4}}`. Botones de respuesta rápida: `Aprobar` y `Devolver`, en ese orden.
+   - `vault_resumen`: `Resumen de 3D-Vault del {{1}}: {{2}} de trabajo, {{3}} versiones subidas, {{4}} solicitudes resueltas y {{5}} atrasadas. Detalle: {{6}}`.
+2. En el `.env` del servidor: `WHATSAPP_CLOUD_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `FB_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` (ver `deploy/.env.example`). Reinicia con `docker compose up -d`. El log dice «WhatsApp activo».
+3. Webhook, para recibir las respuestas: apúntalo **solo para este número**, sin tocar el de la app (que puede usar otro sistema):
+   ```
+   curl -X POST "https://graph.facebook.com/v21.0/PHONE_NUMBER_ID" \
+     -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" \
+     -d '{"webhook_configuration":{"override_callback_uri":"https://TU_DOMINIO/webhooks/whatsapp","verify_token":"WHATSAPP_VERIFY_TOKEN"}}'
+   ```
+   La app de Meta debe estar suscrita al campo `messages` de la cuenta de WhatsApp Business.
+4. En **Mi cuenta**, pon tu teléfono y pulsa **Enviarme un mensaje de prueba**.
+
+**Si a alguien no le llega:** en **Usuarios**, bajo su teléfono, sale el estado del último mensaje (enviado, entregado, leído o «no llegó», con el motivo de Meta al pasar el ratón). Lo más común: el número sin código de país (los de 9 dígitos que empiezan con 9 se toman como de Perú) o una plantilla aún no aprobada. El Panel cuenta los mensajes de la semana.
+
+**Costos y límites:** Meta cobra cada conversación de utilidad que inicia la empresa y limita cuántas personas distintas se pueden escribir por día según el nivel del número.
+
 ## Sesiones
 
 `SESSION_HOURS` en `.env` fija cuánto dura una sesión **de la web**. La app y Blender usan un token propio que no vence: se corta al cambiar la contraseña, al desactivar la cuenta o al revocarlo en **Mi cuenta → Mis conexiones**.

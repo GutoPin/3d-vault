@@ -140,7 +140,7 @@ func describeNotice(n vault.Notice) noticeView {
 	case n.Note != nil:
 		v.Message = n.By + " te mencionó en una nota de " + n.Note.ProjectName
 		v.Link = notesHref(n.Note.ProjectID, n.Note.Path)
-	case n.RequestID != 0 && n.Kind == "solicitud_cambio":
+	case n.RequestID != 0 && (n.Kind == "solicitud_cambio" || n.Kind == "solicitud_revisar"):
 		v.Message = "Solicitud «" + n.Request + "»: " + n.Text
 		v.Link = "/solicitudes/" + strconv.FormatInt(n.RequestID, 10)
 	case n.RequestID != 0:

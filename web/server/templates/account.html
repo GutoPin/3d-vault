@@ -10,7 +10,7 @@
 <section class="settings-row" id="perfil">
   <div>
     <h2>Perfil</h2>
-    <p>Tu nombre es el que ven los demás en bloqueos, versiones y solicitudes. El teléfono se usará para avisarte por WhatsApp cuando te asignen algo.</p>
+    <p>Tu nombre es el que ven los demás en bloqueos, versiones y solicitudes. Con tu teléfono te llegan por WhatsApp las solicitudes, las menciones y las subidas de lo que pediste; respondiendo al mensaje escribes en la solicitud.</p>
   </div>
   <form class="panel form-grid" method="post" action="/account/perfil">
     <div class="field">
@@ -20,9 +20,13 @@
     <div class="field">
       <label for="profile-phone">Teléfono</label>
       <input class="input" id="profile-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{.User.Phone}}" placeholder="+51 987 654 321" aria-describedby="phone-hint">
-      <span class="hint" id="phone-hint">Con código de país. Déjalo vacío si no quieres avisos.</span>
+      <span class="hint" id="phone-hint">Con código de país, por ejemplo +51 987 654 321.</span>
     </div>
-    <div class="wide form-foot"><button class="btn primary" type="submit">Guardar perfil</button></div>
+    <label class="wide day"><input type="checkbox" name="whatsapp" value="1"{{if .User.WhatsApp}} checked{{end}}> Recibir avisos por WhatsApp</label>
+    <div class="wide form-foot">
+      {{if and .Data.WhatsApp .User.Phone}}<button class="btn" type="submit" formaction="/account/whatsapp-prueba">Enviarme un mensaje de prueba</button>{{end}}
+      <button class="btn primary" type="submit">Guardar perfil</button>
+    </div>
   </form>
 </section>
 

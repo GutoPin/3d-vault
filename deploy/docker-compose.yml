@@ -12,6 +12,8 @@ services:
     env_file: .env
     environment:
       DATA_DIR: /data
+      # Para los enlaces de los avisos por WhatsApp.
+      PUBLIC_URL: https://${DOMAIN}
       # Solo se cree X-Forwarded-For si viene de Caddy, en esta red.
       TRUSTED_PROXIES: 172.28.0.0/24
     volumes:

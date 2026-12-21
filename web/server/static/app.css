@@ -779,3 +779,4 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
 .hours-table tbody th, .hours-table tfoot th { color: var(--text); font-size: inherit; font-weight: 500; background: none; }
 .hours-table tbody th a { color: inherit; }
 .input.pct { width: 90px; }
+.neg-text { color: var(--pill-negative-ink); font-weight: 500; }

@@ -19,6 +19,7 @@ import (
 	"3d-vault/internal/events"
 	"3d-vault/internal/rules"
 	"3d-vault/internal/thumbs"
+	"3d-vault/internal/whatsapp"
 )
 
 // Config configura un Service.
@@ -34,6 +35,10 @@ type Config struct {
 	Thumbs *thumbs.Cache
 	// Now permite fijar el reloj en tests. Por defecto, time.Now.
 	Now func() time.Time
+	// WhatsApp envía los avisos por WhatsApp; sin él, solo quedan en la campana.
+	WhatsApp *whatsapp.Client
+	// PublicURL es la dirección del sitio, para los enlaces de los mensajes.
+	PublicURL string
 }
 
 // Service es seguro para uso concurrente.
@@ -46,6 +51,8 @@ type Service struct {
 	argon       auth.Params
 	now         func() time.Time
 	thumbs      *thumbs.Cache
+	wa          *whatsapp.Client
+	publicURL   string
 	// thumbSem limita a una las miniaturas que se generan a la vez.
 	thumbSem chan struct{}
 	// refsSem limita a uno los .blend que se analizan a la vez: se leen enteros.
@@ -67,7 +74,7 @@ func New(cfg Config) *Service {
 		now = time.Now
 	}
 	bg, stopBg := context.WithCancel(context.Background())
-	return &Service{
+	s := &Service{
 		db:          cfg.DB,
 		drive:       cfg.Drive,
 		folder:      cfg.Folder,
@@ -80,7 +87,13 @@ func New(cfg Config) *Service {
 		refsSem:     make(chan struct{}, 1),
 		bg:          bg,
 		stopBg:      stopBg,
+		wa:          cfg.WhatsApp,
+		publicURL:   strings.TrimSuffix(cfg.PublicURL, "/"),
 	}
+	if s.wa != nil {
+		s.background.Go(func() { s.runWhatsApp(bg) })
+	}
+	return s
 }
 
 // Hub devuelve el avisador de eventos.

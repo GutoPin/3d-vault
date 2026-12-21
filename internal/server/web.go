@@ -276,6 +276,7 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/account", s.webAccount)
 		r.Post("/account/password", s.webChangePassword)
 		r.Post("/account/perfil", s.webUpdateProfile)
+		r.Post("/account/whatsapp-prueba", s.webWhatsAppTest)
 		r.Post("/account/tokens/{id}/revoke", s.webRevokeToken)
 		r.Get("/activity", s.webActivity)
 		r.Get("/avisos", s.webNotices)
@@ -938,6 +939,8 @@ type usersData struct {
 	FormDisplayName string
 	FormRole        string
 	Roles           []roleOption
+	// WhatsApp: el último mensaje a cada persona; nil si WhatsApp está apagado.
+	WhatsApp map[int64]vault.WhatsAppState
 }
 
 type roleOption struct{ Value, Label string }
@@ -960,6 +963,12 @@ func (s *Server) renderUsers(w http.ResponseWriter, r *http.Request, status int,
 	}
 	data.Users = users
 	data.Roles = roleOptions
+	if s.svc.WhatsAppEnabled() {
+		if data.WhatsApp, err = s.svc.WhatsAppLast(r.Context()); err != nil {
+			s.webFail(w, r, err)
+			return
+		}
+	}
 	active, admins := 0, 0
 	for _, u := range users {
 		if u.IsActive {

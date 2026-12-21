@@ -57,6 +57,10 @@ type Config struct {
 	LowDisk func(free, total int64) bool
 	// DesktopApp es la ruta de 3D-Vault.exe, que se descarga en /descargar.
 	DesktopApp string
+	// WhatsApp: el App Secret de Meta firma los webhooks y VerifyToken
+	// responde a su saludo. Sin ambos, /webhooks/whatsapp no existe.
+	WhatsAppSecret      string
+	WhatsAppVerifyToken string
 }
 
 // Server contiene las dependencias de los manejadores.
@@ -68,6 +72,8 @@ type Server struct {
 	allowedIPs      []netip.Prefix
 	trustedProxies  []netip.Prefix
 	insecureCookies bool
+	waSecret        string
+	waVerify        string
 	heartbeat       time.Duration
 	maxStreamAge    time.Duration
 	now             func() time.Time
@@ -98,6 +104,8 @@ func New(cfg Config) (http.Handler, error) {
 		allowedIPs:      cfg.AllowedIPs,
 		trustedProxies:  cfg.TrustedProxies,
 		insecureCookies: cfg.InsecureCookies,
+		waSecret:        cfg.WhatsAppSecret,
+		waVerify:        cfg.WhatsAppVerifyToken,
 		renderCfg:       cfg.Render,
 		heartbeat:       cfg.Heartbeat,
 		maxStreamAge:    cfg.MaxStreamAge,
@@ -134,6 +142,12 @@ func (s *Server) routes() http.Handler {
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+
+	// Sin restricción de IP ni de origen: lo llama Meta. Lo protege la firma.
+	if s.waSecret != "" && s.waVerify != "" {
+		r.Get("/webhooks/whatsapp", s.whatsAppHello)
+		r.Post("/webhooks/whatsapp", s.whatsAppWebhook)
+	}
 
 	r.Group(func(r chi.Router) {
 		r.Use(s.resolveClientIP, s.restrictIPs)

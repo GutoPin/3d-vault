@@ -467,8 +467,11 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 			return err
 		}
 		kind, text := noticeRequestChanged, message
-		if action == RequestAssign {
+		switch action {
+		case RequestAssign:
 			kind, text = noticeRequestAssigned, "te asignó"
+		case RequestDone:
+			kind = noticeRequestReview // con botones Aprobar y Devolver en WhatsApp
 		}
 		done := map[int64]bool{}
 		for _, uid := range notify {

@@ -269,6 +269,18 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		{Label: "Proyectos atrasados o en riesgo", Value: strconv.Itoa(statusCount[statusLate.Label] + statusCount[statusAtRisk.Label]),
 			Sub: strconv.Itoa(statusCount[statusOnTime.Label]) + " a tiempo"},
 	}
+	if s.svc.WhatsAppEnabled() {
+		sent, failed, err := s.svc.WhatsAppCounts(ctx, monday)
+		if err != nil {
+			s.webFail(w, r, err)
+			return
+		}
+		tile := kpiTile{Label: "Mensajes de WhatsApp esta semana", Value: strconv.Itoa(sent)}
+		if failed > 0 {
+			tile.Sub = plural(failed, "no llegó", "no llegaron") + " (ver Usuarios)"
+		}
+		data.KPIs = append(data.KPIs, tile)
+	}
 
 	for _, u := range users {
 		row := personRow{User: u, Last: last[u.ID]}

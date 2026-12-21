@@ -221,6 +221,7 @@ const (
 	noticeRequestChanged  = "solicitud_cambio"
 	noticeRequestComment  = "solicitud_mensaje"
 	noticeUnlock          = "liberar" // text: la ruta del archivo
+	noticeRequestReview   = "solicitud_revisar"
 )
 
 // Notice es un aviso para una persona.
@@ -265,7 +266,7 @@ func (s *Service) addNotice(ctx context.Context, tx *sql.Tx, userID, by int64, k
 	if err != nil {
 		return fmt.Errorf("guardar el aviso: %w", err)
 	}
-	return nil
+	return s.noticeWhatsApp(ctx, tx, userID, by, kind, noteID, requestID, text)
 }
 
 // UnseenNotices cuenta los avisos sin leer de una persona.

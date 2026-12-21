@@ -78,6 +78,7 @@ type User struct {
 	// IsAdmin sale de Role; se mantiene porque lo leen la app y Blender.
 	IsAdmin      bool      `json:"is_admin"`
 	Phone        string    `json:"phone"`
+	WhatsApp     bool      `json:"whatsapp"` // recibe los avisos por WhatsApp
 	IsActive     bool      `json:"is_active"`
 	CreatedAt    time.Time `json:"created_at"`
 	PasswordHash string    `json:"-"`
@@ -174,14 +175,14 @@ func (s *Service) CreateUser(ctx context.Context, actorID int64, in NewUserInput
 	return user, nil
 }
 
-const userColumns = `id, username, display_name, role, phone, is_active, created_at, password_hash`
+const userColumns = `id, username, display_name, role, phone, whatsapp, is_active, created_at, password_hash`
 
 func scanUser(row scanner) (User, error) {
 	var (
 		u         User
 		createdAt int64
 	)
-	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.IsActive, &createdAt, &u.PasswordHash); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, &createdAt, &u.PasswordHash); err != nil {
 		return User{}, err
 	}
 	u.IsAdmin = u.Role == RoleAdmin
@@ -354,8 +355,9 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, display
 	})
 }
 
-// UpdateProfile cambia el nombre visible y el teléfono de la propia cuenta.
-func (s *Service) UpdateProfile(ctx context.Context, userID int64, displayName, phone string) (User, error) {
+// UpdateProfile cambia el nombre visible, el teléfono y si recibe avisos por
+// WhatsApp, de la propia cuenta.
+func (s *Service) UpdateProfile(ctx context.Context, userID int64, displayName, phone string, whatsApp bool) (User, error) {
 	phone, err := checkPhone(phone)
 	if err != nil {
 		return User{}, err
@@ -373,10 +375,10 @@ func (s *Service) UpdateProfile(ctx context.Context, userID int64, displayName, 
 		if utf8.RuneCountInString(display) > maxNameRunes {
 			return invalidInput(fmt.Sprintf("El nombre no puede superar los %d caracteres.", maxNameRunes))
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, phone = ? WHERE id = ?`, display, phone, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, phone = ?, whatsapp = ? WHERE id = ?`, display, phone, whatsApp, userID); err != nil {
 			return fmt.Errorf("actualizar perfil: %w", err)
 		}
-		target.DisplayName, target.Phone = display, phone
+		target.DisplayName, target.Phone, target.WhatsApp = display, phone, whatsApp
 		u = target
 		return nil
 	})
@@ -490,10 +492,10 @@ func (s *Service) UserByToken(ctx context.Context, plain string) (User, bool, er
 	)
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		return tx.QueryRowContext(ctx, `
-			SELECT t.id, t.last_used_at, u.id, u.username, u.display_name, u.role, u.phone, u.is_active, u.created_at, u.password_hash
+			SELECT t.id, t.last_used_at, u.id, u.username, u.display_name, u.role, u.phone, u.whatsapp, u.is_active, u.created_at, u.password_hash
 			FROM api_tokens t JOIN users u ON u.id = t.user_id
 			WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.is_active = 1`, hash).Scan(
-			&tokenID, &lastUsed, &u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.IsActive, new(int64), &u.PasswordHash)
+			&tokenID, &lastUsed, &u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, new(int64), &u.PasswordHash)
 	})
 	u.IsAdmin = u.Role == RoleAdmin
 	if errors.Is(err, sql.ErrNoRows) {

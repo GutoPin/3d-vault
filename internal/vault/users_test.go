@@ -176,9 +176,9 @@ func TestRolesAndProfile(t *testing.T) {
 		t.Fatalf("ana: %+v", got)
 	}
 
-	_, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "12ab")
+	_, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "12ab", true)
 	wantRule(t, err, rules.CodeInvalidInput)
-	u, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "+51 (987) 654-321")
+	u, err := e.svc.UpdateProfile(e.ctx, ana, "Ana", "+51 (987) 654-321", true)
 	if err != nil || u.Phone != "+51987654321" {
 		t.Fatalf("perfil: %+v %v", u, err)
 	}

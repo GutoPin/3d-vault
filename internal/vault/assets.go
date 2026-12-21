@@ -99,6 +99,11 @@ func (s *Service) insertVersion(ctx context.Context, tx *sql.Tx, actor rules.Act
 	}); err != nil {
 		return Version{}, err
 	}
+	if v.action == actionUpload || v.action == actionCreateAsset {
+		if err := s.noticeUploadTo(ctx, tx, actor, v.asset, number, actorName); err != nil {
+			return Version{}, err
+		}
+	}
 	err = s.addEvent(ctx, tx, v.asset.ProjectID, v.eventKind, v.asset.ID, eventPayload{
 		Path:       v.asset.Path,
 		Version:    number,

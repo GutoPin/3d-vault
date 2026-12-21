@@ -30,6 +30,7 @@ import (
 	"3d-vault/internal/store"
 	"3d-vault/internal/thumbs"
 	"3d-vault/internal/vault"
+	"3d-vault/internal/whatsapp"
 )
 
 const usage = `Uso: 3dvault-server [comando]
@@ -128,6 +129,10 @@ type config struct {
 	// backupDir activa la copia diaria a la hora backupHour. Vacío la desactiva.
 	backupDir  string
 	backupHour int
+	// whatsApp es nil si falta el token o el número: los avisos quedan solo en la campana.
+	whatsApp                 *whatsapp.Client
+	publicURL                string
+	whatsAppSecret, waVerify string
 }
 
 const minSecretKey = 32
@@ -181,6 +186,19 @@ func loadConfig() (config, error) {
 			return config{}, errors.New("BACKUP_HOUR debe ser una hora entre 0 y 23")
 		}
 		cfg.backupHour = hour
+	}
+
+	cfg.publicURL = os.Getenv("PUBLIC_URL")
+	if token, phone := os.Getenv("WHATSAPP_CLOUD_API_TOKEN"), os.Getenv("WHATSAPP_PHONE_NUMBER_ID"); token != "" && phone != "" {
+		if cfg.publicURL == "" {
+			return config{}, errors.New("PUBLIC_URL hace falta para los enlaces de WhatsApp, por ejemplo https://3drepositorio.ejemplo.com")
+		}
+		version := os.Getenv("WHATSAPP_API_VERSION")
+		if version == "" {
+			version = "v21.0"
+		}
+		cfg.whatsApp = &whatsapp.Client{Token: token, PhoneID: phone, Version: version, BaseURL: os.Getenv("WHATSAPP_API_BASE")}
+		cfg.whatsAppSecret, cfg.waVerify = os.Getenv("FB_APP_SECRET"), os.Getenv("WHATSAPP_VERIFY_TOKEN")
 	}
 	return cfg, nil
 }
@@ -268,6 +286,8 @@ func serve(ctx context.Context) error {
 		MaxFileSize: cfg.maxFileSize,
 		Argon:       auth.DefaultParams,
 		Thumbs:      thumbCache,
+		WhatsApp:    cfg.whatsApp,
+		PublicURL:   cfg.publicURL,
 	})
 	// Antes de cerrar la base: las miniaturas en curso la usan.
 	defer svc.WaitBackground()
@@ -278,20 +298,30 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	switch {
+	case cfg.whatsApp == nil:
+		logger.InfoContext(ctx, "WhatsApp apagado: falta WHATSAPP_CLOUD_API_TOKEN o WHATSAPP_PHONE_NUMBER_ID")
+	case cfg.whatsAppSecret == "" || cfg.waVerify == "":
+		logger.WarnContext(ctx, "WhatsApp envía, pero no recibe respuestas: falta FB_APP_SECRET o WHATSAPP_VERIFY_TOKEN")
+	default:
+		logger.InfoContext(ctx, "WhatsApp activo", slog.String("número", cfg.whatsApp.PhoneID))
+	}
 	if !hasAdmin {
 		logger.WarnContext(ctx, "no hay ningún administrador: créalo con create-admin")
 	}
 
 	handler, err := server.New(server.Config{
-		Service:         svc,
-		Sessions:        auth.NewSessions([]byte(cfg.secretKey), cfg.sessionTTL),
-		Limiter:         auth.NewLimiter(),
-		Logger:          logger,
-		AllowedIPs:      cfg.allowedIPs,
-		TrustedProxies:  cfg.trustedProxies,
-		InsecureCookies: cfg.insecureCookies,
-		DesktopApp:      cfg.desktopApp,
-		Render:          cfg.render,
+		Service:             svc,
+		Sessions:            auth.NewSessions([]byte(cfg.secretKey), cfg.sessionTTL),
+		Limiter:             auth.NewLimiter(),
+		Logger:              logger,
+		AllowedIPs:          cfg.allowedIPs,
+		TrustedProxies:      cfg.trustedProxies,
+		InsecureCookies:     cfg.insecureCookies,
+		DesktopApp:          cfg.desktopApp,
+		WhatsAppSecret:      cfg.whatsAppSecret,
+		WhatsAppVerifyToken: cfg.waVerify,
+		Render:              cfg.render,
 		Backups: server.BackupConfig{
 			Dir:        cfg.backupDir,
 			Hour:       cfg.backupHour,

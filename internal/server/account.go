@@ -38,6 +38,7 @@ type accountData struct {
 	Locks    []assetRow
 	Tokens   []vault.Token
 	Versions versionsData
+	WhatsApp bool // el servidor puede mandar WhatsApp
 }
 
 func (s *Server) webAccount(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +67,7 @@ func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, status in
 		s.webFail(w, r, err)
 		return
 	}
-	data := accountData{Locks: rows, Tokens: tokens, Versions: versions}
+	data := accountData{Locks: rows, Tokens: tokens, Versions: versions, WhatsApp: s.svc.WhatsAppEnabled()}
 	s.render(w, r, status, "account", pageData{Title: "Mi cuenta", Active: "account", Error: errorMessage, Data: data})
 }
 
@@ -76,7 +77,7 @@ func (s *Server) webUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := currentUser(r)
-	if _, err := s.svc.UpdateProfile(r.Context(), user.ID, r.PostForm.Get("display_name"), r.PostForm.Get("phone")); err != nil {
+	if _, err := s.svc.UpdateProfile(r.Context(), user.ID, r.PostForm.Get("display_name"), r.PostForm.Get("phone"), r.PostForm.Get("whatsapp") == "1"); err != nil {
 		var ruleErr *rules.Error
 		if errors.As(err, &ruleErr) {
 			s.renderAccount(w, r, statusForCode(ruleErr.Code), ruleErr.Message)
@@ -87,6 +88,22 @@ func (s *Server) webUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	s.flash(w, "Perfil guardado.")
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+// webWhatsAppTest manda un mensaje de prueba al teléfono guardado.
+func (s *Server) webWhatsAppTest(w http.ResponseWriter, r *http.Request) {
+	user, _ := currentUser(r)
+	if err := s.svc.WhatsAppTest(r.Context(), user.ID); err != nil {
+		var ruleErr *rules.Error
+		if errors.As(err, &ruleErr) {
+			s.renderAccount(w, r, statusForCode(ruleErr.Code), ruleErr.Message)
+			return
+		}
+		s.webFail(w, r, err)
+		return
+	}
+	s.flash(w, "Mensaje de prueba en camino. Si no llega en un minuto, revisa el número.")
+	http.Redirect(w, r, "/account#perfil", http.StatusSeeOther)
 }
 
 // webChangePassword cambia la contraseña propia. Comprobar la actual pasa por el
