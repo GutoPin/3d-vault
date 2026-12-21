@@ -222,6 +222,7 @@ const (
 	noticeRequestComment  = "solicitud_mensaje"
 	noticeUnlock          = "liberar" // text: la ruta del archivo
 	noticeRequestReview   = "solicitud_revisar"
+	noticeShared          = "compartida"
 )
 
 // Notice es un aviso para una persona.
@@ -238,8 +239,19 @@ type Notice struct {
 	Seen      bool
 }
 
-// notifyMentions avisa a cada usuario activo mencionado, salvo a quien escribe.
+// notifyMentions avisa a cada usuario activo mencionado, salvo a quien escribe
+// y a quien no ve la carpeta privada de la nota o la solicitud.
 func (s *Service) notifyMentions(ctx context.Context, tx *sql.Tx, by int64, body, kind string, noteID, requestID int64, text string) error {
+	var projectID int64
+	if noteID != 0 {
+		if err := tx.QueryRowContext(ctx, `SELECT project_id FROM notes WHERE id = ?`, noteID).Scan(&projectID); err != nil {
+			return fmt.Errorf("leer la nota: %w", err)
+		}
+	} else if requestID != 0 {
+		if err := tx.QueryRowContext(ctx, `SELECT coalesce(project_id, 0) FROM requests WHERE id = ?`, requestID).Scan(&projectID); err != nil {
+			return fmt.Errorf("leer la solicitud: %w", err)
+		}
+	}
 	for _, name := range Mentions(body) {
 		var id int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE username = ? AND is_active = 1`, name).Scan(&id)
@@ -248,6 +260,12 @@ func (s *Service) notifyMentions(ctx context.Context, tx *sql.Tx, by int64, body
 		}
 		if err != nil {
 			return fmt.Errorf("buscar a @%s: %w", name, err)
+		}
+		if a, err := userAccess(ctx, tx, id, projectID); err != nil || !a.CanRead() {
+			if err != nil {
+				return err
+			}
+			continue
 		}
 		if err := s.addNotice(ctx, tx, id, by, kind, noteID, requestID, text); err != nil {
 			return err

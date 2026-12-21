@@ -236,6 +236,10 @@ func (s *Server) webRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	data := requestsData{View: view}
 	found := false
+	actor := user.Actor()
+	for i := range filters {
+		filters[i].f.Viewer = &actor
+	}
 	for _, f := range filters {
 		list, err := s.svc.ListRequests(r.Context(), f.f)
 		if err != nil {
@@ -289,7 +293,8 @@ func (s *Server) renderRequestForm(w http.ResponseWriter, r *http.Request, statu
 		s.webFail(w, r, err)
 		return
 	}
-	all, err := s.svc.ListProjects(r.Context())
+	user, _ := currentUser(r)
+	all, err := s.svc.VisibleProjects(r.Context(), user.Actor())
 	if err != nil {
 		s.webFail(w, r, err)
 		return

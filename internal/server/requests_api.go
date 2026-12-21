@@ -22,6 +22,8 @@ func (s *Server) apiListRequests(w http.ResponseWriter, r *http.Request) {
 	case "pedidas":
 		f = vault.RequestFilter{CreatedBy: user.ID}
 	}
+	actor := user.Actor()
+	f.Viewer = &actor
 	list, err := s.svc.ListRequests(r.Context(), f)
 	if err != nil {
 		s.writeError(w, r, err)

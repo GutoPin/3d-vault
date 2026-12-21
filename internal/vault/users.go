@@ -77,6 +77,7 @@ type User struct {
 	Role        string `json:"role"`
 	// IsAdmin sale de Role; se mantiene porque lo leen la app y Blender.
 	IsAdmin      bool      `json:"is_admin"`
+	IsSuper      bool      `json:"is_super,omitempty"` // super admin: un admin con esta marca
 	Phone        string    `json:"phone"`
 	WhatsApp     bool      `json:"whatsapp"` // recibe los avisos por WhatsApp
 	IsActive     bool      `json:"is_active"`
@@ -88,7 +89,12 @@ type User struct {
 func (u User) CanAssign() bool { return u.Role == RoleAdmin || u.Role == RoleDeveloper }
 
 // RoleLabel es el rol para mostrar.
-func (u User) RoleLabel() string { return RoleLabel(u.Role) }
+func (u User) RoleLabel() string {
+	if u.IsSuper {
+		return "Super admin"
+	}
+	return RoleLabel(u.Role)
+}
 
 // Actor es la cuenta como autora de una acción.
 func (u User) Actor() rules.Actor {
@@ -175,14 +181,14 @@ func (s *Service) CreateUser(ctx context.Context, actorID int64, in NewUserInput
 	return user, nil
 }
 
-const userColumns = `id, username, display_name, role, phone, whatsapp, is_active, created_at, password_hash`
+const userColumns = `id, username, display_name, role, phone, whatsapp, is_active, created_at, password_hash, is_super`
 
 func scanUser(row scanner) (User, error) {
 	var (
 		u         User
 		createdAt int64
 	)
-	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, &createdAt, &u.PasswordHash); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, &createdAt, &u.PasswordHash, &u.IsSuper); err != nil {
 		return User{}, err
 	}
 	u.IsAdmin = u.Role == RoleAdmin
@@ -290,6 +296,9 @@ func (s *Service) SetActive(ctx context.Context, actorID, userID int64, active b
 		if err != nil {
 			return fmt.Errorf("leer usuario: %w", err)
 		}
+		if err := checkTouchSuper(ctx, tx, actorID, target); err != nil {
+			return err
+		}
 		if !active && target.IsAdmin {
 			var admins int
 			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1`).Scan(&admins); err != nil {
@@ -339,6 +348,9 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, display
 		if utf8.RuneCountInString(display) > maxNameRunes {
 			return invalidInput(fmt.Sprintf("El nombre no puede superar los %d caracteres.", maxNameRunes))
 		}
+		if err := checkTouchSuper(ctx, tx, actorID, target); err != nil {
+			return err
+		}
 		if target.IsAdmin && role != RoleAdmin && target.IsActive {
 			var admins int
 			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1`).Scan(&admins); err != nil {
@@ -348,10 +360,65 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID int64, display
 				return &rules.Error{Code: rules.CodeLastAdmin, Message: "Tiene que quedar al menos un administrador."}
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, role = ? WHERE id = ?`, display, role, userID); err != nil {
+		// Quien deja de ser admin deja de ser super admin.
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, role = ?, is_super = is_super AND ? = 'admin' WHERE id = ?`, display, role, role, userID); err != nil {
 			return fmt.Errorf("actualizar usuario: %w", err)
 		}
 		return s.addActivity(ctx, tx, activityEntry{userID: actorID, action: actionUpdateUser, detail: target.Username + ": " + RoleLabel(role)})
+	})
+}
+
+// checkTouchSuper: a un super admin solo lo cambia otro super admin (o él mismo).
+func checkTouchSuper(ctx context.Context, tx *sql.Tx, actorID int64, target User) error {
+	if !target.IsSuper || actorID == target.ID {
+		return nil
+	}
+	var super bool
+	if err := tx.QueryRowContext(ctx, `SELECT is_super FROM users WHERE id = ?`, actorID).Scan(&super); err != nil {
+		return fmt.Errorf("leer quién lo pide: %w", err)
+	}
+	if !super {
+		return &rules.Error{Code: rules.CodeForbidden, Message: "Solo un super admin puede cambiar a otro super admin."}
+	}
+	return nil
+}
+
+// SetSuper nombra o quita a un super admin. Mientras no haya ninguno, cualquier
+// admin nombra al primero; después, solo un super admin. Siempre queda uno.
+func (s *Service) SetSuper(ctx context.Context, actorID, userID int64, on bool) error {
+	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+		target, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, userID))
+		if errors.Is(err, sql.ErrNoRows) {
+			return notFound("El usuario")
+		}
+		if err != nil {
+			return fmt.Errorf("leer usuario: %w", err)
+		}
+		if on && (!target.IsAdmin || !target.IsActive) {
+			return invalidInput("Solo un administrador activo puede ser super admin.")
+		}
+		var supers int
+		var actorSuper bool
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE is_super = 1 AND is_active = 1`).Scan(&supers); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT is_super FROM users WHERE id = ?`, actorID).Scan(&actorSuper); err != nil {
+			return err
+		}
+		if supers > 0 && !actorSuper {
+			return &rules.Error{Code: rules.CodeForbidden, Message: "Solo un super admin puede nombrar o quitar a otro."}
+		}
+		if !on && target.IsSuper && supers <= 1 {
+			return &rules.Error{Code: rules.CodeLastAdmin, Message: "Tiene que quedar al menos un super admin."}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET is_super = ? WHERE id = ?`, on, userID); err != nil {
+			return fmt.Errorf("actualizar usuario: %w", err)
+		}
+		detail := target.Username + ": super admin"
+		if !on {
+			detail = target.Username + ": ya no es super admin"
+		}
+		return s.addActivity(ctx, tx, activityEntry{userID: actorID, action: actionUpdateUser, detail: detail})
 	})
 }
 
@@ -396,6 +463,11 @@ func (s *Service) SetPassword(ctx context.Context, actorID, userID int64, passwo
 		return err
 	}
 	return s.db.WriteTx(ctx, func(tx *sql.Tx) error {
+		if target, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, userID)); err == nil {
+			if err := checkTouchSuper(ctx, tx, actorID, target); err != nil {
+				return err
+			}
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
 		if err != nil {
 			return fmt.Errorf("actualizar contraseña: %w", err)
@@ -492,10 +564,10 @@ func (s *Service) UserByToken(ctx context.Context, plain string) (User, bool, er
 	)
 	err := s.db.ReadTx(ctx, func(tx *sql.Tx) error {
 		return tx.QueryRowContext(ctx, `
-			SELECT t.id, t.last_used_at, u.id, u.username, u.display_name, u.role, u.phone, u.whatsapp, u.is_active, u.created_at, u.password_hash
+			SELECT t.id, t.last_used_at, u.id, u.username, u.display_name, u.role, u.phone, u.whatsapp, u.is_active, u.created_at, u.password_hash, u.is_super
 			FROM api_tokens t JOIN users u ON u.id = t.user_id
 			WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.is_active = 1`, hash).Scan(
-			&tokenID, &lastUsed, &u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, new(int64), &u.PasswordHash)
+			&tokenID, &lastUsed, &u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Phone, &u.WhatsApp, &u.IsActive, new(int64), &u.PasswordHash, &u.IsSuper)
 	})
 	u.IsAdmin = u.Role == RoleAdmin
 	if errors.Is(err, sql.ErrNoRows) {

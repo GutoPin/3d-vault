@@ -124,7 +124,8 @@ func (s *Server) workData(r *http.Request, person vault.User, monday, end, now t
 	if err != nil {
 		return d, err
 	}
-	projects, err := s.svc.ListProjects(ctx)
+	viewer, _ := currentUser(r)
+	projects, err := s.svc.VisibleProjects(ctx, viewer.Actor())
 	if err != nil {
 		return d, err
 	}

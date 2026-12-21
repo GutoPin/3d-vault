@@ -63,6 +63,30 @@
   </div>
 </div>
 
+<div class="ledger-head"><h2>Trabajos</h2><a class="text-action" href="/panel?formato=csv">Bajar en CSV</a></div>
+<p class="sub">Cada solicitud abierta o resuelta en los últimos 30 días con sus horas, y las horas de esos días que no son de ninguna solicitud. Incluye las carpetas privadas.</p>
+<div class="panel table-panel">
+  <div class="table-wrap">
+    {{if $d.Jobs}}<table class="stack-table">
+      <thead><tr><th>Trabajo</th><th>Persona</th><th>Proyecto</th><th class="n">Horas</th><th class="n">Estimado</th><th class="n">Avance</th><th>Estado</th><th class="n">Entrega</th></tr></thead>
+      <tbody>
+      {{range $d.Jobs}}
+        <tr>
+          <td>{{if .ID}}<a href="/solicitudes/{{.ID}}">{{.Title}}</a>{{else}}<span class="free">Sin solicitud</span>{{end}}</td>
+          <td data-label="Persona:">{{with .Person}}{{.}}{{else}}<span class="free">Nadie</span>{{end}}</td>
+          <td data-label="Proyecto:">{{if .ProjectID}}<a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a>{{else}}<span class="free">—</span>{{end}}</td>
+          <td data-label="Horas:" class="n num{{if .Over}} neg-text{{end}}">{{minHours .Spent}}</td>
+          <td data-label="Estimado:" class="n num">{{if .EstimateMinutes}}{{hours .EstimateMinutes}}{{else}}<span class="free">—</span>{{end}}</td>
+          <td data-label="Avance:" class="n num">{{if .ID}}{{.Done}} %{{end}}</td>
+          <td data-label="Estado:">{{if .ID}}{{template "request-status" .Request}}{{end}}</td>
+          <td data-label="Entrega:" class="n nowrap">{{if not .DueAt.IsZero}}<span{{if .IsLate}} class="neg-text"{{end}}>{{shortDate .DueAt}}</span>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>{{else}}<p class="empty">Nadie registró horas en los últimos 30 días.</p>{{end}}
+  </div>
+</div>
+
 <div class="chart-grid">
   {{template "column-chart" $d.HoursChart}}
   {{template "column-chart" $d.UploadChart}}

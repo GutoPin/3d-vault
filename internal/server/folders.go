@@ -153,6 +153,9 @@ func (s *Server) webUndelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assetID, err := pathID(r, "asset")
+	if err == nil {
+		err = s.canWrite(r, s.svc.AssetAccess, assetID)
+	}
 	if err != nil {
 		s.webFail(w, r, err)
 		return

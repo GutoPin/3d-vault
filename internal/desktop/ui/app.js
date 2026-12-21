@@ -702,7 +702,7 @@ async function showHistory(button, id) {
 
 // ---------- avisos ----------
 
-const KIND_LABEL = { liberar: ['Te piden un archivo', 'warn'], mencion: ['Mención', 'info'], mencion_solicitud: ['Mención', 'info'], solicitud_revisar: ['Por revisar', 'info'], subida: ['Subida', 'info'] };
+const KIND_LABEL = { liberar: ['Te piden un archivo', 'warn'], mencion: ['Mención', 'info'], mencion_solicitud: ['Mención', 'info'], solicitud_revisar: ['Por revisar', 'info'], subida: ['Subida', 'info'], compartida: ['Compartida contigo', 'info'] };
 
 let seenBusy = false;
 async function markSeen() {

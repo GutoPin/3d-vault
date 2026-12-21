@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"math"
@@ -71,6 +72,71 @@ type panelData struct {
 	UploadChart columnChart
 	HoursChart  columnChart
 	Recent      []vault.UploadRow
+	Jobs        []jobRow
+}
+
+// jobRow es un trabajo con sus horas: una solicitud, o las horas de alguien en
+// un proyecto que no caen en ninguna solicitud (Request.ID == 0).
+type jobRow struct {
+	vault.Request
+	Person string
+	Spent  float64
+	Over   bool // más horas que lo estimado
+	IsLate bool
+}
+
+// jobRows: solicitudes abiertas o resueltas en los últimos 30 días, y las horas
+// sin solicitud de esos días; las de más horas primero.
+func jobRows(reqs []vault.Request, log []vault.WorkSlice, users []vault.User, projects []vault.Project, now time.Time) []jobRow {
+	from := now.AddDate(0, 0, -30)
+	spent := map[int64]float64{}
+	type key struct{ user, project int64 }
+	loose := map[key]float64{}
+	for _, sl := range log {
+		spent[sl.RequestID] += sl.Minutes
+		if sl.RequestID == 0 && sl.Day >= from.Format(time.DateOnly) {
+			loose[key{sl.UserID, sl.ProjectID}] += sl.Minutes
+		}
+	}
+	var out []jobRow
+	for _, q := range reqs {
+		if q.Open() || q.ResolvedAt.After(from) {
+			m := spent[q.ID]
+			out = append(out, jobRow{Request: q, Person: q.Assignee, Spent: m, Over: q.EstimateMinutes > 0 && m > float64(q.EstimateMinutes), IsLate: q.Late(now)})
+		}
+	}
+	names, people := map[int64]string{}, map[int64]string{}
+	for _, p := range projects {
+		names[p.ID] = p.Name
+	}
+	for _, u := range users {
+		people[u.ID] = u.DisplayName
+	}
+	for k, m := range loose {
+		out = append(out, jobRow{Request: vault.Request{ProjectID: k.project, ProjectName: names[k.project]}, Person: people[k.user], Spent: m})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Spent > out[j].Spent })
+	return out
+}
+
+// writeJobsCSV baja la tabla de trabajos.
+func writeJobsCSV(w http.ResponseWriter, jobs []jobRow, now time.Time) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="trabajos-`+now.Format(time.DateOnly)+`.csv"`)
+	w.Write([]byte("\ufeff"))
+	out := csv.NewWriter(w)
+	out.Write([]string{"Trabajo", "Persona", "Proyecto", "Horas", "Horas estimadas", "Avance (%)", "Estado", "Entrega"})
+	for _, j := range jobs {
+		title, status, due, estimate, done := "Sin solicitud", "", "", "", ""
+		if j.ID != 0 {
+			title, status, estimate, done = j.Title, j.StatusLabel(), decimalHours(float64(j.EstimateMinutes)), strconv.Itoa(j.Done())
+			if !j.DueAt.IsZero() {
+				due = j.DueAt.Format(time.DateOnly)
+			}
+		}
+		out.Write([]string{csvSafe(title), csvSafe(j.Person), csvSafe(j.ProjectName), decimalHours(j.Spent), estimate, done, status, due})
+	}
+	out.Flush()
 }
 
 // projectProgress: Σ(peso × avance) / Σ peso de sus solicitudes.
@@ -400,6 +466,11 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		data.Recent = uploads[:10]
 	} else {
 		data.Recent = uploads
+	}
+	data.Jobs = jobRows(reqs, log, users, projects, now)
+	if r.URL.Query().Get("formato") == "csv" {
+		writeJobsCSV(w, data.Jobs, now)
+		return
 	}
 	s.render(w, r, http.StatusOK, "panel", pageData{Title: "Panel", Active: "panel", Data: data})
 }

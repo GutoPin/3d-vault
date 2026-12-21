@@ -45,18 +45,18 @@ func (s *Server) apiRoutes(r chi.Router) {
 
 			r.Get("/projects", s.apiListProjects)
 			r.Post("/projects", s.apiCreateProject)
-			r.Get("/projects/{id}/snapshot", s.apiSnapshot)
-			r.Post("/projects/{id}/folders", s.apiCreateFolder)
-			r.Delete("/projects/{id}/folders", s.apiDeleteFolder)
-			r.Post("/projects/{id}/folders/rename", s.apiRenameFolder)
-			r.Get("/projects/{id}/folders/info", s.apiFolderInfo)
-			r.Get("/projects/{id}/events", s.apiEvents)
-			r.Put("/projects/{id}/pending", s.apiReportPending)
+			r.With(s.guardProject()).Get("/projects/{id}/snapshot", s.apiSnapshot)
+			r.With(s.guardProject()).Post("/projects/{id}/folders", s.apiCreateFolder)
+			r.With(s.guardProject()).Delete("/projects/{id}/folders", s.apiDeleteFolder)
+			r.With(s.guardProject()).Post("/projects/{id}/folders/rename", s.apiRenameFolder)
+			r.With(s.guardProject()).Get("/projects/{id}/folders/info", s.apiFolderInfo)
+			r.With(s.guardProject()).Get("/projects/{id}/events", s.apiEvents)
+			r.With(s.guardSee(s.svc.ProjectAccess)).Put("/projects/{id}/pending", s.apiReportPending)
 			r.Get("/version", s.apiVersion)
 			r.Get("/requests", s.apiListRequests)
 			r.Post("/requests", s.apiCreateRequest)
-			r.Get("/requests/{id}", s.apiGetRequest)
-			r.Post("/requests/{id}", s.apiChangeRequest)
+			r.With(s.guardSee(s.svc.RequestAccess)).Get("/requests/{id}", s.apiGetRequest)
+			r.With(s.guardSee(s.svc.RequestAccess)).Post("/requests/{id}", s.apiChangeRequest)
 			r.Get("/notices", s.apiNotices)
 			r.Post("/notices/seen", s.apiNoticesSeen)
 			r.Get("/people", s.apiPeople)
@@ -69,20 +69,20 @@ func (s *Server) apiRoutes(r chi.Router) {
 			r.Post("/uploads", s.apiStartUpload)
 
 			r.Post("/assets", s.apiCreateAsset)
-			r.Get("/assets/{id}/versions", s.apiListVersions)
-			r.Get("/assets/{id}/links", s.apiLinks)
-			r.Get("/assets/{id}/render", s.apiRenderPlan)
-			r.Post("/assets/{id}/render", s.apiRenderSend)
+			r.With(s.guardAsset()).Get("/assets/{id}/versions", s.apiListVersions)
+			r.With(s.guardAsset()).Get("/assets/{id}/links", s.apiLinks)
+			r.With(s.guardAsset()).Get("/assets/{id}/render", s.apiRenderPlan)
+			r.With(s.guardSee(s.svc.AssetAccess)).Post("/assets/{id}/render", s.apiRenderSend)
 			r.Get("/render/{send}", s.apiRenderStatus)
-			r.Post("/assets/{id}/versions", s.apiCommitVersion)
-			r.Post("/assets/{id}/lock", s.apiLock)
-			r.Delete("/assets/{id}/lock", s.apiUnlock)
-			r.Post("/assets/{id}/request-unlock", s.apiRequestUnlock)
-			r.Post("/assets/{id}/restore/{n}", s.apiRestore)
-			r.Post("/assets/{id}/move", s.apiMove)
-			r.Delete("/assets/{id}", s.apiDelete)
+			r.With(s.guardAsset()).Post("/assets/{id}/versions", s.apiCommitVersion)
+			r.With(s.guardAsset()).Post("/assets/{id}/lock", s.apiLock)
+			r.With(s.guardAsset()).Delete("/assets/{id}/lock", s.apiUnlock)
+			r.With(s.guardSee(s.svc.AssetAccess)).Post("/assets/{id}/request-unlock", s.apiRequestUnlock)
+			r.With(s.guardAsset()).Post("/assets/{id}/restore/{n}", s.apiRestore)
+			r.With(s.guardAsset()).Post("/assets/{id}/move", s.apiMove)
+			r.With(s.guardAsset()).Delete("/assets/{id}", s.apiDelete)
 
-			r.Get("/versions/{id}/download", s.apiDownload)
+			r.With(s.guardVersion()).Get("/versions/{id}/download", s.apiDownload)
 		})
 	})
 }
@@ -294,7 +294,8 @@ func (s *Server) apiRevokeToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiListProjects(w http.ResponseWriter, r *http.Request) {
-	projects, err := s.svc.ListProjects(r.Context())
+	user, _ := currentUser(r)
+	projects, err := s.svc.VisibleProjects(r.Context(), user.Actor())
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -471,7 +472,15 @@ func (s *Server) apiStream(w http.ResponseWriter, r *http.Request) {
 			}
 			greeted = true
 		}
+		// Se pregunta en cada vuelta: compartir o dejar de compartir cambia lo que ve.
+		hidden, err := s.hiddenProjects(r)
+		if err != nil {
+			return
+		}
 		for _, event := range page.Events {
+			if hidden[event.ProjectID] {
+				continue
+			}
 			if send(event.Kind, event.Seq, event) != nil {
 				return
 			}
@@ -546,6 +555,10 @@ func (s *Server) apiCreateAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	var req createAssetRequest
 	if err := decodeJSON(w, r, maxJSONBody, &req); err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	if err := s.canWrite(r, s.svc.ProjectAccess, req.ProjectID); err != nil {
 		s.writeError(w, r, err)
 		return
 	}

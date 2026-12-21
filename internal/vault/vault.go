@@ -120,6 +120,12 @@ type Project struct {
 	// solicitudes). DueAt: fecha de entrega (cero = sin fecha).
 	EstimateMinutes int64     `json:"estimate_minutes"`
 	DueAt           time.Time `json:"due_at"`
+	// OwnerID: dueño de una carpeta privada (0 = proyecto del equipo).
+	OwnerID int64  `json:"owner_id,omitempty"`
+	Owner   string `json:"owner,omitempty"`
+	Private bool   `json:"private"`
+	// Access: lo que puede hacer quien pidió la lista (VisibleProjects).
+	Access Access `json:"access,omitempty"`
 }
 
 // Asset es un archivo con su última versión y su bloqueo.
@@ -190,21 +196,23 @@ type eventPayload struct {
 
 // Acciones del registro de actividad (regla 10).
 const (
-	actionCreateProject = "crear_proyecto"
-	actionCreateAsset   = "crear_archivo"
-	actionUpload        = "subir_version"
-	actionRestore       = "restaurar_version"
-	actionMove          = "mover_archivo"
-	actionDelete        = "borrar_archivo"
-	actionLock          = "bloquear"
-	actionTakeover      = "tomar_bloqueo"
-	actionUnlock        = "liberar"
-	actionForceUnlock   = "forzar_desbloqueo"
-	actionCreateUser    = "crear_usuario"
-	actionUpdateUser    = "modificar_usuario"
-	actionSetPassword   = "cambiar_contrasena"
-	actionCreateToken   = "crear_token"
-	actionRevokeToken   = "revocar_token"
+	actionCreateProject  = "crear_proyecto"
+	actionShareProject   = "compartir_carpeta"
+	actionUnshareProject = "dejar_de_compartir"
+	actionCreateAsset    = "crear_archivo"
+	actionUpload         = "subir_version"
+	actionRestore        = "restaurar_version"
+	actionMove           = "mover_archivo"
+	actionDelete         = "borrar_archivo"
+	actionLock           = "bloquear"
+	actionTakeover       = "tomar_bloqueo"
+	actionUnlock         = "liberar"
+	actionForceUnlock    = "forzar_desbloqueo"
+	actionCreateUser     = "crear_usuario"
+	actionUpdateUser     = "modificar_usuario"
+	actionSetPassword    = "cambiar_contrasena"
+	actionCreateToken    = "crear_token"
+	actionRevokeToken    = "revocar_token"
 )
 
 func notFound(what string) error {
@@ -282,14 +290,20 @@ func projectName(name string) (clean, key string, err error) {
 	return parsed.Clean, parsed.Key, nil
 }
 
-// CreateProject crea un proyecto.
+// CreateProject crea un proyecto del equipo.
 func (s *Service) CreateProject(ctx context.Context, actor rules.Actor, name, description string) (Project, error) {
+	return s.createProject(ctx, actor, name, description, 0)
+}
+
+// createProject crea un proyecto; con ownerID, una carpeta privada de esa persona.
+func (s *Service) createProject(ctx context.Context, actor rules.Actor, name, description string, ownerID int64) (Project, error) {
 	clean, key, err := projectName(name)
 	if err != nil {
 		return Project{}, err
 	}
 	now := s.now()
-	project := Project{Name: clean, Description: strings.TrimSpace(description), CreatedBy: actor.UserID, CreatedAt: fromMillis(millis(now))}
+	project := Project{Name: clean, Description: strings.TrimSpace(description), CreatedBy: actor.UserID, CreatedAt: fromMillis(millis(now)),
+		OwnerID: ownerID, Private: ownerID != 0, Access: AccessFull}
 
 	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {
 		var archived bool
@@ -305,8 +319,8 @@ func (s *Service) CreateProject(ctx context.Context, actor rules.Actor, name, de
 		}
 
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO projects(name, name_key, description, created_by, created_at) VALUES (?, ?, ?, ?, ?)`,
-			clean, key, project.Description, actor.UserID, millis(now))
+			INSERT INTO projects(name, name_key, description, created_by, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`,
+			clean, key, project.Description, actor.UserID, millis(now), nullableID(ownerID))
 		if err != nil {
 			return fmt.Errorf("crear proyecto: %w", err)
 		}
@@ -361,7 +375,8 @@ type scanner interface {
 
 // projectColumns son las columnas que lee scanProject.
 const projectColumns = `id, name, description, created_by, created_at, archived, deleted_at,
-	COALESCE((SELECT display_name FROM users WHERE id = deleted_by), ''), purged_at, estimate_minutes, COALESCE(due_at, 0)`
+	COALESCE((SELECT display_name FROM users WHERE id = deleted_by), ''), purged_at, estimate_minutes, COALESCE(due_at, 0),
+	COALESCE(owner_id, 0), COALESCE((SELECT display_name FROM users WHERE id = owner_id), '')`
 
 func scanProject(row scanner) (Project, error) {
 	var (
@@ -371,9 +386,10 @@ func scanProject(row scanner) (Project, error) {
 		purgedAt  sql.NullInt64
 		due       int64
 	)
-	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy, &purgedAt, &p.EstimateMinutes, &due); err != nil {
+	if err := row.Scan(&p.ID, &p.Name, &p.Description, &p.CreatedBy, &createdAt, &p.Archived, &deletedAt, &p.DeletedBy, &purgedAt, &p.EstimateMinutes, &due, &p.OwnerID, &p.Owner); err != nil {
 		return Project{}, err
 	}
+	p.Private = p.OwnerID != 0
 	p.CreatedAt = fromMillis(createdAt)
 	if due != 0 {
 		p.DueAt = fromMillis(due)

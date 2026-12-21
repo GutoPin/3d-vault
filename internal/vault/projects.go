@@ -28,6 +28,11 @@ func (s *Service) DeleteProject(ctx context.Context, actor rules.Actor, projectI
 		if err != nil {
 			return err
 		}
+		if p.OwnerID != 0 {
+			if err := checkOwner(ctx, tx, actor, p); err != nil {
+				return err
+			}
+		}
 		if p.Archived {
 			return nil
 		}
@@ -78,6 +83,11 @@ func (s *Service) RestoreProject(ctx context.Context, actor rules.Actor, project
 		p, err := loadProject(ctx, tx, projectID)
 		if err != nil {
 			return err
+		}
+		if p.OwnerID != 0 {
+			if err := checkOwner(ctx, tx, actor, p); err != nil {
+				return err
+			}
 		}
 		if p.PurgedAt != nil {
 			return purgedError(p)

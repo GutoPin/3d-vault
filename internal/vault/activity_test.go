@@ -80,7 +80,7 @@ func TestSearchAssetsAndLockedBy(t *testing.T) {
 
 	paths := func(text string) []string {
 		t.Helper()
-		found, err := e.svc.SearchAssets(e.ctx, text, 100)
+		found, err := e.svc.SearchAssets(e.ctx, e.ana, text, 100)
 		if err != nil {
 			t.Fatal(err)
 		}

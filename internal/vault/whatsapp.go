@@ -182,6 +182,9 @@ func (s *Service) noticeUploadTo(ctx context.Context, tx *sql.Tx, actor rules.Ac
 	if !found || best.CreatedBy == actor.UserID {
 		return nil
 	}
+	if a, err := userAccess(ctx, tx, best.CreatedBy, asset.ProjectID); err != nil || !a.CanRead() {
+		return err
+	}
 
 	// Campana: se suma al aviso sin leer de los últimos 30 minutos.
 	now := s.now()

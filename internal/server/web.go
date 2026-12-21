@@ -44,6 +44,8 @@ type pageSet struct {
 
 func loadPages() (*pageSet, error) {
 	funcs := template.FuncMap{
+		"navItem":       func(page any, p vault.Project) map[string]any { return map[string]any{"Page": page, "P": p} },
+		"accessLabel":   vault.AccessLabel,
 		"formatBytes":   formatBytes,
 		"formatPercent": formatPercent,
 		"when":          func(t time.Time) string { return formatWhen(t, time.Now()) },
@@ -126,12 +128,15 @@ func plural(n int, singular, many string) string {
 }
 
 type pageData struct {
-	Title         string
-	User          *vault.User
-	Projects      []vault.Project
-	Active        string
-	ActiveProject int64
-	Error         string
+	Title    string
+	User     *vault.User
+	Projects []vault.Project
+	// Los grupos del menú: del equipo, mis carpetas privadas, las compartidas
+	// conmigo y, para un admin, las privadas de otros.
+	Team, Mine, Shared, Others []vault.Project
+	Active                     string
+	ActiveProject              int64
+	Error                      string
 	// Flash es el aviso de éxito de la acción anterior (ver flash.go).
 	Flash string
 	// DiskAlert avisa a los admins de que queda poco disco.
@@ -149,15 +154,26 @@ type pageData struct {
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name string, page pageData) {
 	if user, ok := currentUser(r); ok {
 		page.User = &user
-		projects, err := s.svc.ListProjects(r.Context())
+		projects, err := s.svc.VisibleProjects(r.Context(), user.Actor())
 		if err != nil {
 			s.webFail(w, r, err)
 			return
 		}
 		// Los borrados no van en el menú: están en Todos los proyectos.
 		for _, p := range projects {
-			if !p.Archived {
-				page.Projects = append(page.Projects, p)
+			if p.Archived {
+				continue
+			}
+			page.Projects = append(page.Projects, p)
+			switch {
+			case !p.Private:
+				page.Team = append(page.Team, p)
+			case p.OwnerID == user.ID:
+				page.Mine = append(page.Mine, p)
+			case p.Access != vault.AccessFull:
+				page.Shared = append(page.Shared, p)
+			default:
+				page.Others = append(page.Others, p)
 			}
 		}
 		if user.IsAdmin {
@@ -284,17 +300,17 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/solicitudes", s.webRequests)
 		r.Get("/solicitudes/nueva", s.webNewRequest)
 		r.Post("/solicitudes", s.webCreateRequest)
-		r.Get("/solicitudes/{id}", s.webRequest)
-		r.Post("/solicitudes/{id}/accion", s.webChangeRequest)
-		r.Post("/solicitudes/{id}/mensajes", s.webCommentRequest)
-		r.Post("/solicitudes/{id}/avance", s.webRequestProgress)
-		r.Post("/solicitudes/{id}/plan", s.webPlanRequest)
+		r.With(s.guardSee(s.svc.RequestAccess)).Get("/solicitudes/{id}", s.webRequest)
+		r.With(s.guardSee(s.svc.RequestAccess)).Post("/solicitudes/{id}/accion", s.webChangeRequest)
+		r.With(s.guardSee(s.svc.RequestAccess)).Post("/solicitudes/{id}/mensajes", s.webCommentRequest)
+		r.With(s.guardSee(s.svc.RequestAccess)).Post("/solicitudes/{id}/avance", s.webRequestProgress)
+		r.With(s.guardSee(s.svc.RequestAccess)).Post("/solicitudes/{id}/plan", s.webPlanRequest)
 		r.Get("/mi-trabajo", s.webWork)
 		r.Get("/reportes", s.webReports)
 		r.Post("/mi-trabajo/ajustes", s.webAddAdjustment)
 		r.Post("/mi-trabajo/ajustes/{id}/borrar", s.webDeleteAdjustment)
-		r.Get("/projects/{id}/notas", s.webNotes)
-		r.Post("/projects/{id}/notas", s.webAddNote)
+		r.With(s.guardSee(s.svc.ProjectAccess)).Get("/projects/{id}/notas", s.webNotes)
+		r.With(s.guardSee(s.svc.ProjectAccess)).Post("/projects/{id}/notas", s.webAddNote)
 		r.Post("/notas/{id}/borrar", s.webDeleteNote)
 		r.Get("/guia", s.webGuide)
 		r.Get("/puesta-al-dia", s.webSetup)
@@ -302,24 +318,26 @@ func (s *Server) webRoutes(r chi.Router) {
 		r.Get("/blender/3dvault.zip", s.blenderAddon)
 		r.Get("/blender/version", s.blenderVersion)
 		r.Post("/projects", s.webCreateProject)
-		r.Get("/projects/{id}", s.webProject)
-		r.Get("/projects/{id}/download.zip", s.webProjectZip)
-		r.Get("/projects/{id}/papelera", s.webTrash)
-		r.Post("/projects/{id}/borrar", s.webDeleteProject)
-		r.Post("/projects/{id}/plan", s.webPlanProject)
-		r.Post("/projects/{id}/recuperar", s.webRestoreProject)
-		r.Post("/projects/{id}/papelera/{asset}/recuperar", s.webUndelete)
-		r.Post("/projects/{id}/archivos/borrar", s.webDeleteAssets)
-		r.Post("/projects/{id}/papelera/recuperar", s.webUndeleteAssets)
-		r.Get("/assets/{id}/with-links.zip", s.webLinkedZip)
-		r.Get("/assets/{id}", s.webAsset)
-		r.Post("/assets/{id}/lock", s.webLock)
-		r.Post("/assets/{id}/unlock", s.webUnlock)
-		r.Post("/assets/{id}/request-unlock", s.webRequestUnlock)
-		r.Post("/assets/{id}/restore/{n}", s.webRestore)
-		r.Get("/versions/{id}/download", s.streamVersion)
-		r.Get("/versions/{id}/thumb", s.webThumb)
-		r.Get("/versions/{id}/image", s.webImage)
+		r.With(s.guardProject()).Get("/projects/{id}", s.webProject)
+		r.With(s.guardProject()).Get("/projects/{id}/download.zip", s.webProjectZip)
+		r.With(s.guardProject()).Get("/projects/{id}/papelera", s.webTrash)
+		r.With(s.guardProject()).Post("/projects/{id}/borrar", s.webDeleteProject)
+		r.With(s.guardProject()).Post("/projects/{id}/plan", s.webPlanProject)
+		r.With(s.guardProject()).Post("/projects/{id}/recuperar", s.webRestoreProject)
+		r.With(s.guardProject()).Post("/projects/{id}/compartir", s.webShare)
+		r.With(s.guardProject()).Post("/projects/{id}/compartir/{user}/quitar", s.webUnshare)
+		r.With(s.guardProject()).Post("/projects/{id}/papelera/{asset}/recuperar", s.webUndelete)
+		r.With(s.guardProject()).Post("/projects/{id}/archivos/borrar", s.webDeleteAssets)
+		r.With(s.guardProject()).Post("/projects/{id}/papelera/recuperar", s.webUndeleteAssets)
+		r.With(s.guardAsset()).Get("/assets/{id}/with-links.zip", s.webLinkedZip)
+		r.With(s.guardAsset()).Get("/assets/{id}", s.webAsset)
+		r.With(s.guardAsset()).Post("/assets/{id}/lock", s.webLock)
+		r.With(s.guardAsset()).Post("/assets/{id}/unlock", s.webUnlock)
+		r.With(s.guardSee(s.svc.AssetAccess)).Post("/assets/{id}/request-unlock", s.webRequestUnlock)
+		r.With(s.guardAsset()).Post("/assets/{id}/restore/{n}", s.webRestore)
+		r.With(s.guardVersion()).Get("/versions/{id}/download", s.streamVersion)
+		r.With(s.guardVersion()).Get("/versions/{id}/thumb", s.webThumb)
+		r.With(s.guardVersion()).Get("/versions/{id}/image", s.webImage)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAdmin)
@@ -328,6 +346,7 @@ func (s *Server) webRoutes(r chi.Router) {
 			r.Get("/admin/users", s.webUsers)
 			r.Post("/admin/users", s.webCreateUser)
 			r.Post("/admin/users/{id}/active", s.webSetActive)
+			r.Post("/admin/users/{id}/super", s.webSetSuper)
 			r.Post("/admin/users/{id}", s.webUpdateUser)
 			r.Post("/admin/users/password", s.webSetPassword)
 			r.Get("/admin/storage", s.webStorage)
@@ -456,10 +475,11 @@ type projectsData struct {
 	Deleted         []vault.Project
 	FormName        string
 	FormDescription string
+	FormPrivate     bool
 }
 
 func (s *Server) webProjects(w http.ResponseWriter, r *http.Request) {
-	s.renderProjects(w, r, http.StatusOK, "", projectsData{})
+	s.renderProjects(w, r, http.StatusOK, "", projectsData{FormPrivate: r.URL.Query().Get("privada") == "1"})
 }
 
 func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status int, errorMessage string, data projectsData) {
@@ -468,7 +488,13 @@ func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status i
 		s.webFail(w, r, err)
 		return
 	}
-	all, err := s.svc.ListProjects(r.Context())
+	hidden, err := s.hiddenProjects(r)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	user, _ := currentUser(r)
+	all, err := s.svc.VisibleProjects(r.Context(), user.Actor())
 	if err != nil {
 		s.webFail(w, r, err)
 		return
@@ -480,7 +506,7 @@ func (s *Server) renderProjects(w http.ResponseWriter, r *http.Request, status i
 	}
 	data.Projects = nil
 	for _, p := range summaries {
-		if !p.Archived {
+		if !p.Archived && !hidden[p.ID] {
 			data.Projects = append(data.Projects, p)
 		}
 	}
@@ -508,17 +534,21 @@ func (s *Server) webCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, description := r.PostForm.Get("name"), r.PostForm.Get("description")
-	project, err := s.svc.CreateProject(r.Context(), webActor(r), name, description)
+	create, done := s.svc.CreateProject, "Proyecto creado."
+	if r.PostForm.Get("privada") == "1" {
+		create, done = s.svc.CreatePrivateProject, "Carpeta privada creada: solo tú y los administradores la ven. Compártela con el botón Compartir."
+	}
+	project, err := create(r.Context(), webActor(r), name, description)
 	if err != nil {
 		var ruleErr *rules.Error
 		if errors.As(err, &ruleErr) {
-			s.renderProjects(w, r, statusForCode(ruleErr.Code), ruleErr.Message, projectsData{FormName: name, FormDescription: description})
+			s.renderProjects(w, r, statusForCode(ruleErr.Code), ruleErr.Message, projectsData{FormName: name, FormDescription: description, FormPrivate: r.PostForm.Get("privada") == "1"})
 			return
 		}
 		s.webFail(w, r, err)
 		return
 	}
-	s.flash(w, "Proyecto creado.")
+	s.flash(w, done)
 	http.Redirect(w, r, "/projects/"+strconv.FormatInt(project.ID, 10), http.StatusSeeOther)
 }
 
@@ -565,6 +595,12 @@ type projectData struct {
 	PendingPCs []pendingPC
 	// MinePending dice si alguna PC tuya tiene cambios sin subir aquí.
 	MinePending bool
+	// Access es lo que puede hacer quien mira; CanShare, si puede compartirla
+	// (su dueño o un admin, en una carpeta privada), con Members y People.
+	Access   vault.Access
+	CanShare bool
+	Members  []vault.Member
+	People   []vault.User
 }
 
 func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
@@ -658,6 +694,10 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 		State: state,
 		Query: query,
 		Rows:  buildTree(shown, nil, links),
+	}
+	if err := s.shareData(r, &data); err != nil {
+		s.webFail(w, r, err)
+		return
 	}
 	// Las carpetas vacías solo se ven sin filtros: no coinciden con nada.
 	if state == "" && query == "" {
@@ -843,7 +883,7 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 
-	links, err := s.svc.AssetLinks(r.Context(), id)
+	links, err := s.visibleLinks(r, id)
 	if err != nil {
 		s.webFail(w, r, err)
 		return
@@ -941,6 +981,8 @@ type usersData struct {
 	Roles           []roleOption
 	// WhatsApp: el último mensaje a cada persona; nil si WhatsApp está apagado.
 	WhatsApp map[int64]vault.WhatsAppState
+	// HasSuper: ya hay un super admin (desde entonces, solo él nombra a otro).
+	HasSuper bool
 }
 
 type roleOption struct{ Value, Label string }
@@ -962,6 +1004,9 @@ func (s *Server) renderUsers(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 	data.Users = users
+	for _, u := range users {
+		data.HasSuper = data.HasSuper || (u.IsSuper && u.IsActive)
+	}
 	data.Roles = roleOptions
 	if s.svc.WhatsAppEnabled() {
 		if data.WhatsApp, err = s.svc.WhatsAppLast(r.Context()); err != nil {
@@ -1030,6 +1075,23 @@ func (s *Server) webSetActive(w http.ResponseWriter, r *http.Request) {
 	user, _ := currentUser(r)
 	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
 		return s.svc.SetActive(r.Context(), user.ID, id, r.PostForm.Get("active") == "1")
+	})
+}
+
+// webSetSuper nombra o quita a un super admin.
+func (s *Server) webSetSuper(w http.ResponseWriter, r *http.Request) {
+	if err := parseForm(w, r); err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	id, err := pathID(r, "id")
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	user, _ := currentUser(r)
+	s.userAction(w, r, usersData{}, "Cuenta actualizada.", func() error {
+		return s.svc.SetSuper(r.Context(), user.ID, id, r.PostForm.Get("on") == "1")
 	})
 }
 

@@ -57,15 +57,14 @@
     <a class="nav-item" data-tip="Paso a paso de cómo trabajar con 3D-Vault" href="/guia"{{if eq .Active "guide"}} aria-current="page"{{end}}>{{icon "book-open"}}Guía</a>
     <div class="group-label">Proyectos</div>
     <a class="nav-item" data-tip="La lista de proyectos, y crear uno nuevo" href="/"{{if eq .Active "projects"}} aria-current="page"{{end}}>{{icon "package"}}Todos los proyectos</a>
-    {{range .Projects}}<div class="nav-project" data-project="{{.ID}}"{{if eq $.ActiveProject .ID}} data-active{{end}}>
-      <div class="nav-row">
-        <button class="tree-twisty" type="button" aria-expanded="false" aria-controls="arbol-{{.ID}}" aria-label="Ver las carpetas de {{.Name}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
-        <a class="nav-item" href="/projects/{{.ID}}"{{if eq $.ActiveProject .ID}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span></a>
-        <button class="tree-act" type="button" data-new-folder="" title="Nueva carpeta en {{.Name}}" aria-label="Nueva carpeta en {{.Name}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/><path d="M8 7.5v4M6 9.5h4"/></svg></button>
-      </div>
-      <div class="nav-tree" id="arbol-{{.ID}}" hidden></div>
-    </div>
-    {{end}}
+    {{range .Team}}{{template "navproject" (navItem $ .)}}{{end}}
+    <div class="group-label">Mis carpetas privadas</div>
+    {{range .Mine}}{{template "navproject" (navItem $ .)}}{{end}}
+    <a class="nav-item" data-tip="Para tus trabajos locales o lo que ya no usas: solo tú la ves, hasta que la compartas" href="/?privada=1#nuevo-proyecto">{{icon "folder-plus"}}Nueva carpeta privada</a>
+    {{if .Shared}}<div class="group-label">Compartidas conmigo</div>
+    {{range .Shared}}{{template "navproject" (navItem $ .)}}{{end}}{{end}}
+    {{if .Others}}<details class="nav-others"><summary class="group-label">Privadas de otros ({{len .Others}})</summary>
+    {{range .Others}}{{template "navproject" (navItem $ .)}}{{end}}</details>{{end}}
     {{if .User.IsAdmin}}<div class="group-label">Administración</div>
     <a class="nav-item" data-tip="Horas, avance de cada proyecto y de cada persona" href="/panel"{{if eq .Active "panel"}} aria-current="page"{{end}}>{{icon "chart-column"}}Panel</a>
     <a class="nav-item" href="/admin/users"{{if eq .Active "users"}} aria-current="page"{{end}}>{{icon "users"}}Usuarios</a>
@@ -108,3 +107,12 @@
 </html>
 
 {{define "request-status"}}<span class="pill {{if eq .Status "resuelta"}}pos{{else if eq .Status "por_revisar"}}wait{{else if eq .Status "abierta"}}warn{{else}}info{{end}}">{{.StatusLabel}}</span>{{end}}
+
+{{define "navproject"}}{{with .P}}<div class="nav-project" data-project="{{.ID}}"{{if eq $.Page.ActiveProject .ID}} data-active{{end}}>
+      <div class="nav-row">
+        <button class="tree-twisty" type="button" aria-expanded="false" aria-controls="arbol-{{.ID}}" aria-label="Ver las carpetas de {{.Name}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
+        <a class="nav-item" href="/projects/{{.ID}}"{{if eq $.Page.ActiveProject .ID}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span></a>
+{{if .Access.CanWrite}}<button class="tree-act" type="button" data-new-folder="" title="Nueva carpeta en {{.Name}}" aria-label="Nueva carpeta en {{.Name}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/><path d="M8 7.5v4M6 9.5h4"/></svg></button>{{end}}
+      </div>
+      <div class="nav-tree" id="arbol-{{.ID}}" hidden></div>
+    </div>{{end}}{{end}}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"3d-vault/internal/blendrefs"
+	"3d-vault/internal/vault"
 )
 
 // linkKind es el nombre de un tipo de enlace para la web.
@@ -43,6 +44,19 @@ func (s *Server) webLinkedZip(w http.ResponseWriter, r *http.Request) {
 		s.webFail(w, r, err)
 		return
 	}
+	hidden, err := s.hiddenProjects(r)
+	if err != nil {
+		s.webFail(w, r, err)
+		return
+	}
+	// Lo enlazado desde carpetas privadas que no ve no va en el ZIP.
+	kept := files[:0]
+	for _, f := range files {
+		if !hidden[f.Asset.ProjectID] {
+			kept = append(kept, f)
+		}
+	}
+	files = kept
 	entries := make([]zipEntry, len(files))
 	for i, f := range files {
 		entries[i] = zipEntry{name: f.Folder + "/" + f.Asset.Path, versionID: f.Asset.HeadVersionID, size: f.Asset.SizeBytes}
@@ -58,10 +72,36 @@ func (s *Server) apiLinks(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, err)
 		return
 	}
-	links, err := s.svc.AssetLinks(r.Context(), id)
+	links, err := s.visibleLinks(r, id)
 	if err != nil {
 		s.writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, links)
+}
+
+// visibleLinks es AssetLinks sin nombrar archivos de carpetas privadas que quien
+// pide no ve: el enlace sigue, sin decir a qué archivo apunta.
+func (s *Server) visibleLinks(r *http.Request, id int64) (vault.AssetLinks, error) {
+	links, err := s.svc.AssetLinks(r.Context(), id)
+	if err != nil {
+		return links, err
+	}
+	hidden, err := s.hiddenProjects(r)
+	if err != nil || len(hidden) == 0 {
+		return links, err
+	}
+	for i, l := range links.Uses {
+		if l.Project != nil && hidden[l.Project.ID] {
+			links.Uses[i].Project, links.Uses[i].Target, links.Uses[i].Path = nil, nil, ""
+		}
+	}
+	users := links.UsedBy[:0]
+	for _, u := range links.UsedBy {
+		if !hidden[u.Project.ID] {
+			users = append(users, u)
+		}
+	}
+	links.UsedBy = users
+	return links, nil
 }

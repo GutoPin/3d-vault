@@ -35,6 +35,8 @@ type ActivityEntry struct {
 type ActivityFilter struct {
 	ProjectID int64
 	UserID    int64
+	// Viewer deja fuera las carpetas privadas que no ve.
+	Viewer *rules.Actor
 	// Before pide las entradas anteriores a ese id, para paginar.
 	Before int64
 	Limit  int
@@ -68,6 +70,9 @@ func (s *Service) ListActivity(ctx context.Context, f ActivityFilter) ([]Activit
 		query += ` AND ac.id < ?`
 		args = append(args, f.Before)
 	}
+	cond, condArgs := visibleSQL("ac.project_id", f.Viewer)
+	query += cond
+	args = append(args, condArgs...)
 	query += ` ORDER BY ac.id DESC LIMIT ?`
 	args = append(args, f.Limit)
 
@@ -111,6 +116,10 @@ func describeActivity(action, detail string, restoredFrom int64) (text, note str
 	switch action {
 	case actionCreateProject:
 		return "creó el proyecto", ""
+	case actionShareProject:
+		return "compartió la carpeta con " + detail, ""
+	case actionUnshareProject:
+		return "dejó de compartir la carpeta con " + detail, ""
 	case actionCreateAsset:
 		return "agregó el archivo", comment
 	case actionUpload:
@@ -177,12 +186,14 @@ func (s *Service) LockedBy(ctx context.Context, userID int64) ([]Asset, error) {
 
 // SearchAssets busca archivos por parte de su ruta en los proyectos no
 // archivados, sin distinguir mayúsculas ni acentos: «camion» encuentra «Camión».
-func (s *Service) SearchAssets(ctx context.Context, text string, limit int) ([]Asset, error) {
+// Deja fuera las carpetas privadas que viewer no ve.
+func (s *Service) SearchAssets(ctx context.Context, viewer rules.Actor, text string, limit int) ([]Asset, error) {
 	// ponytail: filtra en Go todos los archivos activos. Un LIKE '%x%' también
 	// recorre la tabla entera; con decenas de miles de archivos, un índice FTS.
+	cond, args := visibleSQL("a.project_id", &viewer)
 	all, err := s.listAssets(ctx, `
-		AND a.project_id IN (SELECT id FROM projects WHERE archived = 0)
-		ORDER BY (SELECT name_key FROM projects WHERE id = a.project_id), a.path_key`)
+		AND a.project_id IN (SELECT id FROM projects WHERE archived = 0)`+cond+`
+		ORDER BY (SELECT name_key FROM projects WHERE id = a.project_id), a.path_key`, args...)
 	if err != nil {
 		return nil, err
 	}

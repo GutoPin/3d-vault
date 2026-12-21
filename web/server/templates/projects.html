@@ -55,6 +55,7 @@
   <div>
     <h2>Nuevo proyecto</h2>
     <p>Cada proyecto es una carpeta que los modeladores eligen sincronizar. Su nombre será el de esa carpeta.</p>
+    <p>Una <strong>carpeta privada</strong> es para tus trabajos locales o lo que ya no usas: solo la ves tú (y los administradores), hasta que la compartas.</p>
   </div>
   <form class="panel form-grid" method="post" action="/projects">
     <div class="field">
@@ -65,7 +66,8 @@
       <label for="description">Descripción</label>
       <input class="input" id="description" name="description" maxlength="300" value="{{.Data.FormDescription}}">
     </div>
-    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear proyecto</button></div>
+    <label class="wide day"><input type="checkbox" name="privada" value="1"{{if .Data.FormPrivate}} checked{{end}}> Privada: solo para mí</label>
+    <div class="wide form-foot"><button class="btn primary" type="submit">{{icon "folder-plus"}}Crear</button></div>
   </form>
 </section>
 {{end}}

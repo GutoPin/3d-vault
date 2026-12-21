@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"3d-vault/internal/rules"
 	"3d-vault/internal/vault"
 )
 
@@ -35,9 +36,12 @@ type activityData struct {
 func (s *Server) webActivity(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	data := activityData{ProjectID: queryID(query, "project"), UserID: queryID(query, "user")}
+	user, _ := currentUser(r)
+	actor := user.Actor()
 	entries, err := s.svc.ListActivity(r.Context(), vault.ActivityFilter{
 		ProjectID: data.ProjectID,
 		UserID:    data.UserID,
+		Viewer:    &actor,
 		Before:    queryID(query, "before"),
 		Limit:     activityPageSize + 1,
 	})
@@ -52,6 +56,10 @@ func (s *Server) webActivity(w http.ResponseWriter, r *http.Request) {
 
 	data.Scope = "Todos los proyectos, lo más reciente primero."
 	if data.ProjectID != 0 {
+		if a, err := s.svc.ProjectAccess(r.Context(), actor, data.ProjectID); err != nil || !a.CanRead() {
+			s.webFail(w, r, &rules.Error{Code: rules.CodeNotFound, Message: "No existe, o no tienes acceso."})
+			return
+		}
 		project, err := s.svc.GetProject(r.Context(), data.ProjectID)
 		if err != nil {
 			s.webFail(w, r, err)
@@ -85,7 +93,8 @@ type searchData struct {
 func (s *Server) webSearch(w http.ResponseWriter, r *http.Request) {
 	data := searchData{Query: strings.TrimSpace(r.URL.Query().Get("q"))}
 	if data.Query != "" {
-		found, err := s.svc.SearchAssets(r.Context(), data.Query, searchLimit+1)
+		user, _ := currentUser(r)
+		found, err := s.svc.SearchAssets(r.Context(), user.Actor(), data.Query, searchLimit+1)
 		if err != nil {
 			s.webFail(w, r, err)
 			return

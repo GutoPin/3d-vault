@@ -180,10 +180,19 @@ func (s *Service) CreateRequest(ctx context.Context, actor rules.Actor, in NewRe
 			if project.Archived {
 				return invalidInput("Ese proyecto está borrado.")
 			}
+			if a, err := projectAccess(ctx, tx, actor, in.ProjectID); err != nil || !a.CanRead() {
+				if err != nil {
+					return err
+				}
+				return notFound("El proyecto")
+			}
 		}
 		status := RequestOpen
 		if in.AssigneeID != 0 {
 			if err := checkActiveUser(ctx, tx, in.AssigneeID); err != nil {
+				return err
+			}
+			if err := checkSees(ctx, tx, in.AssigneeID, in.ProjectID); err != nil {
 				return err
 			}
 			status = RequestWorking
@@ -215,6 +224,18 @@ func (s *Service) CreateRequest(ctx context.Context, actor rules.Actor, in NewRe
 		return err
 	})
 	return req, err
+}
+
+// checkSees exige que la persona vea el proyecto (las carpetas privadas no son de todos).
+func checkSees(ctx context.Context, tx *sql.Tx, userID, projectID int64) error {
+	a, err := userAccess(ctx, tx, userID, projectID)
+	if err != nil {
+		return err
+	}
+	if !a.CanRead() {
+		return invalidInput("Esa persona no tiene acceso a esa carpeta privada. Compártesela primero.")
+	}
+	return nil
 }
 
 func checkActiveUser(ctx context.Context, tx *sql.Tx, id int64) error {
@@ -300,6 +321,8 @@ type RequestFilter struct {
 	CreatedBy  int64
 	Free       bool // solo las que nadie tomó
 	All        bool // sin el tope de 500: para sumar horas y avance
+	// Viewer deja fuera las de carpetas privadas que no ve.
+	Viewer *rules.Actor
 }
 
 // ListRequests devuelve solicitudes, la que cambió más recientemente primero.
@@ -325,6 +348,9 @@ func (s *Service) ListRequests(ctx context.Context, f RequestFilter) ([]Request,
 	if f.Free {
 		where += ` AND r.assignee_id IS NULL`
 	}
+	cond, condArgs := visibleSQL("r.project_id", f.Viewer)
+	where += cond
+	args = append(args, condArgs...)
 	limit := ` LIMIT 500`
 	if f.All {
 		limit = ""
@@ -404,6 +430,9 @@ func (s *Service) ChangeRequest(ctx context.Context, actor rules.Actor, id int64
 				break
 			}
 			if err := checkActiveUser(ctx, tx, assigneeID); err != nil {
+				return err
+			}
+			if err := checkSees(ctx, tx, assigneeID, r.ProjectID); err != nil {
 				return err
 			}
 			name, err := loadUserName(ctx, tx, assigneeID)

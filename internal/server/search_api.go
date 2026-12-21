@@ -32,7 +32,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 	has := func(text string) bool { return strings.Contains(vault.SearchKey(text), want) }
 	me, _ := currentUser(r)
 
-	projects, err := s.svc.ListProjects(ctx)
+	projects, err := s.svc.VisibleProjects(ctx, me.Actor())
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -49,7 +49,8 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 			n++
 		}
 	}
-	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas", All: true})
+	actor := me.Actor()
+	reqs, err := s.svc.ListRequests(ctx, vault.RequestFilter{Status: "todas", All: true, Viewer: &actor})
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -77,7 +78,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 			n++
 		}
 	}
-	assets, err := s.svc.SearchAssets(ctx, q, hitsPerKind)
+	assets, err := s.svc.SearchAssets(ctx, actor, q, hitsPerKind)
 	if err != nil {
 		s.writeError(w, r, err)
 		return

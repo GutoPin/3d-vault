@@ -515,7 +515,7 @@ func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 		delete(e.newFiles, p.ID)
 		e.mu.Unlock()
 		if p.Selected {
-			e.note(ctx, "El proyecto %s se borró en 3D-Vault. Su carpeta sigue en esta PC", p.Name)
+			e.note(ctx, "%s se borró en 3D-Vault o ya no tienes acceso. Su carpeta sigue en esta PC", p.Name)
 			e.Reconnect()
 		}
 	}
