@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"3d-vault/internal/rules"
@@ -73,6 +74,30 @@ type panelData struct {
 	HoursChart  columnChart
 	Recent      []vault.UploadRow
 	Jobs        []jobRow
+	JobOrder    string // cómo se ordena Trabajos: horas, persona, proyecto, avance o entrega
+}
+
+// sortJobs ordena Trabajos por la columna elegida; las horas, de más a menos,
+// desempatan siempre. Sin fecha de entrega va al final.
+func sortJobs(jobs []jobRow, order string) string {
+	less := map[string]func(a, b jobRow) bool{
+		"persona":  func(a, b jobRow) bool { return strings.ToLower(a.Person) < strings.ToLower(b.Person) },
+		"proyecto": func(a, b jobRow) bool { return strings.ToLower(a.ProjectName) < strings.ToLower(b.ProjectName) },
+		"avance":   func(a, b jobRow) bool { return a.ID != 0 && (b.ID == 0 || a.Done() < b.Done()) },
+		"entrega": func(a, b jobRow) bool {
+			return !a.DueAt.IsZero() && (b.DueAt.IsZero() || a.DueAt.Before(b.DueAt))
+		},
+	}[order]
+	if less == nil {
+		return "horas" // ya vienen así
+	}
+	sort.SliceStable(jobs, func(i, j int) bool {
+		if less(jobs[i], jobs[j]) {
+			return true
+		}
+		return !less(jobs[j], jobs[i]) && jobs[i].Spent > jobs[j].Spent
+	})
+	return order
 }
 
 // jobRow es un trabajo con sus horas: una solicitud, o las horas de alguien en
@@ -468,6 +493,7 @@ func (s *Server) webPanel(w http.ResponseWriter, r *http.Request) {
 		data.Recent = uploads
 	}
 	data.Jobs = jobRows(reqs, log, users, projects, now)
+	data.JobOrder = sortJobs(data.Jobs, r.URL.Query().Get("orden"))
 	if r.URL.Query().Get("formato") == "csv" {
 		writeJobsCSV(w, data.Jobs, now)
 		return

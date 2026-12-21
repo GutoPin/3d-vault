@@ -245,7 +245,7 @@ function changeRows(s) {
     if (f.Status === 'changed') {
       const other = f.Lock && !f.LockedHere && !f.LockedElsewhere;
       rows.push({ key: `a${f.AssetID}`, kind: 'changed', f, path: f.Path, project: f.ProjectName,
-        blocked: other ? `Bloqueado por ${f.Lock.display_name}` : f.HeadVersion > f.LocalVersion ? 'Hay una versión más nueva en el servidor' : '' });
+        blocked: f.ReadOnly ? 'Solo lectura: te compartieron este proyecto como visor' : other ? `Bloqueado por ${f.Lock.display_name}` : f.HeadVersion > f.LocalVersion ? 'Hay una versión más nueva en el servidor' : '' });
     } else if (f.Status === 'missing') {
       rows.push({ key: `m${f.AssetID}`, kind: 'missing', f, path: f.Path, project: f.ProjectName });
     }
@@ -464,6 +464,7 @@ function folderItem(node, parent, depth, searching) {
   const p = node.project ? state.Projects.find((x) => x.ID === node.project) : null;
   const box = el('details', { open: isOpen(node, parent, depth, searching) },
     el('summary', { 'data-focus': node.key }, icon('folder'), el('span', { class: 'file-name' }, node.name),
+      p?.ReadOnly && el('span', { class: 'pill warn tree-badge', title: p.Badge }, 'Solo lectura'),
       p && el('span', { class: 'meta project-where', title: p.Dir }, `${formatBytes(p.LocalBytes)} · ${p.Dir}`),
       node.updated && el('span', { class: 'meta folder-date', title: `Lo último que se subió aquí${node.by ? `, por ${node.by}` : ''}` }, `modificado ${dateOf(node.updated)}`),
       el('span', { class: 'meta' }, String(node.count)),
@@ -486,13 +487,14 @@ function fileItem(f, name) {
   const [label, mark, tone] = fileState(f);
   const other = f.Lock && !f.LockedHere && !f.LockedElsewhere;
   return el('li', { class: 'file-row' },
-    el('input', { type: 'checkbox', 'data-file': f.AssetID, 'data-focus': `s${f.AssetID}`, checked: pickedFiles.has(f.AssetID), 'aria-label': `Marcar ${f.Path}` }),
+    el('input', { type: 'checkbox', 'data-file': f.AssetID, 'data-focus': `s${f.AssetID}`, checked: pickedFiles.has(f.AssetID), disabled: f.ReadOnly, title: f.ReadOnly ? 'Solo lectura: no puedes borrarlo' : undefined, 'aria-label': `Marcar ${f.Path}` }),
     el('div', { class: 'change-main' },
       el('p', { class: 'change-path' }, name),
       el('p', { class: 'meta' }, el('span', { class: `state ${tone}` }, icon(mark), label), ` · v${f.LocalVersion || f.HeadVersion} · ${formatBytes(f.SizeBytes)}`,
-        known(f.UpdatedAt) && ` · modificado ${dateOf(f.UpdatedAt)}${f.UploadedBy ? ` por ${f.UploadedBy}` : ''}`)),
+        known(f.UpdatedAt) && ` · modificado ${dateOf(f.UpdatedAt)}${f.UploadedBy ? ` por ${f.UploadedBy}` : ''}`,
+        f.ReadOnly && ' · solo lectura')),
     el('div', { class: 'row-actions' },
-      !f.Lock && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Bloquear ${f.Path}` }, icon('lock'), 'Bloquear'),
+      !f.Lock && !f.ReadOnly && f.Status !== 'missing' && el('button', { class: 'btn primary', type: 'button', 'data-act': 'lock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Bloquear ${f.Path}` }, icon('lock'), 'Bloquear'),
       f.LockedHere && el('button', { class: 'btn', type: 'button', 'data-act': 'unlock', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'data-changed': f.Status === 'changed' || undefined, 'aria-label': `Liberar ${f.Path}` }, icon('lock-open'), 'Liberar'),
       other && el('button', { class: 'btn', type: 'button', 'data-act': 'askunlock', 'data-id': f.AssetID, 'data-who': f.Lock.display_name, 'data-focus': `u${f.AssetID}`, 'aria-label': `Pedir a ${f.Lock.display_name} que libere ${f.Path}` }, icon('hand'), 'Pedir que lo libere'),
       f.LockedElsewhere && el('button', { class: 'btn', type: 'button', 'data-act': 'takeover', 'data-id': f.AssetID, 'data-focus': `l${f.AssetID}`, 'aria-label': `Traer a esta PC el bloqueo de ${f.Path}` }, icon('lock'), 'Traer el bloqueo a esta PC'),
@@ -523,9 +525,9 @@ function renderFiles(s) {
   const listed = (s.Files || []).filter((f) => everything || /\.blend$/i.test(f.Path) || f.LockedHere || f.LockedElsewhere);
   const files = listed.filter((f) => !q || f.Path.toLowerCase().includes(q));
   if (!changed('files', [files, q, everything, s.Projects])) return;
-  // Solo se borra lo que está a la vista: lo que el filtro esconde se desmarca.
-  shownFiles = files;
-  const ids = new Set(files.map((f) => f.AssetID));
+  // Solo se borra lo que está a la vista (y no es de solo lectura): lo demás se desmarca.
+  shownFiles = files.filter((f) => !f.ReadOnly);
+  const ids = new Set(shownFiles.map((f) => f.AssetID));
   for (const id of pickedFiles) if (!ids.has(id)) pickedFiles.delete(id);
   updateFilesBar();
   $('files-sub').textContent = `${plural(listed.length, 'archivo', 'archivos')}${everything ? '' : ' .blend'} en esta PC. Bloquea un archivo antes de editarlo: así nadie más lo cambia a la vez.`;
@@ -546,7 +548,7 @@ $('files').addEventListener('change', (e) => {
 });
 $('files-all').addEventListener('change', (e) => {
   for (const f of shownFiles) e.target.checked ? pickedFiles.add(f.AssetID) : pickedFiles.delete(f.AssetID);
-  $('files').querySelectorAll('input[data-file]').forEach((b) => { b.checked = e.target.checked; });
+  $('files').querySelectorAll('input[data-file]:not(:disabled)').forEach((b) => { b.checked = e.target.checked; });
   updateFilesBar();
 });
 $('files-delete').addEventListener('click', async () => {
@@ -568,7 +570,7 @@ function renderProjects(s) {
   $('projects').replaceChildren(...(list.length
     ? list.map((p) => el('li', {}, el('label', { class: 'check project-pick' },
       el('input', { type: 'checkbox', value: p.ID, checked: p.Selected }), icon('folder'),
-      el('span', {}, p.Name, el('span', { class: 'meta' }, [
+      el('span', {}, p.Name, p.Badge && el('span', { class: `pill ${p.ReadOnly ? 'warn' : 'info'} project-badge`, title: p.ReadOnly ? 'Puedes verla y bajarla, no cambiarla' : '' }, p.Badge), el('span', { class: 'meta' }, [
         p.Selected ? `${formatBytes(p.LocalBytes)} en ${p.Dir}` : 'No está en esta PC',
         p.Excluded?.length ? ` · ${plural(p.Excluded.length, 'carpeta', 'carpetas')} sin sincronizar` : '',
       ].join('')))),

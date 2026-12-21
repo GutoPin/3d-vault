@@ -135,15 +135,18 @@ type Engine struct {
 	noticeWake chan struct{}
 	syncMu     sync.Mutex
 
-	mu          sync.Mutex
-	online      bool
-	current     string
-	lastSync    time.Time
-	syncErrors  []string
-	activity    []Activity
-	busy        map[int64]bool
-	busyPaths   map[string]bool
-	snapshots   map[int64]vault.Snapshot
+	mu         sync.Mutex
+	online     bool
+	current    string
+	lastSync   time.Time
+	syncErrors []string
+	activity   []Activity
+	busy       map[int64]bool
+	busyPaths  map[string]bool
+	snapshots  map[int64]vault.Snapshot
+	// remote es cada proyecto como lo dio el servidor la última vez: si es
+	// privado, de quién y qué permiso tiene este usuario.
+	remote      map[int64]vault.Project
 	newFiles    map[int64][]NewFile
 	watchedDirs map[string]bool
 	watcher     *fsnotify.Watcher
@@ -177,6 +180,7 @@ func NewEngine(opts Options) *Engine {
 		busy:        make(map[int64]bool),
 		busyPaths:   make(map[string]bool),
 		snapshots:   make(map[int64]vault.Snapshot),
+		remote:      make(map[int64]vault.Project),
 		newFiles:    make(map[int64][]NewFile),
 		watchedDirs: make(map[string]bool),
 	}
@@ -490,15 +494,20 @@ func (e *Engine) RefreshProjects(ctx context.Context) ([]Project, error) {
 		return nil, err
 	}
 	alive := make(map[int64]bool, len(remote))
+	byID := make(map[int64]vault.Project, len(remote))
 	for _, p := range remote {
 		if p.Archived {
 			continue
 		}
 		alive[p.ID] = true
+		byID[p.ID] = p
 		if err := e.store.UpsertProject(ctx, p.ID, p.Name); err != nil {
 			return nil, err
 		}
 	}
+	e.mu.Lock()
+	e.remote = byID
+	e.mu.Unlock()
 	known, err := e.store.Projects(ctx)
 	if err != nil {
 		return nil, err
@@ -1293,10 +1302,14 @@ func (e *Engine) scanNewFiles(ctx context.Context, dir string, p Project) error 
 	}
 
 	var found []NewFile
+	readOnly := e.readOnly(p.ID)
 	ignore := loadIgnoreRules(dir)
 	err = walkProject(dir, ignore, e.watchDir, func(rel string, info os.FileInfo) {
 		parsed, parseErr := rules.NormalizePath(rel)
 		file := NewFile{ProjectID: p.ID, ProjectName: p.Name, Path: rel, Size: info.Size()}
+		if readOnly {
+			file.Problem = "Solo lectura: te compartieron " + p.Name + " como visor. Para subirlo, guárdalo en otro proyecto."
+		}
 		if parseErr != nil {
 			var ruleErr *rules.Error
 			if errors.As(parseErr, &ruleErr) {
@@ -1331,6 +1344,26 @@ func (e *Engine) scanNewFiles(ctx context.Context, dir string, p Project) error 
 	e.newFiles[p.ID] = found
 	e.mu.Unlock()
 	return nil
+}
+
+// readOnly dice si este usuario es visor del proyecto: no sube nada ahí.
+func (e *Engine) readOnly(projectID int64) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.remote[projectID].Access == vault.AccessViewer
+}
+
+// badge es la etiqueta de un proyecto en la ventana (ver Project.Badge).
+func badge(p vault.Project, userID int64) string {
+	switch {
+	case !p.Private:
+		return ""
+	case p.OwnerID == userID:
+		return "Privada"
+	case p.Access == vault.AccessViewer || p.Access == vault.AccessEditor:
+		return "Compartida por " + p.Owner + " · " + vault.AccessLabel(p.Access)
+	}
+	return "Privada de " + p.Owner
 }
 
 func (e *Engine) watchDir(dir string) {

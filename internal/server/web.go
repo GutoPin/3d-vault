@@ -44,7 +44,10 @@ type pageSet struct {
 
 func loadPages() (*pageSet, error) {
 	funcs := template.FuncMap{
-		"navItem":       func(page any, p vault.Project) map[string]any { return map[string]any{"Page": page, "P": p} },
+		"navItem": func(page any, p vault.Project) map[string]any { return map[string]any{"Page": page, "P": p} },
+		"jobSort": func(order, key, label, class string) map[string]any {
+			return map[string]any{"On": order == key, "Key": key, "Label": label, "Class": class}
+		},
 		"accessLabel":   vault.AccessLabel,
 		"formatBytes":   formatBytes,
 		"formatPercent": formatPercent,
@@ -761,6 +764,12 @@ func (s *Server) webProject(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(snap.Assets) == 0:
 		data.EmptyMessage = "Este proyecto aún no tiene archivos. Los modeladores los agregan desde su carpeta sincronizada."
+		switch {
+		case !data.Access.CanWrite():
+			data.EmptyMessage = "Esta carpeta aún no tiene archivos."
+		case project.Private:
+			data.EmptyMessage = "Aún no tiene archivos. Agrégalos abajo, o cópialos a su carpeta en tu PC y súbelos desde la app."
+		}
 	case query != "":
 		data.EmptyMessage = "Ningún archivo coincide con esa búsqueda."
 	case state == stateMine:
@@ -855,6 +864,8 @@ type assetData struct {
 	CanRender bool
 	// Notes son las notas de este archivo.
 	Notes int
+	// ReadOnly: es de una carpeta que te compartieron como visor.
+	ReadOnly bool
 }
 
 func (s *Server) webAsset(w http.ResponseWriter, r *http.Request) {
@@ -902,6 +913,9 @@ func (s *Server) renderAsset(w http.ResponseWriter, r *http.Request, status int,
 		CanForce:    asset.Lock != nil && asset.Lock.UserID != user.ID && user.IsAdmin,
 		Preview:     s.assetPreview(r.Context(), asset),
 		Thumbs:      s.historyThumbs(r.Context(), asset, versions),
+	}
+	if a, err := s.svc.ProjectAccess(r.Context(), user.Actor(), asset.ProjectID); err == nil && !a.CanWrite() {
+		data.ReadOnly = true
 	}
 	if counts, err := s.svc.NoteCounts(r.Context(), asset.ProjectID); err == nil {
 		data.Notes = counts[rules.FoldKey(asset.Path)]

@@ -27,7 +27,7 @@
       <tbody>
       {{range $d.Projects}}
         <tr>
-          <td><a class="name" href="/projects/{{.ID}}">{{.Name}}</a></td>
+          <td><a class="name" href="/projects/{{.ID}}">{{.Name}}</a>{{if .Private}} <span class="pill info" data-tip="Carpeta privada de {{.Owner}}">Privada</span>{{end}}</td>
           <td data-label="Estado:">{{if .Status.Tone}}<span class="pill {{.Status.Tone}}">{{icon .Status.Icon}}{{.Status.Label}}</span>{{else}}<span class="free">{{.Status.Label}}</span>{{end}}</td>
           <td data-label="Avance:">{{if .HasPlan}}<span class="num">{{.Progress}} %</span><progress class="meter" max="100" value="{{.Progress}}" aria-label="Avance de {{.Name}}"></progress>{{else}}<span class="free">—</span>{{end}}</td>
           <td data-label="Horas:" class="n num nowrap">{{minHours .Spent}}{{if .Estimate}} <span class="sub{{if .OverSpent}} over{{end}}">de {{hours .Estimate}}</span>{{end}}</td>
@@ -63,12 +63,12 @@
   </div>
 </div>
 
-<div class="ledger-head"><h2>Trabajos</h2><a class="text-action" href="/panel?formato=csv">Bajar en CSV</a></div>
+<div class="ledger-head" id="trabajos"><h2>Trabajos</h2><a class="text-action" href="/panel?formato=csv&amp;orden={{$d.JobOrder}}">Bajar en CSV</a></div>
 <p class="sub">Cada solicitud abierta o resuelta en los últimos 30 días con sus horas, y las horas de esos días que no son de ninguna solicitud. Incluye las carpetas privadas.</p>
 <div class="panel table-panel">
   <div class="table-wrap">
     {{if $d.Jobs}}<table class="stack-table">
-      <thead><tr><th>Trabajo</th><th>Persona</th><th>Proyecto</th><th class="n">Horas</th><th class="n">Estimado</th><th class="n">Avance</th><th>Estado</th><th class="n">Entrega</th></tr></thead>
+      <thead><tr><th>Trabajo</th>{{template "job-sort" (jobSort $d.JobOrder "persona" "Persona" "")}}{{template "job-sort" (jobSort $d.JobOrder "proyecto" "Proyecto" "")}}{{template "job-sort" (jobSort $d.JobOrder "horas" "Horas" "n")}}<th class="n">Estimado</th>{{template "job-sort" (jobSort $d.JobOrder "avance" "Avance" "n")}}<th>Estado</th>{{template "job-sort" (jobSort $d.JobOrder "entrega" "Entrega" "n")}}</tr></thead>
       <tbody>
       {{range $d.Jobs}}
         <tr>
@@ -145,3 +145,5 @@
   </details>
 </figure>
 {{end}}
+
+{{define "job-sort"}}<th{{with .Class}} class="{{.}}"{{end}}{{if .On}} aria-sort="{{if eq .Key "horas"}}descending{{else}}ascending{{end}}"{{end}}>{{if .On}}{{.Label}}{{else}}<a class="sort-link" href="/panel?orden={{.Key}}#trabajos" title="Ordenar por {{.Label}}">{{.Label}}</a>{{end}}</th>{{end}}

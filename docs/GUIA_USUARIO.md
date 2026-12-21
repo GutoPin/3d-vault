@@ -188,6 +188,7 @@ Todo lo que no es tu carpeta se hace en la web, desde cualquier navegador.
 - **Para qué:** tus trabajos locales o lo que ya no usas, sin mezclarlo con los proyectos del equipo. Solo la ves tú (y los administradores).
 - **Crear una:** en el menú de la izquierda, **Nueva carpeta privada** (o, al crear un proyecto, marca **Privada: solo para mí**). Sale en **Mis carpetas privadas** y la app la sincroniza como cualquier proyecto.
 - **Compartirla:** en su página, **Compartir**: elige a la persona y el permiso. **Visor** la ve y la baja, pero no la cambia; **Editor** además sube, bloquea, mueve y borra. A esa persona le llega un aviso y la ve en **Compartidas conmigo**. Ahí mismo cambias el permiso o **Quitas** a alguien; lo que ya bajó a su PC se queda allí.
+- **En la app:** en **Proyectos** cada carpeta privada lleva su etiqueta («Privada», «Compartida por Ana · Visor»). Si eres visor, sus archivos quedan de solo lectura: no hay **Bloquear**, y lo que copies ahí sale en **Cambios** como «Solo lectura» y no se sube; guárdalo en otro proyecto. Si te quitan el acceso, la app la deja de sincronizar y avisa; la copia en tu PC se queda.
 - Solo quien la creó (o un administrador) la comparte o la borra. Las horas en carpetas privadas cuentan como en cualquier proyecto.
 
 ## Notas, solicitudes y avisos

@@ -54,6 +54,8 @@ type FileView struct {
 	// LockedElsewhere: bloqueado por este usuario en otra PC.
 	LockedElsewhere bool
 	Busy            bool
+	// ReadOnly: el proyecto se lo compartieron como visor.
+	ReadOnly bool
 }
 
 // Files devuelve los archivos conocidos de los proyectos elegidos.
@@ -123,6 +125,9 @@ func (e *Engine) Files(ctx context.Context) ([]FileView, error) {
 		}
 		return strings.Compare(strings.ToLower(a.Path), strings.ToLower(b.Path))
 	})
+	for i := range views {
+		views[i].ReadOnly = e.readOnly(views[i].ProjectID)
+	}
 	return views, nil
 }
 
@@ -790,9 +795,14 @@ func (e *Engine) Projects(ctx context.Context) ([]Project, error) {
 	if err != nil {
 		return nil, err
 	}
+	e.mu.Lock()
+	remote := e.remote
+	e.mu.Unlock()
 	for i := range projects {
 		p := &projects[i]
 		p.Dir, _ = projectDir(cfg, p.Name)
+		p.Badge = badge(remote[p.ID], cfg.UserID)
+		p.ReadOnly = remote[p.ID].Access == vault.AccessViewer
 		if p.Excluded, err = e.store.Excluded(ctx, p.ID); err != nil {
 			return nil, err
 		}

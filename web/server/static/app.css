@@ -70,7 +70,9 @@ a { color: inherit; text-decoration: none; }
 .canvas { min-width: 0; max-width: 1320px; width: 100%; padding: var(--pad); }
 
 /* ---------- title block and filters ---------- */
-.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.title-row > div:first-child { flex: 1 1 360px; min-width: 0; }
+.title-row > .actions { flex: 0 1 auto; justify-content: flex-end; }
 .title-row h1 { font-size: var(--fs-title); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .title-row .sub { margin-top: 4px; color: var(--muted); }
 .filters { display: flex; align-items: center; gap: 8px; margin-bottom: var(--gap); flex-wrap: wrap; }
@@ -744,6 +746,7 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
   .panel, .kpi { border-color: #bbb; box-shadow: none; }
   a { color: inherit; text-decoration: none; }
 }
+.title-tools { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: -8px 0 var(--gap); } .title-tools .plan-edit[open] { flex-basis: 100%; max-width: 760px; }
 .plan-edit { margin-top: 8px; } .plan-edit summary { cursor: pointer; display: inline-block; } .plan-edit[open] form { margin-top: 10px; }
 .plain-list { list-style: none; margin: 0; padding: 4px 16px; } .plain-list li { padding: 10px 0; border-bottom: 1px solid var(--line); } .plain-list li:last-child { border-bottom: 0; }
 
@@ -782,3 +785,13 @@ progress.meter { display: block; width: 100%; max-width: 160px; height: 6px; mar
 .hours-table tbody th a { color: inherit; }
 .input.pct { width: 90px; }
 .neg-text { color: var(--pill-negative-ink); font-weight: 500; }
+
+/* Encabezados que ordenan una tabla */
+.sort-link { color: inherit; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.sort-link:hover { color: var(--text); text-decoration-color: currentColor; }
+th[aria-sort] { color: var(--text); }
+
+/* Con quiénes está compartida una carpeta privada */
+.member-list { list-style: none; margin: 0 0 20px; padding: 0 0 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+.member-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.member-name { flex: 1; min-width: 140px; font-weight: 500; }

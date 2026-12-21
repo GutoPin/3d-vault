@@ -2,7 +2,7 @@
 {{$asset := .Data.Asset}}
 <div class="title-row">
   <div>
-    <div class="crumbs"><a href="/">Proyectos</a><span>/</span><a href="/projects/{{.Data.Project.ID}}">{{.Data.Project.Name}}</a></div>
+    <div class="crumbs"><a href="/">{{if .Data.Project.Private}}Carpetas privadas{{else}}Proyectos{{end}}</a><span>/</span><a href="/projects/{{.Data.Project.ID}}">{{.Data.Project.Name}}</a></div>
     <h1 class="path" data-current-asset="{{$asset.ID}}" data-current-path="{{$asset.Path}}">{{.Data.FileName}}</h1>
     <p class="sub path">{{$asset.Path}}</p>
   </div>
@@ -11,10 +11,12 @@
     <form method="post" action="/assets/{{$asset.ID}}/unlock"><button class="btn" type="submit" data-tip="Deja el archivo libre para que otro pueda editarlo">{{icon "lock-open"}}Liberar</button></form>
     {{else if .Data.CanForce}}
     <form method="post" action="/assets/{{$asset.ID}}/unlock" data-confirm="{{$asset.Lock.DisplayName}} podría tener cambios sin subir. Si fuerzas el desbloqueo, para subirlos tendrá que volver a bloquearlo. ¿Forzar?"><input type="hidden" name="force" value="1"><button class="btn danger" type="submit">{{icon "lock-open"}}Forzar desbloqueo</button></form>
+    {{else if .Data.ReadOnly}}
+    <span class="pill warn" data-tip="Te compartieron esta carpeta como visor: puedes verla y bajarla, no cambiarla">Solo lectura</span>
     {{else if not $asset.Lock}}
     <form method="post" action="/assets/{{$asset.ID}}/lock"><button class="btn primary" type="submit" data-tip="Avisa que lo estás editando. Nadie podrá subir encima hasta que lo liberes.">{{icon "lock"}}Bloquear</button></form>
     {{end}}
-    {{if and $asset.Lock (ne $asset.Lock.UserID $.User.ID)}}
+    {{if and $asset.Lock (ne $asset.Lock.UserID $.User.ID) (not .Data.ReadOnly)}}
     <form method="post" action="/assets/{{$asset.ID}}/request-unlock"><button class="btn" type="submit" title="Le llega un aviso a {{$asset.Lock.DisplayName}}">{{icon "hand"}}Pedir que lo libere</button></form>
     {{end}}
     <a class="btn" href="{{notesHref .Data.Project.ID $asset.Path}}" data-tip="Indicaciones para quien trabaje en este archivo. Escribe @usuario para avisarle.">{{icon "pencil"}}Notas{{if .Data.Notes}} ({{.Data.Notes}}){{end}}</a>
@@ -140,7 +142,7 @@
           <td class="n">{{formatBytes .SizeBytes}}</td>
           <td class="row-actions">
             <a class="text-action" href="/versions/{{.ID}}/download">{{icon "download"}}Descargar</a>
-            {{if ne .Number $asset.HeadVersion}}<form method="post" action="/assets/{{$asset.ID}}/restore/{{.Number}}" data-confirm="Se creará una versión nueva igual a la v{{.Number}}. No se borra nada. ¿Restaurar?"><input type="hidden" name="base_version" value="{{$asset.HeadVersion}}"><button class="text-action" type="submit">{{icon "rotate-ccw"}}Restaurar</button></form>{{end}}
+            {{if and (ne .Number $asset.HeadVersion) (not $.Data.ReadOnly)}}<form method="post" action="/assets/{{$asset.ID}}/restore/{{.Number}}" data-confirm="Se creará una versión nueva igual a la v{{.Number}}. No se borra nada. ¿Restaurar?"><input type="hidden" name="base_version" value="{{$asset.HeadVersion}}"><button class="text-action" type="submit">{{icon "rotate-ccw"}}Restaurar</button></form>{{end}}
           </td>
         </tr>
       {{end}}
@@ -148,7 +150,7 @@
     </table>
   </div>
 </div>
-{{if or (not $asset.Lock) (eq $asset.Lock.UserID $.User.ID)}}
+{{if and (not .Data.ReadOnly) (or (not $asset.Lock) (eq $asset.Lock.UserID $.User.ID))}}
 <section class="settings-row">
   <div>
     <h2>Subir nueva versión</h2>

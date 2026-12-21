@@ -333,8 +333,8 @@ func (s *Service) UnshareProject(ctx context.Context, actor rules.Actor, project
 	})
 }
 
-// shortcut: un nombre ya usado por la carpeta privada de otro da «ya existe»;
-// si molesta, se permite repetir el nombre y la app le agrega el dueño.
+// Los nombres son únicos en todo 3D-Vault: son carpetas en las PCs, y una
+// compartida contigo no puede chocar con una tuya.
 
 // CreatePrivateProject crea una carpeta privada de actor.
 func (s *Service) CreatePrivateProject(ctx context.Context, actor rules.Actor, name, description string) (Project, error) {

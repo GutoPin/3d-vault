@@ -107,6 +107,11 @@ type Project struct {
 	Dir        string   // su carpeta en esta PC
 	LocalBytes int64    // lo que ocupan aquí sus archivos
 	Excluded   []string // carpetas que esta PC no sincroniza
+	// Badge dice si es una carpeta privada y de quién: «Privada», «Compartida por
+	// Ana · Visor», «Privada de Ana». Vacío en los proyectos del equipo.
+	Badge string
+	// ReadOnly: te la compartieron como visor; no se sube nada.
+	ReadOnly bool
 }
 
 // FileRecord es lo que esta PC sabe de un archivo.
