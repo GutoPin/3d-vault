@@ -76,6 +76,8 @@ Las respuestas vuelven: responder (deslizar) sobre un aviso de una solicitud lo 
 
    **Si otra app usa el mismo número** (hoy, la de metalurgia), pon su webhook en `WHATSAPP_FORWARD_URL` **antes** de este paso. Desde ese momento todo lo que llega al número pasa por 3D-Vault: se queda solo con las respuestas a sus avisos y con los estados de sus mensajes, y reenvía el resto tal cual, con la firma de Meta, a esa app. Si esa app no responde, 3D-Vault le dice a Meta que reintente. Para deshacerlo, borra el `override_callback_uri` del número (mismo `curl` con `"override_callback_uri":""`) y vuelve a recibir la otra app directamente.
 
+   **Interruptor:** `WHATSAPP_FORWARD=off` en el `.env` apaga el reenvío sin borrar la URL. El número queda solo para 3D-Vault: a quien es del equipo y escribe suelto le contesta la ayuda con sus solicitudes; a números desconocidos no les contesta. Para volver a compartirlo, quita esa línea y reinicia.
+
    **Si varias apps van a compartir el número (recomendado, aún pendiente):** el reenvío de arriba encadena las apps, y sumar otra obliga a tocar las demás. En vez de eso, dale a 3D-Vault **su propia app de Meta**. Meta entrega a cada app suscrita a la cuenta de WhatsApp su propia copia de lo que llega, y 3D-Vault solo toma las respuestas a sus avisos e ignora el resto:
    1. En developers.facebook.com crea una app tipo **Negocio** (por ejemplo «3D-Vault») en el portafolio codea.uni, agrégale el producto **WhatsApp** y conéctala a la cuenta «metalurgia» (1921887628694414).
    2. En WhatsApp → Configuración → Webhook: URL `https://3drepositorio.codeadevelopment.com/webhooks/whatsapp`, token de verificación = `WHATSAPP_VERIFY_TOKEN`, y suscribe el campo **messages**.
@@ -83,7 +85,7 @@ Las respuestas vuelven: responder (deslizar) sobre un aviso de una solicitud lo 
 
    Así no se usa el `override_callback_uri` del número y cada app se agrega sin tocar las otras. Ojo: cada app recibe también las respuestas a los avisos de las demás; su bot debe ignorar los mensajes que responden (`context.id`) a uno que él no envió.
 
-   **Estado hoy (22/12/2026):** plantillas aprobadas; el número tiene `override_callback_uri` hacia 3D-Vault y `WHATSAPP_FORWARD_URL` reenvía el resto a metalurgia (3D-Vault tiene prioridad; si metalurgia deja de recibir, no afecta a 3D-Vault).
+   **Estado hoy (22/12/2026):** plantillas aprobadas; el número tiene `override_callback_uri` hacia 3D-Vault y `WHATSAPP_FORWARD=off`: el número es solo de 3D-Vault y metalurgia ya no recibe nada por él.
 4. En **Mi cuenta**, pon tu teléfono y pulsa **Enviarme un mensaje de prueba**.
 
 **Si a alguien no le llega:** en **Usuarios**, bajo su teléfono, sale el estado del último mensaje (enviado, entregado, leído o «no llegó», con el motivo de Meta al pasar el ratón). Lo más común: el número sin código de país (los de 9 dígitos que empiezan con 9 se toman como de Perú) o una plantilla aún no aprobada. El Panel cuenta los mensajes de la semana.

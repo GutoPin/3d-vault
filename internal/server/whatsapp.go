@@ -24,8 +24,8 @@ func (s *Server) whatsAppHello(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, q.Get("hub.challenge"))
 }
 
-// whatsAppWebhook recibe de Meta los mensajes y los estados de lo enviado. El
-// número lo comparte otra app: 3D-Vault atiende solo las respuestas a sus avisos
+// whatsAppWebhook recibe de Meta los mensajes y los estados de lo enviado. Sin
+// reenvío, el número es solo de 3D-Vault. Con reenvío, lo comparte otra app: 3D-Vault atiende solo las respuestas a sus avisos
 // y los estados de sus mensajes; todo lo demás se reenvía tal cual, con la firma
 // de Meta, al webhook de esa app. Si el reenvío falla se responde 502 para que
 // Meta lo reintente (lo de 3D-Vault no se repite: se anota lo ya atendido).
@@ -62,7 +62,7 @@ func (s *Server) whatsAppWebhook(w http.ResponseWriter, r *http.Request) {
 				count(ours, err, "estado")
 			}
 			for _, m := range c.Value.Messages {
-				ours, err := s.svc.WhatsAppIncoming(ctx, m)
+				ours, err := s.svc.WhatsAppIncoming(ctx, m, s.waForward == "")
 				count(ours, err, "mensaje")
 			}
 		}

@@ -493,19 +493,25 @@ func (s *Service) WhatsAppStatus(ctx context.Context, st whatsapp.Status) (ours 
 // (aprobar o devolver) o un texto, que va a la solicitud del aviso. Lo hace como
 // esa persona, con sus permisos de siempre. Lo que no responde a un aviso de
 // 3D-Vault no es suyo (ours = false): el número lo comparte otra app.
-func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming) (ours bool, err error) {
-	if m.ID == "" || m.From == "" || m.Context.ID == "" {
+func (s *Service) WhatsAppIncoming(ctx context.Context, m whatsapp.Incoming, alone bool) (ours bool, err error) {
+	if m.ID == "" || m.From == "" {
 		return false, nil
 	}
 	var reqID int64
-	err = s.db.ReadTx(ctx, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, `SELECT coalesce(request_id, 0) FROM whatsapp_out WHERE wa_id = ?`, m.Context.ID).Scan(&reqID)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+	if m.Context.ID != "" {
+		err = s.db.ReadTx(ctx, func(tx *sql.Tx) error {
+			return tx.QueryRowContext(ctx, `SELECT coalesce(request_id, 0) FROM whatsapp_out WHERE wa_id = ?`, m.Context.ID).Scan(&reqID)
+		})
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			m.Context.ID = ""
+		case err != nil:
+			return false, err
+		}
 	}
-	if err != nil {
-		return false, err
+	// Un mensaje suelto es de la otra app del número, salvo que no haya otra (alone).
+	if m.Context.ID == "" && !alone {
+		return false, nil
 	}
 	var fresh bool
 	err = s.db.WriteTx(ctx, func(tx *sql.Tx) error {

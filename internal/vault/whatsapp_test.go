@@ -127,13 +127,13 @@ func TestWhatsAppOutbox(t *testing.T) {
 
 	// Ana responde al aviso: queda en la solicitud y se le confirma.
 	for range 2 { // Meta lo reintenta: no se repite
-		if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.1", "51987654321", "wamid.1", "¿Con cabina?")); err != nil || !ours {
+		if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.1", "51987654321", "wamid.1", "¿Con cabina?"), false); err != nil || !ours {
 			t.Fatalf("respuesta = %v, %v", ours, err)
 		}
 	}
 	// Lo que no responde a un aviso de 3D-Vault es de la otra app del número.
 	before := len(e.outbox())
-	if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.9", "51987654321", "", "Hola, quiero una cotización")); err != nil || ours {
+	if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.9", "51987654321", "", "Hola, quiero una cotización"), false); err != nil || ours {
 		t.Fatalf("mensaje ajeno = %v, %v", ours, err)
 	}
 	if len(e.outbox()) != before {
@@ -152,6 +152,18 @@ func TestWhatsAppOutbox(t *testing.T) {
 	out = e.outbox()
 	if last := out[len(out)-1]; last.userID != e.ana.UserID || last.template != "" || !strings.Contains(last.params, "Lo escribí en «Camión 797F»") {
 		t.Fatalf("confirmación = %+v", last)
+	}
+	base := len(e.outbox())
+	// Con el reenvío apagado el número es solo de 3D-Vault: al suelto le da la ayuda;
+	// a un número que no es de nadie no le contesta.
+	if ours, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.10", "51987654321", "", "hola"), true); err != nil || !ours {
+		t.Fatalf("suelto sin otra app = %v, %v", ours, err)
+	}
+	if out := e.outbox(); len(out) != base+1 || !strings.Contains(out[len(out)-1].params, "responde (desliza") {
+		t.Fatalf("ayuda = %+v", out[len(out)-1:])
+	}
+	if _, err := e.svc.WhatsAppIncoming(e.ctx, incoming("in.11", "51999999999", "", "hola"), true); err != nil || len(e.outbox()) != base+1 {
+		t.Fatalf("desconocido = %v, %d", err, len(e.outbox()))
 	}
 
 	// Por revisar: a quien la pidió, con botones. Ana no puede aprobar; la jefa sí.
@@ -176,7 +188,7 @@ func TestWhatsAppOutbox(t *testing.T) {
 	if _, err := e.svc.UpdateProfile(e.ctx, e.ana.UserID, "Ana", "", true); err != nil {
 		t.Fatal(err)
 	}
-	if ours, err := e.svc.WhatsAppIncoming(e.ctx, button("in.2", "51987654321")); err != nil || !ours {
+	if ours, err := e.svc.WhatsAppIncoming(e.ctx, button("in.2", "51987654321"), false); err != nil || !ours {
 		t.Fatalf("botón = %v, %v", ours, err)
 	}
 	if r, _ := e.svc.GetRequest(e.ctx, req.ID); r.Status != RequestResolved {

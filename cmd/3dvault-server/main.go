@@ -201,6 +201,9 @@ func loadConfig() (config, error) {
 		cfg.whatsApp = &whatsapp.Client{Token: token, PhoneID: phone, Version: version, BaseURL: os.Getenv("WHATSAPP_API_BASE")}
 		cfg.whatsAppSecret, cfg.waVerify = os.Getenv("FB_APP_SECRET"), os.Getenv("WHATSAPP_VERIFY_TOKEN")
 		cfg.waForward = os.Getenv("WHATSAPP_FORWARD_URL")
+		if os.Getenv("WHATSAPP_FORWARD") == "off" {
+			cfg.waForward = "" // interruptor: el número queda solo para 3D-Vault
+		}
 	}
 	return cfg, nil
 }
