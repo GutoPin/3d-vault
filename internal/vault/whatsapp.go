@@ -18,9 +18,9 @@ import (
 
 // Plantillas aprobadas en Meta (docs/ADMIN.md, «Avisos por WhatsApp»).
 const (
-	waNotice  = "vault_aviso"       // Hola {{1}}, {{2}}. Ábrelo aquí: {{3}}
-	waReview  = "vault_por_revisar" // Hola {{1}}, {{2}} terminó «{{3}}» y está lista para revisar: {{4}} [Aprobar] [Devolver]
-	waSummary = "vault_resumen"     // Resumen de 3D-Vault del {{1}}: {{2}} de trabajo, {{3}} versiones subidas, {{4}} solicitudes resueltas y {{5}} atrasadas. Detalle: {{6}}
+	waNotice  = "vault_aviso"       // Hola {{1}}, {{2}}. Ábrelo aquí para ver todo el detalle: {{3}} … (texto exacto en docs/ADMIN.md)
+	waReview  = "vault_por_revisar" // Hola {{1}}, {{2}} terminó «{{3}}» y está lista para revisar. Puedes verla aquí: {{4}} … [Aprobar] [Devolver]
+	waSummary = "vault_resumen"     // Resumen de 3D-Vault del {{1}}: {{2}} de trabajo, {{3}} versiones subidas, {{4}} solicitudes resueltas y {{5}} atrasadas. Detalle: {{6}} …
 
 	waTries      = 5
 	uploadWindow = time.Minute // se esperan más subidas antes de avisar

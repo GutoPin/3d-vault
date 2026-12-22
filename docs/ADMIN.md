@@ -61,10 +61,10 @@ Las respuestas vuelven: responder (deslizar) sobre un aviso de una solicitud lo 
 
 **Puesta en marcha (una vez):**
 
-1. En **WhatsApp Manager → Plantillas de mensajes**, crea estas tres, categoría **Utilidad**, idioma **Español (es)**, con el texto exacto:
-   - `vault_aviso`: `Hola {{1}}, {{2}}. Ábrelo aquí: {{3}}`. Pie: `Responde a este mensaje para escribir en la solicitud`.
-   - `vault_por_revisar`: `Hola {{1}}, {{2}} terminó «{{3}}» y está lista para revisar: {{4}}`. Botones de respuesta rápida: `Aprobar` y `Devolver`, en ese orden.
-   - `vault_resumen`: `Resumen de 3D-Vault del {{1}}: {{2}} de trabajo, {{3}} versiones subidas, {{4}} solicitudes resueltas y {{5}} atrasadas. Detalle: {{6}}`.
+1. En **WhatsApp Manager → Plantillas de mensajes**, crea estas tres, categoría **Utilidad**, idioma **Español (es)**, con el texto exacto (los saltos de línea son párrafos). Ya están creadas en la cuenta «metalurgia» (1921887628694414); Meta no acepta una plantilla que termine en variable ni con pocas palabras por variable:
+   - `vault_aviso`: `Hola {{1}}, {{2}}.` / `Ábrelo aquí para ver todo el detalle: {{3}}` / `Es un aviso automático de 3D-Vault, el repositorio de modelos 3D del equipo.` Pie: `Responde a este mensaje para escribir en la solicitud`.
+   - `vault_por_revisar`: `Hola {{1}}, {{2}} terminó «{{3}}» y está lista para revisar.` / `Puedes verla aquí: {{4}}` / `Usa los botones de abajo para aprobarla o devolverla desde aquí mismo.` Botones de respuesta rápida: `Aprobar` y `Devolver`, en ese orden.
+   - `vault_resumen`: `Resumen de 3D-Vault del {{1}}: {{2}} de trabajo, {{3}} versiones subidas, {{4}} solicitudes resueltas y {{5}} atrasadas.` / `Detalle: {{6}}` / `Este resumen te llega al terminar cada jornada de trabajo.`
 2. En el `.env` del servidor: `WHATSAPP_CLOUD_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `FB_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` (ver `deploy/.env.example`). Reinicia con `docker compose up -d`. El log dice «WhatsApp activo».
 3. Webhook, para recibir las respuestas: apúntalo **solo para este número**, sin tocar el de la app (que puede usar otro sistema):
    ```
