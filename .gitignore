@@ -7,6 +7,7 @@
 # Datos y secretos locales
 /data/
 .env
+.env.bak*
 
 # Archivos de Blender usados en mediciones
 *.blend
